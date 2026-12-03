@@ -1,6 +1,6 @@
 # S-1 Evaluation Variance Decomposition, 65m Starter-Floor Cliff & Solver Decoupling
 
-**Updated**: 2026-12-03T00:00:00+07:00  
+**Updated**: 2026-12-03T07:10:00+07:00\
 **Data stamp**: 2025-26 (`S-1`) & 2024-25 (`S-2`) empirical mirrors (`GW1..38`, `fa9972a0`, 2026-12-01); `[I1]` `#268` operational live `H=10` (`GW14`, `ffb4ff65`, 2026-12-02)  
 **Season**: `2025-26` (`S-1` Development) & `[I1]` post-implementation certified baselines on `S-1` (`2025-26`) / `S-2` (`2024-25`) (`2026-27` `S` strictly sealed)  
 **Status**: Active (`[D1]` `#264`, `[G1]` `#267` / `ADR 0074`, & `[I1]` `#268` complete)  
@@ -15,17 +15,17 @@
 - **Repository data**: `config/dev_mirror_2025_26_manifest.json` and `data/archive/2025-26/processed/` (`seed_2024-25` prior seed; `load_season_lifecycle().assert_access("2025-26", purpose="dev")` enforced)
 - **Baseline reference**: [track_b_v2_verification.csv](../internal-minutes-baseline/track_b_v2_verification.csv) (`track_b_restored_default=2207`, `bucket_a_only=2199`, `bucket_ab=2165`, `bucket_b_cons=2118`)
 
-**Source boundary**: All claims are directly measured on `2025-26` (`S-1`) empirical mirror inputs under `threads=1, target_gap=0.0, time_limit_seconds=600.0` certified HiGHS solves. `2024-25` (`S-2`) and `2026-27` (`S`) were not touched.
+**Source boundary**: D1 and Check 4b use `2025-26` (`S-1`) empirical mirror inputs and `2024-25` prior-season seed data, with certified HiGHS solves (`threads=1`, `target_gap=0.0`, `time_limit_seconds=600.0`). S-2 outcomes evaluated in the separate I1 baseline exercise below. No `2026-27` outcomes used for D1 or Check 4b. PR #274 also included a separate official archive refresh.
 
 ## Agent Prompt
 
 ```text
 Full redo docs/research/eval-variance-decomposition/eval-variance-decomposition.md
 
-1. Run `uv run python docs/research/eval-variance-decomposition/diagnose_s1_variance.py --phase all --workers 4`.
-2. Run `uv run python docs/research/eval-variance-decomposition/run_i1_decoupled_baselines.py --workers 4`.
+1. Check out `2e15633cfff838ef2316cdc8ff17e6dd91e55856` in a separate worktree for the pre-I1 solver defaults. Restore the pinned Development Mirror files at the manifest's `local_relpath` entries under `data/reports/empirical_mirrors/`. Run `uv run python docs/research/eval-variance-decomposition/diagnose_s1_variance.py --phase all --workers 4` for checks 1–4. Repeat with `--phase check4b` for the floor-anchored ramps.
+2. For I1, check out `73a9734459d373558c93ed5be059c0555db1802e` in a separate worktree. Stage both historical mirrors and the retained GW14 benchmark snapshot (`ffb4ff65`). The runner first benchmarks live H=10 using `data/raw/{bootstrap_static,fixtures_all}.json` and `data/processed/`, including the saved squad, state and chips. With those inputs available, run `uv run python docs/research/eval-variance-decomposition/run_i1_decoupled_baselines.py --workers 4`. Runtime depends on the machine.
 3. Inspect `independent_summary.csv` (`net`, `optimal_gws`), `counterfactual_summary.csv` (`xp_average_contrast`, `xmins_average_contrast`, `interaction_net`), `starter_floor_crossings_summary.csv`, `dgw_cameo_audit.csv`, `paired_summary.csv` (`se_season_hac`, `var_reduction_pct`, `sum_delta`), `calendar_spread.csv` (`alt_sd_delta_net`, `alt_delta_range`), `risk_pruning_parity.csv` (`abs_obj_diff`), `risk_panel_summary.csv` (`realized_net`, `blend50_net`, `mean_wall_seconds`, `no_show_starters`), `risk_rolling_verification.csv` (`net`, `delta_vs_sp`, `total_solver_seconds`), and `i1_decoupled_baselines.csv` (`net_points`, `optimal_gws`, `replay_solver_identity`, `core_closure_hash`, `live_h10_wall_seconds`).
-4. Keep `.tmp/agent/` clean after verification (omit `--keep-cache` or delete `.tmp/agent/eval-variance-decomposition`, `.tmp/agent/i1_baselines_cache`, and `.tmp/agent/track-b-v2-verify`).
+4. After verification, delete the replay caches created by these runs under `.tmp/agent/`: `eval-variance-decomposition`, `i1_baselines_cache`, and `track-b-v2-verify`.
 ```
 
 ## Method
@@ -163,7 +163,7 @@ Re-established certified `600s` `target_gap=0.0` `threads=1` baselines under shi
 
 - [x] `Updated` uses ISO 8601 timestamp with timezone.
 - [x] `Data stamp` identifies current evidence cutoff.
-- [x] `Season` and scope remain accurate (`2025-26` `S-1` only; `2026-27` / `2024-25` untouched).
+- [x] `Season` and scope distinguish D1 development outcomes, prior-season seed data and I1 historical-filter outcomes.
 - [x] Source synthesis and Project interpretation remain separate (`Source boundary` noted).
 - [x] Agent Prompt remains runnable and points to stable slug.
 - [x] Scratch files removed from `.tmp/agent/`.
