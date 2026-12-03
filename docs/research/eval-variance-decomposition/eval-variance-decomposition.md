@@ -145,7 +145,7 @@ Re-established certified `600s` `target_gap=0.0` `threads=1` baselines under shi
 
 ## Decision
 
-**Verdict**: Track B's `-89` `bucket_b_cons` loss was `>95%` GW4-WC butterfly path divergence triggered by `37` step-0 `65m` crossings (`+3.0` on common states, `0` tie on `early_wildcard`), whereas `bucket_a_only`'s `-8` masked a `+25` `xMins` gain offset by `-60` `xP` loss; replacing single-path rolling MILP with **`1-GW` paired common-state evaluation (`SE_season` `4.1–30.5` vs `61.7–85.7`) + data-driven `K=3` multi-calendar guardrail** and **floor-anchored `[35m, 65m]` Capped xMins Risk Ramp (`xmins_ramp_width = 30.0`)** resolves both bottlenecks cleanly (`ADR 0074`).
+**Verdict**: `bucket_b_cons` scored `−89` under the reference rolling calendar, `+3.0` on common states and `0` on `early_wildcard`, indicating strong path and calendar sensitivity. For `bucket_a_only`, the standalone swaps yielded `+25` from xMins and `−60` from xP, with a `+27` interaction. ADR 0074 adopted **1-GW common-state paired evaluation with a three-calendar rolling guardrail** and the **floor-anchored `[35m, 65m]` Capped xMins Risk Ramp**.
 
 **Adopted in `[[G1] #267]` (`ADR 0074`)**:
 1. **Primary Historical Gate**: Adopt **`1-GW` Common-State Paired Decision Value** on Champion's verified `pre_state` snapshots (`50/50 Blended` primary + `Realized >= 0` co-check; fixed-`W_H = 4.1523` `hgw_decayed` diagnostic), backed by a **100% data-driven `K=3` Multi-Calendar Rolling Guardrail** (`t_season < -1.50` + `-2.5 SE` `cold_start` / `-2.0 SE` `early_mid`/`late`) and **10 Hard Core / 5 Micro-Event Tail Projection Guard Tiers**.
@@ -155,6 +155,7 @@ Re-established certified `600s` `target_gap=0.0` `threads=1` baselines under shi
 
 ## Risks and unknowns
 
+- **Attribution boundary**: Swapping xMins changes both starter and bench-cover penalties along an evolving path. The common-state and calendar checks use different estimands. The evidence measures sensitivity to these choices without isolating a causal share of the season loss for the starter penalty alone.
 - **`2024-25` (`S-2`) untuned**: All Check 1–4 measurements are strictly on `2025-26` (`S-1`) so `S-2` remains clean for `[E1]` (`#271`) post-decoupling re-evaluation and future bundle confirmation.
 - **Residual single-path sensitivity**: Even under `ramp_soft`, single-path 38-GW rolling trajectories can swing `~70` pts from small early differences (`SP` `2207 -> 2130`, `L1_native` `2120 -> 2191`), reinforcing that rolling MILP must act as a multi-calendar guardrail rather than a single-path primary ruler.
 - **Production `solver/solver.py` vs `native_transfer_solver.py`**: Live `solver/solver.py` uses `highspy` with additional multi-arm options; `[I1]` (`#268`) must port the chosen ramp + `_exact_k_domination_prune` invariant cleanly with `0%`-loss parity tests across both solvers.
