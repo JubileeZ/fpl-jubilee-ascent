@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import UTC, datetime
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -29,7 +30,10 @@ from backtesting.adoption_transaction import (
     SharedReservationCoordinator,
     UncertainDeliveryAckError,
 )
-from backtesting.portable_evidence import ExclusionLedger
+from backtesting.confirmation_registry import ConfirmationRegistry
+from backtesting.portable_evidence import ExclusionLedger, compute_serving_model_closure, validate_relative_posix_path
+from backtesting.promotion_evidence import content_hash, current_model_source_hash
+from backtesting.rolling_replay import QualityPolicy, validate_quality_policy_gate
 from backtesting.season_rules import load_season_lifecycle
 from backtesting.sparse_certification import verify_certification_artifacts
 from clients.env_loader import configure_utf8_stdio
@@ -645,6 +649,86 @@ def _verify_adoption_pr_command(args: argparse.Namespace) -> int:
             sort_keys=True,
         )
     )
+    return 0
+
+
+def _verify_slate_freeze_pr_command(args: argparse.Namespace) -> int:
+    """Bind an initial seal to published freeze artifacts while preserving the Champion."""
+    root = Path(args.evidence_root).resolve()
+    base = load_model_selection(args.base_selection_path)
+    proposed = load_model_selection(args.selection_path)
+    if base.champion != proposed.champion:
+        raise ValueError("Slate freeze must preserve the Confirmed Champion")
+    if base.podium_sealed or not proposed.podium_sealed:
+        raise ValueError("Slate freeze requires an unsealed Comparison Slate on base main")
+    active_season = load_season_lifecycle().season_for_role("active_validation")
+    if (
+        proposed.podium_frozen_season != active_season
+        or not proposed.candidates
+        or len(set(proposed.candidates)) != len(proposed.candidates)
+        or proposed.champion in proposed.candidates
+        or proposed.provisional_active != proposed.candidates[0]
+    ):
+        raise ValueError("Slate freeze requires an active-season slate with distinct ranked finalists")
+    if load_model_selection(root / "selection.json") != proposed:
+        raise ValueError("Proposed selection differs from the retained frozen selection")
+
+    protocol = json.loads((root / "protocol.json").read_bytes())
+    protocol_hash = content_hash(protocol)
+    if proposed.frozen_protocol_hash != protocol_hash:
+        raise ValueError("Frozen protocol hash differs from the retained protocol")
+    statistics = protocol["statistics"]
+    approval = statistics.get("approval_reference")
+    if (
+        statistics.get("protocol_version") != "v2.0"
+        or statistics.get("confirmation_season") != active_season
+        or statistics.get("certification_digest") != CERTIFICATION_DIGEST_EXPECTED
+        or proposed.frozen_certification_digest != CERTIFICATION_DIGEST_EXPECTED
+        or statistics.get("approved_by_human") is not True
+        or not isinstance(approval, str)
+        or not approval.strip()
+    ):
+        raise ValueError("Slate freeze requires an approved active-season certified v2.0 protocol")
+    quality = QualityPolicy(**protocol["quality_policy"])
+    validate_quality_policy_gate(quality, require_certified=True)
+    if quality.target_gap != 0.0:
+        raise ValueError("Slate freeze requires a zero solver gap")
+
+    slate = json.loads((root / "slate.json").read_bytes())
+    closure = compute_serving_model_closure((proposed.champion, *proposed.candidates))
+    expected = {
+        "season": active_season,
+        "champion": proposed.champion,
+        "candidates": list(proposed.candidates),
+        "serving_model_closure_hash": closure.serving_model_closure_hash,
+        "model_runtime_bindings": closure.model_runtime_bindings,
+    }
+    if any(slate.get(key) != value for key, value in expected.items()):
+        raise ValueError("Retained slate differs from the proposed comparison or its serving closure")
+
+    registry = ConfirmationRegistry(root / "registry.jsonl")
+    latest = {record.attempt_id: record for record in registry.load_all_records()}
+    params_hash = content_hash(json.loads((root / "parameters.json").read_bytes()))
+    source_hash = current_model_source_hash()
+    registered = {
+        record.candidate_name: record
+        for record in latest.values()
+        if record.status == "registered"
+        and record.champion_name == proposed.champion
+        and record.requested_seasons == (active_season,)
+        and record.model_source_hash == source_hash
+        and record.parameters_hash == params_hash
+        and record.protocol_hash == protocol_hash
+        and record.registered_gameweeks == tuple(protocol["windows"][active_season])
+    }
+    if registered.keys() != set(proposed.candidates):
+        raise ValueError("Frozen registry must have a matching registered finalist for each proposed candidate")
+    for candidate, record in registered.items():
+        dev_path = root / validate_relative_posix_path(f"development_selections/{candidate}.json")
+        if not dev_path.is_file() or sha256(dev_path.read_bytes()).hexdigest() != record.dev_selection_record_ref:
+            raise ValueError(f"Frozen registry development reference differs for {candidate}")
+
+    print(json.dumps({"verified": True, "slate_id": slate["slate_id"], "protocol_hash": protocol_hash}, sort_keys=True))
     return 0
 
 
@@ -1381,6 +1465,11 @@ def main(argv: list[str] | None = None) -> int:
     p_ver.add_argument("--head-sha", default=None)
     p_ver.add_argument("--changed-file", action="append", default=None)
 
+    p_freeze = sub.add_parser("verify-slate-freeze-pr", help="Verify initial slate seal against frozen evidence")
+    p_freeze.add_argument("--evidence-root", required=True)
+    p_freeze.add_argument("--selection-path", type=Path, default=DEFAULT_CONFIG_PATH)
+    p_freeze.add_argument("--base-selection-path", type=Path, required=True)
+
     p_merge = sub.add_parser("execute-protected-merge", help="Acquire shared reservation and execute atomic merge")
     p_merge.add_argument("--evidence-root", required=True)
     p_merge.add_argument("--request-id", required=True)
@@ -1427,6 +1516,8 @@ def main(argv: list[str] | None = None) -> int:
         return _prepare_adoption_pr_command(args)
     if args.subcommand == "verify-adoption-pr":
         return _verify_adoption_pr_command(args)
+    if args.subcommand == "verify-slate-freeze-pr":
+        return _verify_slate_freeze_pr_command(args)
     if args.subcommand == "execute-protected-merge":
         return _execute_protected_merge_command(args)
     if args.subcommand == "reconcile-merge":

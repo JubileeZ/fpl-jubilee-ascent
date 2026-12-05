@@ -14,6 +14,20 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
     return recommended_pytest_workers()
 
 
+@pytest.fixture
+def unsealed_model_selection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Bind unsealed-slate tests independently of the serving checkout."""
+    from models import selection
+
+    path = tmp_path / "unsealed_model_selection.json"
+    selection.save_model_selection(
+        selection.ModelSelection(champion="def_xg_shrink_challenger", candidates=("adaptive_causal_challenger",)),
+        path,
+    )
+    monkeypatch.setattr(selection, "DEFAULT_CONFIG_PATH", path)
+    return path
+
+
 @pytest.fixture(scope="session")
 def retained_template(tmp_path_factory: pytest.TempPathFactory, worker_id: str) -> Path:
     """Generate real forecasts and native replay evidence once across all xdist workers."""
