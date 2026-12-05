@@ -338,9 +338,18 @@ def test_full_cli_lifecycle_and_idempotent_protected_merge(
 
 
 def test_production_preflight_read_only_attestation(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    unsealed_model_selection: Path,
 ) -> None:
     """Verify read-only production-preflight reports all 10 live rollout gates with blockers & recovery actions."""
+    from commands import inventory_pilot_fixture, manage_champion_adoption
+
+    monkeypatch.setattr(inventory_pilot_fixture, "PILOT_ATTESTATION_RELPATH", tmp_path / "missing-attestation.json")
+    monkeypatch.setattr(
+        manage_champion_adoption, "load_model_selection", lambda _path: load_model_selection(unsealed_model_selection),
+    )
     offline_snapshot = {
         "branch_protection": {
             "enabled": True,

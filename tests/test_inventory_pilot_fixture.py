@@ -14,6 +14,19 @@ from commands.inventory_pilot_fixture import (
 )
 
 
+@pytest.fixture
+def unsealed_inventory(
+    unsealed_model_selection: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from commands import inventory_pilot_fixture
+    from models.selection import load_model_selection
+
+    monkeypatch.setattr(
+        inventory_pilot_fixture, "load_model_selection", lambda _path: load_model_selection(unsealed_model_selection),
+    )
+
+
+@pytest.mark.usefixtures("unsealed_inventory")
 def test_inventory_records_non_live_prefixes_digests_and_missing_prerequisites(tmp_path: Path) -> None:
     report = build_pilot_fixture_inventory(verify_fixture=False)
 
@@ -63,6 +76,7 @@ def test_inventory_records_non_live_prefixes_digests_and_missing_prerequisites(t
     assert parsed["seasons"] == report["seasons"]
 
 
+@pytest.mark.usefixtures("unsealed_inventory")
 def test_inventory_computes_prerequisites_and_passing_gate_dynamically(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
