@@ -81,7 +81,7 @@
 | **5. Close `#198`/`#199` historical `>=15`-GW fixture & Review Issue pilot** | Supply authentic non-live `>=15`-GW pre-deadline mirror archive if available, or defer positive merge gate to prospective `2027-28 GW1–15` capture (`2026-27` lacks `GW1–10` v2 receipts per `#191`). | Run positive native merge in temporary `$0` public parity repo (post-`#211` commit), explicitly verifying `GitHubIssueMailProvider` (`Adoption Review Issue`) open -> PR comment -> close + `StaleCheckoutError`. |
 | **6. Freeze slate (`M=1` default, `M<=2` max), verify `10/10`, & enable live rollout** | Freeze top finalist slate (`action=freeze`), record named operator sign-off, and set `CHAMPION_ADOPTION_LIVE_ENABLED=true`. | Run read-only `commands.manage_champion_adoption production-preflight --repo JubileeZ/fpl-jubilee-ascent` to verify `10/10` pass (while `CHAMPION_ADOPTION_LIVE_ENABLED=false`). |
 
-### Remaining rollout work
+### Follow-up identified at the Gate 9 cutoff
 
 Promote `bundle_292_minutes_goals` into `models/`, verify parity, and seal the `M=1` slate for `2026-27`. Keep production live adoption disabled through preflight and manual operator sign-off. [Finalist slate ticket](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/302)
 
