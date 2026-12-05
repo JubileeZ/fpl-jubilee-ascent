@@ -689,6 +689,27 @@ def _verify_slate_freeze_pr_command(args: argparse.Namespace) -> int:
         or not approval.strip()
     ):
         raise ValueError("Slate freeze requires an approved active-season certified v2.0 protocol")
+    cert_dir = PROJECT_ROOT / "docs" / "research" / "sparse-confirmation-certification"
+    cert_ver = verify_certification_artifacts(
+        cert_dir,
+        expected_digest=CERTIFICATION_DIGEST_EXPECTED,
+        project_root=PROJECT_ROOT,
+        check_evaluator_revisions=True,
+    )
+    if not cert_ver["passed"]:
+        raise ValueError(f"Sparse certification verification failed: {'; '.join(cert_ver['errors'])}")
+    cert_payload = json.loads((cert_dir / "certification_result.json").read_bytes())
+    certified_cfg = cert_payload["certified_protocol_config"]
+    for cfg_key in (
+        "calibrated_superiority_alphas",
+        "gw1_4_material_loss_limit",
+        "statistical_early_harm_mode",
+        "statistical_early_harm_alpha",
+        "confirmation_checkpoints",
+        "completed_segments",
+    ):
+        if statistics.get(cfg_key) != certified_cfg.get(cfg_key):
+            raise ValueError(f"Slate freeze protocol differs from certified parameter '{cfg_key}'")
     quality = QualityPolicy(**protocol["quality_policy"])
     validate_quality_policy_gate(quality, require_certified=True)
     if quality.target_gap != 0.0:
@@ -702,6 +723,7 @@ def _verify_slate_freeze_pr_command(args: argparse.Namespace) -> int:
         "candidates": list(proposed.candidates),
         "serving_model_closure_hash": closure.serving_model_closure_hash,
         "model_runtime_bindings": closure.model_runtime_bindings,
+        "evaluator_code_hash": closure.evaluator_code_hash,
     }
     if any(slate.get(key) != value for key, value in expected.items()):
         raise ValueError("Retained slate differs from the proposed comparison or its serving closure")
