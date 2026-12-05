@@ -33,29 +33,32 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "is_adoption_pr=true" >> "$GITHUB_OUTPUT"
+            echo "operation=adoption" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git fetch origin main
-          if git diff --name-only origin/main...HEAD | grep -Eq '^config/model_selection(\.adoption)?\.json$'; then
-            echo "is_adoption_pr=true" >> "$GITHUB_OUTPUT"
+          CHANGED=$(git diff --name-only origin/main...HEAD -- config/model_selection.json config/model_selection.adoption.json)
+          if grep -Fxq 'config/model_selection.adoption.json' <<< "$CHANGED"; then
+            echo "operation=adoption" >> "$GITHUB_OUTPUT"
+          elif grep -Fxq 'config/model_selection.json' <<< "$CHANGED"; then
+            echo "operation=freeze" >> "$GITHUB_OUTPUT"
           else
-            echo "No Champion selection files modified; non-adoption PR passes verify-adoption-pr."
-            echo "is_adoption_pr=false" >> "$GITHUB_OUTPUT"
+            echo "No Champion selection files modified."
+            echo "operation=none" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Install uv
-        if: steps.diff-gate.outputs.is_adoption_pr == 'true'
+        if: steps.diff-gate.outputs.operation != 'none'
         uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.14"
 
       - name: Sync frozen dependencies
-        if: steps.diff-gate.outputs.is_adoption_pr == 'true'
+        if: steps.diff-gate.outputs.operation != 'none'
         run: uv sync --frozen
 
       - name: Hydrate validation-evidence branch
-        if: steps.diff-gate.outputs.is_adoption_pr == 'true'
+        if: steps.diff-gate.outputs.operation != 'none'
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/validation-evidence"
@@ -64,8 +67,18 @@ jobs:
             git archive --format=tar origin/validation-evidence | tar -x -C "$RUNNER_TEMP/validation-evidence"
           fi
 
+      - name: Verify initial slate freeze against retained evidence
+        if: steps.diff-gate.outputs.operation == 'freeze'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show origin/main:config/model_selection.json > "$RUNNER_TEMP/base_model_selection.json"
+          uv run python -m commands.manage_champion_adoption verify-slate-freeze-pr \
+            --evidence-root "$RUNNER_TEMP/validation-evidence" \
+            --base-selection-path "$RUNNER_TEMP/base_model_selection.json"
+
       - name: Verify exact two-file adoption diff, immutable snapshot, and eligibility
-        if: steps.diff-gate.outputs.is_adoption_pr == 'true'
+        if: steps.diff-gate.outputs.operation == 'adoption'
         shell: bash
         env:
           INPUT_REQ_ID: ${{ github.event.inputs.request_id || '' }}

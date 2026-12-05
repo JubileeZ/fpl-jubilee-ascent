@@ -4,13 +4,7 @@ Active work and pending decisions. Shipped behavior and rollout gaps → [Curren
 
 ## Active work
 
-Top priority — [Wayfinder Map #297](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/297) (`ADR 0076` Layer 1 two-path `S-2` Historical Filter, `ADR 0077` Gate 9 pilot attestation, `bundle_292_minutes_goals` `S-2` `K=3` qualification, and Champion Adoption `8/10 -> 10/10` rollout). `2026-27` sealed for active validation. [Handoff packet](.agents/work-packets/wayfinder-297-adoption-rollout.md) · [ADR 0076](docs/adr/0076-s2-two-path-non-inferiority-and-forecast-fidelity-gate.md) · [ADR 0077](docs/adr/0077-champion-adoption-gate9-pilot-attestation.md)
-
-- [x] **[T1] ADR 0076 Layer 1 two-path S-2 Historical Filter.** (`#298`, commit `89da8f55`)
-- [x] **[G1] ADR 0077 Gate 9 pilot attestation policy.** (`#300`, commit `7cdf9391`)
-- [x] **[T2] Unseen S-2 (2024-25) K=3 qualification for `bundle_292_minutes_goals`.** (`#299`, commit `dc0ff14e`, `historically_qualified`, `+43.333` `K=3` mean)
-- [ ] **[T3] Complete positive Champion Adoption isolated pilot (`champion-adoption-pilot-attestation.json`).** (`#301` -> `9/10` preflight)
-- [ ] **[T4] Promote `bundle_292_minutes_goals` to `models/`, seal `M=1` slate (`2026-27`), verify `10/10` preflight, prepare operator sign-off.** (`#302`)
+- **Champion Adoption operator sign-off.** `2026-27` slate sealed and read-only preflight `10/10`. Production live adoption disabled pending operator sign-off and admissible checkpoint evidence. [Wayfinder map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/297) · [Finalist slate](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/302)
 
 ## Deferred work
 
@@ -18,6 +12,7 @@ Top priority — [Wayfinder Map #297](https://github.com/JubileeZ/fpl-jubilee-as
 
 ## Completed milestones and evidence
 
+- **Champion Adoption rollout preparation.** ADR 0076 Historical Filter and qualified `bundle_292_minutes_goals`; ADR 0077 isolated pilot and Gate 9 (`9/10` on canonical `main`); single finalist slate freeze and `10/10` preflight. [Wayfinder map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/297) · [Pilot report](docs/testing/champion-adoption-pilot-report.md) · [Finalist model](models/bundle_292_minutes_goals.py)
 - **E1/D2/E2 Layer 1 & Layer 2 evaluation reform screens.** E1 (`#271`) verified Layer 2 Buckets A/B/D-lite fail gated `S-2` paired (`False` defaults preserved) and admitted `hdecay_070`, `xmins_robust_med`, `m1_gkp_soft_w50` to `S-1` Bundle Pool; `#283` screened scoring-rate hypotheses (`inconclusive`, `0` `S-2` looks); E2 (`#287`) evaluated LOO complementary bundle (`inconclusive`, `0` `S-2` looks, `open` pool members preserved). [E1 #271](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/271) · [Decision #283](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/283#issuecomment-7376075349) · [E2 #287](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/287) · [Layer 2](docs/research/internal-minutes-baseline/internal-minutes-baseline.md) · [Layer 1](docs/research/candidate-ideation/e1-layer1-minutes-screen.md) · [D2 evidence](docs/research/champion-component-gap/d2-component-gap.md) · [Bundle note](docs/research/candidate-ideation/e1-minutes-complementary-bundle.md)
 - **Future-start + goals bundle qualification.** `#292`/`#294` selected and froze `hdecay_070` + `ext_38_k08_d16` (`+17.590` blend50, `K=3` `+42`). `#296`/`#299` untuned `S-2` (`2024-25`) qualified under [ADR 0076](docs/adr/0076-s2-two-path-non-inferiority-and-forecast-fidelity-gate.md) Path 2 (`-9.425` blend50 `t=-0.5054`, `-10` realized `t=-0.4133`, `14/14` guards PASS `points_mse -0.01717` `95% CI < 0`, unseen `K=3` PASS `+73/+63/-6` mean `+43.333` `t=+0.7188`, `1` `S-2` look spent; `historically_qualified`, first finalist). [Comparison](docs/research/non-minutes-legacy-retest/development-bundle-comparison.md) · [Follow-up](docs/research/non-minutes-legacy-retest/minutes-goals-development-followup.md) · [Historical Filter](docs/research/non-minutes-legacy-retest/minutes-goals-historical-filter.md)
 - **Legacy non-minutes shortlist retest.** Four fixed arms evaluated under ADR 0074. Zero Development finalists, controlled compositions, or Historical Filter looks. `ext_38_k08_d16` strongest observed blended gain (`+13.250`, `+16` realized), superiority gate missed (`p_sup=0.1851`). [Retest evidence](docs/research/non-minutes-legacy-retest/non-minutes-legacy-retest.md#shortlist-disposition)

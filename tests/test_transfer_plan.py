@@ -314,7 +314,8 @@ def test_execute_transfer_plan_defaults_to_zero_gap_unless_set(tmp_path: Path) -
     assert plan_one_pct["meta"]["solver_objective_note"] == "Within 1% of the best Solver Objective."
 
 
-def test_dashboard_transfer_plan_options_force_champion() -> None:
+@pytest.mark.usefixtures("unsealed_model_selection")
+def test_dashboard_transfer_plan_defaults_to_champion_with_unsealed_slate() -> None:
     with patch(
         "commands.solve.load_settings",
         return_value={"datasource": "linear_baseline", "horizon": 5, "decay_base": 0.85},

@@ -2,11 +2,12 @@
   "schema_version": 1,
   "champion": "def_xg_shrink_challenger",
   "candidates": [
-    "adaptive_causal_challenger",
-    "club_def_prior_challenger"
+    "bundle_292_minutes_goals"
   ],
   "promotion_status": "provisional",
-  "provisional_active": null,
-  "podium_frozen_season": null,
-  "podium_sealed": false
+  "provisional_active": "bundle_292_minutes_goals",
+  "podium_frozen_season": "2026-27",
+  "podium_sealed": true,
+  "frozen_protocol_hash": "c47a59a2ad963a2ea32d13c143e8a9a9f8112ebe6b8db239e1852029e61b07e8",
+  "frozen_certification_digest": "243962e549d2516b2008d96f874a569e0b208cea28b2c72912d5e4889b8cfb6a"
 }

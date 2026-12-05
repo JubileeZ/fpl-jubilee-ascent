@@ -555,6 +555,7 @@ def test_run_refresh_job_ok_and_project_refuse(monkeypatch) -> None:
     assert "projection failed" in str(refresh_status()["error"])
 
 
+@pytest.mark.usefixtures("unsealed_model_selection")
 def test_projection_model_names_defaults_to_champion_not_slate() -> None:
     from commands.dashboard import posted_primary_model
     from models.selection import default_model_name, projection_model_names
@@ -571,6 +572,7 @@ def test_projection_model_names_defaults_to_champion_not_slate() -> None:
     assert posted_primary_model({"model": "not_a_real_model"}) == default_model_name()
 
 
+@pytest.mark.usefixtures("unsealed_model_selection")
 def test_handle_dashboard_api_refresh_posts_primary_model(monkeypatch: pytest.MonkeyPatch) -> None:
     from commands import dashboard as dash
 
@@ -615,6 +617,7 @@ def test_explorer_reports_xmins_not_role() -> None:
     assert "expected_role" not in js
 
 
+@pytest.mark.usefixtures("unsealed_model_selection")
 def test_should_project_on_open_when_processed_newer_than_json(tmp_path: Path) -> None:
     from commands.dashboard import should_project_on_open
     from models import get_default_model_name
