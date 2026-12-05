@@ -297,7 +297,7 @@ def verify_retained_gw15_fixture(root: Path) -> dict[str, Any]:
                     path.mkdir(parents=True, exist_ok=True)
                     return path
 
-            req_path = fixture_mod.retained_verified_checkpoint.__wrapped__(_TmpFactory())  # type: ignore[attr-defined]
+            req_path = fixture_mod.retained_verified_checkpoint.__wrapped__(_TmpFactory(), worker_id="master")  # type: ignore[attr-defined]
             bundle_path = req_path.with_name("bundle.json")
             bundle = write_checkpoint_recommendation_bundle(req_path, bundle_path)
             verified = verify_checkpoint_recommendation_bundle(bundle_path)

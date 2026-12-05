@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "pilot_scope": "isolated_throwaway_parity_repo",
+  "production_empirical_admission_untouched": true,
+  "pilot_repo": "JubileeZ/fpl-champion-adoption-pilot-301",
+  "source_commit_sha": "9724bd1f815cf6c5e0a3380b4c8530f2d0699136",
+  "adoption_pr_run_id": "47548685817",
+  "merge_commit_sha": "44a738dff58bed56762c598bb44019de3e44f42e",
+  "receipt_sha256": "e0b5fcae7abf81ffcabf1651164af16f37f2e7d79ba059312650f299163c0c48",
+  "review_issue_number": 2,
+  "adoption_review_issue_lifecycle_verified": true,
+  "reserved_atomic_merge_verified": true,
+  "stale_checkout_guard_verified": true,
+  "pilot_repo_retired": true
+}
