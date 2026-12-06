@@ -1,22 +1,6 @@
 {
   "fixtures": [
     {
-      "id": 140,
-      "code": 2645334,
-      "team_h": 19,
-      "team_h_score": null,
-      "team_a": 1,
-      "team_a_score": null,
-      "event": 14,
-      "finished": false,
-      "minutes": 0,
-      "provisional_start_time": false,
-      "kickoff_time": "2026-12-06T16:30:00Z",
-      "event_name": "Gameweek 14",
-      "is_home": false,
-      "difficulty": 3
-    },
-    {
       "id": 141,
       "code": 2645335,
       "team_h": 1,
@@ -968,8 +952,8 @@
       "total_points": 0,
       "was_home": false,
       "kickoff_time": "2026-12-06T16:30:00Z",
-      "team_h_score": null,
-      "team_a_score": null,
+      "team_h_score": 1,
+      "team_a_score": 1,
       "round": 14,
       "modified": false,
       "minutes": 0,
