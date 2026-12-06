@@ -1,0 +1,543 @@
+{
+  "archive_rows": 29747,
+  "unmatched_forecast": 2239,
+  "unmatched_actual": 28,
+  "unmatched_actual_appeared": 16,
+  "ledger_mismatch": 0,
+  "max_ledger_mismatch": 0.0,
+  "impact": {
+    "Matched fixtures": {
+      "rows": 29719,
+      "baseline": 3.747868479168801,
+      "oracle": 2.761106771548036,
+      "reduction_pct": 26.328610865224604
+    },
+    "Appeared": {
+      "rows": 11476,
+      "baseline": 8.882298546302877,
+      "oracle": 7.150255502233888,
+      "reduction_pct": 19.499941766649197
+    },
+    "60+ minutes": {
+      "rows": 7806,
+      "baseline": 11.6626338661638,
+      "oracle": 9.669036037286233,
+      "reduction_pct": 17.093890211725586
+    },
+    "GKP": {
+      "rows": 3425,
+      "baseline": 1.9615261637250379,
+      "oracle": 1.6304589331221162,
+      "reduction_pct": 16.878043062867345
+    },
+    "DEF": {
+      "rows": 9730,
+      "baseline": 4.4719093123219835,
+      "oracle": 3.2890804326826526,
+      "reduction_pct": 26.450198271689942
+    },
+    "MID": {
+      "rows": 13290,
+      "baseline": 3.5073510888558674,
+      "oracle": 2.4579199749538567,
+      "reduction_pct": 29.920902906938394
+    },
+    "FWD": {
+      "rows": 3274,
+      "baseline": 4.4411431404618105,
+      "oracle": 3.605528778422076,
+      "reduction_pct": 18.815299025755863
+    },
+    "Full forecast pool, unmatched as DNP": {
+      "rows": 31958,
+      "baseline": 3.519825588231332,
+      "oracle": 2.567661685450782,
+      "reduction_pct": 27.051451241338363
+    }
+  },
+  "horizons": [
+    {
+      "horizon": 0,
+      "rows": 26036,
+      "minutes_mae": 13.097960627186108,
+      "start_duration_mae": 7.366956284321133,
+      "cameo_duration_mae": 11.28895101772292,
+      "probabilities": [
+        {
+          "metric": "Starts",
+          "predicted": 0.2758917712265206,
+          "actual": 0.2768858503610386,
+          "brier": 0.08022194888360532
+        },
+        {
+          "metric": "Cameos",
+          "predicted": 0.08552057311204916,
+          "actual": 0.10301121524043631,
+          "brier": 0.0779276690575631
+        },
+        {
+          "metric": "DNP",
+          "predicted": 0.6385876556614302,
+          "actual": 0.6201029343985252,
+          "brier": 0.09259917127870443
+        },
+        {
+          "metric": "60+ minutes",
+          "predicted": 0.26012833619174724,
+          "actual": 0.25891073897680134,
+          "brier": 0.08231481624972133
+        }
+      ]
+    },
+    {
+      "horizon": 1,
+      "rows": 26036,
+      "minutes_mae": 14.850598651591783,
+      "start_duration_mae": 7.636930706509268,
+      "cameo_duration_mae": 11.42620370647062,
+      "probabilities": [
+        {
+          "metric": "Starts",
+          "predicted": 0.27640341232268567,
+          "actual": 0.2768858503610386,
+          "brier": 0.09735633206896933
+        },
+        {
+          "metric": "Cameos",
+          "predicted": 0.08884919797208307,
+          "actual": 0.10301121524043631,
+          "brier": 0.08116365309991118
+        },
+        {
+          "metric": "DNP",
+          "predicted": 0.6347473897052313,
+          "actual": 0.6201029343985252,
+          "brier": 0.1051120402068084
+        },
+        {
+          "metric": "60+ minutes",
+          "predicted": 0.26016092797594537,
+          "actual": 0.25891073897680134,
+          "brier": 0.09828054434717498
+        }
+      ]
+    },
+    {
+      "horizon": 2,
+      "rows": 26036,
+      "minutes_mae": 15.892109974022748,
+      "start_duration_mae": 7.818732922754959,
+      "cameo_duration_mae": 11.5922150973424,
+      "probabilities": [
+        {
+          "metric": "Starts",
+          "predicted": 0.27699876917401384,
+          "actual": 0.2768858503610386,
+          "brier": 0.10964589029948983
+        },
+        {
+          "metric": "Cameos",
+          "predicted": 0.0906874088606894,
+          "actual": 0.10301121524043631,
+          "brier": 0.0840646167357724
+        },
+        {
+          "metric": "DNP",
+          "predicted": 0.6323138219652967,
+          "actual": 0.6201029343985252,
+          "brier": 0.11451080059571242
+        },
+        {
+          "metric": "60+ minutes",
+          "predicted": 0.2603994850216057,
+          "actual": 0.25891073897680134,
+          "brier": 0.10916702823329512
+        }
+      ]
+    },
+    {
+      "horizon": 3,
+      "rows": 26036,
+      "minutes_mae": 16.59765886475742,
+      "start_duration_mae": 7.938487597819009,
+      "cameo_duration_mae": 11.6368059793226,
+      "probabilities": [
+        {
+          "metric": "Starts",
+          "predicted": 0.27747344027780746,
+          "actual": 0.2768858503610386,
+          "brier": 0.1181902588921536
+        },
+        {
+          "metric": "Cameos",
+          "predicted": 0.0920194377914393,
+          "actual": 0.10301121524043631,
+          "brier": 0.08665162783668691
+        },
+        {
+          "metric": "DNP",
+          "predicted": 0.6305071219307532,
+          "actual": 0.6201029343985252,
+          "brier": 0.1218427053535652
+        },
+        {
+          "metric": "60+ minutes",
+          "predicted": 0.2606054649937161,
+          "actual": 0.25891073897680134,
+          "brier": 0.11702293020972304
+        }
+      ]
+    },
+    {
+      "horizon": 4,
+      "rows": 26036,
+      "minutes_mae": 17.107473991370423,
+      "start_duration_mae": 8.034272590411982,
+      "cameo_duration_mae": 11.638398396398891,
+      "probabilities": [
+        {
+          "metric": "Starts",
+          "predicted": 0.2773445484846066,
+          "actual": 0.2768858503610386,
+          "brier": 0.12389323375130622
+        },
+        {
+          "metric": "Cameos",
+          "predicted": 0.09289926866717851,
+          "actual": 0.10301121524043631,
+          "brier": 0.08781673474420507
+        },
+        {
+          "metric": "DNP",
+          "predicted": 0.6297561828482149,
+          "actual": 0.6201029343985252,
+          "brier": 0.12717658558532777
+        },
+        {
+          "metric": "60+ minutes",
+          "predicted": 0.2604707488003095,
+          "actual": 0.25891073897680134,
+          "brier": 0.12201544445649017
+        }
+      ]
+    },
+    {
+      "horizon": 5,
+      "rows": 26036,
+      "minutes_mae": 17.5660415262565,
+      "start_duration_mae": 8.121820843206805,
+      "cameo_duration_mae": 11.743739601147302,
+      "probabilities": [
+        {
+          "metric": "Starts",
+          "predicted": 0.27797602651014575,
+          "actual": 0.2768858503610386,
+          "brier": 0.1286721720953481
+        },
+        {
+          "metric": "Cameos",
+          "predicted": 0.09383073028262033,
+          "actual": 0.10301121524043631,
+          "brier": 0.0888571268424084
+        },
+        {
+          "metric": "DNP",
+          "predicted": 0.6281932432072339,
+          "actual": 0.6201029343985252,
+          "brier": 0.13182472927332536
+        },
+        {
+          "metric": "60+ minutes",
+          "predicted": 0.260914336500361,
+          "actual": 0.25891073897680134,
+          "brier": 0.12642010664588996
+        }
+      ]
+    }
+  ],
+  "appearance": {
+    "baseline_appearance_mse": 0.2733011470324562,
+    "actual_state_appearance_mse": 0.021984367665481105,
+    "total_mse_with_only_appearance_points_fixed": 3.020104631686299
+  },
+  "stage": {
+    "Forecast vs process (G/A/CS/GC)": 17.755036329391178,
+    "Process vs realized (G/A/CS/GC)": 54.666124753406734,
+    "Other components": 27.578838917202106,
+    "Actual ledger discrepancy": 0.0
+  },
+  "ledger": [
+    {
+      "component": "xp_minutes",
+      "bias": 0.0,
+      "mse": 0.0,
+      "share": 0.0
+    },
+    {
+      "component": "xp_goals",
+      "bias": 0.006260257500845992,
+      "mse": 0.8161017415390015,
+      "share": 37.2543372324428,
+      "process_mse": 0.28907578500529213,
+      "process_bias": -0.005527824197730677,
+      "process_outcome_gap": 0.5851118981123188
+    },
+    {
+      "component": "xp_assists",
+      "bias": -0.026837870391603656,
+      "mse": 0.2827985248299254,
+      "share": 11.499499069621699,
+      "process_mse": 0.03567916803117437,
+      "process_bias": -0.0007131690221093912,
+      "process_outcome_gap": 0.265722070056193
+    },
+    {
+      "component": "xp_clean_sheet",
+      "bias": 0.0012603224791109353,
+      "mse": 0.41648594493726915,
+      "share": 19.58269036082854,
+      "process_mse": 0.09455387145554976,
+      "process_bias": -0.03685552028394659,
+      "process_outcome_gap": 0.36406736486471614
+    },
+    {
+      "component": "xp_conceded",
+      "bias": -0.006186021322725405,
+      "mse": 0.04359604439785578,
+      "share": 4.084634419904864,
+      "process_mse": 0.01665094668903112,
+      "process_bias": -0.0015716366998682159,
+      "process_outcome_gap": 0.035505832246256475
+    },
+    {
+      "component": "xp_defcon",
+      "bias": 0.0037181667829308484,
+      "mse": 0.12637273641132513,
+      "share": 5.084514455805613
+    },
+    {
+      "component": "xp_saves",
+      "bias": -0.0007719706600891224,
+      "mse": 0.009829591737398738,
+      "share": 0.4527131484361925
+    },
+    {
+      "component": "xp_yellow_cards",
+      "bias": 0.0005951712949058484,
+      "mse": 0.042095177229458214,
+      "share": 1.8816622981160624
+    },
+    {
+      "component": "xp_red_cards",
+      "bias": 0.00012058401695227834,
+      "mse": 0.013812792339343686,
+      "share": 0.5407308418963832
+    },
+    {
+      "component": "xp_penalties_saved",
+      "bias": 0.0005669791988444811,
+      "mse": 0.00961953126175891,
+      "share": 0.4737124703804793
+    },
+    {
+      "component": "xp_penalties_missed",
+      "bias": -0.0002591513374669549,
+      "mse": 0.0021474249366496053,
+      "share": 0.14454402182143308
+    },
+    {
+      "component": "xp_own_goals",
+      "bias": -3.1443260776914735e-05,
+      "mse": 0.0058140206673029495,
+      "share": 0.38619509840601773
+    },
+    {
+      "component": "xp_bonus",
+      "bias": -0.004441603014906198,
+      "mse": 0.1651671869819319,
+      "share": 18.61476658233993
+    }
+  ],
+  "threshold": [
+    {
+      "component": "xp_saves",
+      "rows": 766,
+      "expected_count": 2.6587239517862833,
+      "actual_count": 2.7571801566579635,
+      "expected_points": 0.5549057492856545,
+      "actual_points": 0.5848563968668408,
+      "count_mae": 1.3509669497667434
+    },
+    {
+      "component": "xp_conceded",
+      "rows": 4715,
+      "expected_count": 1.1808692949189021,
+      "actual_count": 1.1563096500530223,
+      "expected_points": 0.40229954776035554,
+      "actual_points": 0.3633085896076352,
+      "count_mae": 0.8207353808258384
+    },
+    {
+      "component": "xp_defcon",
+      "rows": 3949,
+      "expected_count": 6.0577737887729075,
+      "actual_count": 6.164092175234236,
+      "expected_points": 0.4173484718731921,
+      "actual_points": 0.41580146872625984,
+      "count_mae": 2.4299768643911506,
+      "position": "DEF"
+    },
+    {
+      "component": "xp_defcon",
+      "rows": 6761,
+      "expected_count": 4.913426500122645,
+      "actual_count": 5.088892175713652,
+      "expected_points": 0.19144964993265584,
+      "actual_points": 0.17600946605531725,
+      "count_mae": 2.044427867408942,
+      "position": "MID/FWD"
+    }
+  ],
+  "clean_sheets": [
+    {
+      "position": 1,
+      "rows": 756,
+      "predicted": 0.2767742253466152,
+      "actual": 0.2552910052910053,
+      "forecast_gc": 1.3650779088578837,
+      "official_xgc": 1.3913095238095237,
+      "actual_gc": 1.373015873015873,
+      "brier": 0.1894669400906431
+    },
+    {
+      "position": 2,
+      "rows": 3025,
+      "predicted": 0.2688019457377476,
+      "actual": 0.27140495867768594,
+      "forecast_gc": 1.388768525044941,
+      "official_xgc": 1.339510743801653,
+      "actual_gc": 1.3057851239669422,
+      "brier": 0.19431293679639713
+    },
+    {
+      "position": 3,
+      "rows": 3261,
+      "predicted": 0.3045037482004866,
+      "actual": 0.30328120208524995,
+      "forecast_gc": 1.2480116089784417,
+      "official_xgc": 1.2251057957681692,
+      "actual_gc": 1.1959521619135234,
+      "brier": 0.20883396176285207
+    }
+  ],
+  "attack": [
+    {
+      "position": 2,
+      "band": "(0, 30]",
+      "rows": 641,
+      "goals_pred": 0.006407478266434966,
+      "xg": 0.014118564742589705,
+      "goals": 0.0109204368174727,
+      "assists_pred": 0.00829996003987848,
+      "xa": 0.013837753510140407,
+      "assists": 0.0265210608424337
+    },
+    {
+      "position": 2,
+      "band": "(30, 60]",
+      "rows": 300,
+      "goals_pred": 0.021522617432374193,
+      "xg": 0.02476666666666667,
+      "goals": 0.01,
+      "assists_pred": 0.0317116633113928,
+      "xa": 0.028366666666666672,
+      "assists": 0.02
+    },
+    {
+      "position": 2,
+      "band": "(60, 90]",
+      "rows": 3008,
+      "goals_pred": 0.045431059129555404,
+      "xg": 0.054700797872340425,
+      "goals": 0.04222074468085106,
+      "assists_pred": 0.05503637456979869,
+      "xa": 0.055149601063829795,
+      "assists": 0.0711436170212766
+    },
+    {
+      "position": 3,
+      "band": "(0, 30]",
+      "rows": 1512,
+      "goals_pred": 0.02584564399301079,
+      "xg": 0.041541005291005295,
+      "goals": 0.031746031746031744,
+      "assists_pred": 0.0194409817484668,
+      "xa": 0.031031746031746032,
+      "assists": 0.04894179894179894
+    },
+    {
+      "position": 3,
+      "band": "(30, 60]",
+      "rows": 618,
+      "goals_pred": 0.0695751084169839,
+      "xg": 0.07215210355987056,
+      "goals": 0.05339805825242718,
+      "assists_pred": 0.06486987251915209,
+      "xa": 0.05677993527508091,
+      "assists": 0.05016181229773463
+    },
+    {
+      "position": 3,
+      "band": "(60, 90]",
+      "rows": 3204,
+      "goals_pred": 0.1420646711218031,
+      "xg": 0.13565855181023723,
+      "goals": 0.14076154806491886,
+      "assists_pred": 0.11697302165187563,
+      "xa": 0.11386704119850188,
+      "assists": 0.15199750312109864
+    },
+    {
+      "position": 4,
+      "band": "(0, 30]",
+      "rows": 534,
+      "goals_pred": 0.058146673034481684,
+      "xg": 0.09307116104868915,
+      "goals": 0.10486891385767791,
+      "assists_pred": 0.00899008153975249,
+      "xa": 0.014044943820224719,
+      "assists": 0.0299625468164794
+    },
+    {
+      "position": 4,
+      "band": "(30, 60]",
+      "rows": 140,
+      "goals_pred": 0.16243233629332318,
+      "xg": 0.1535,
+      "goals": 0.12857142857142856,
+      "assists_pred": 0.02992973672205623,
+      "xa": 0.023214285714285715,
+      "assists": 0.04285714285714286
+    },
+    {
+      "position": 4,
+      "band": "(60, 90]",
+      "rows": 753,
+      "goals_pred": 0.40603371788656,
+      "xg": 0.36175298804780875,
+      "goals": 0.3466135458167331,
+      "assists_pred": 0.053295879656005296,
+      "xa": 0.05305444887118194,
+      "assists": 0.11288180610889774
+    }
+  ],
+  "bonus": {
+    "fixtures": 380,
+    "shares_of_top3_with_bonus": 0.2596491228070175,
+    "top1_awarded_3": 0.16052631578947368,
+    "short_appearance_bonus": 65,
+    "short_appearance_count": 3670,
+    "short_appearance_bonus_points": 120
+  },
+  "residual_covariance": 0.05334956345828407
+}

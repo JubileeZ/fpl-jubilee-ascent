@@ -1,0 +1,133 @@
+[
+  {
+    "champion": "bundle_292_minutes_goals",
+    "guardrail_passed": null,
+    "hac_p_sup_blend50": 0.041120078085045544,
+    "hard_core_guards_ok": true,
+    "micro_event_tail_ok": true,
+    "model": "bundle_310_all3",
+    "nonzero_delta_gws_blend50": 13,
+    "s1_dev_gate": {
+      "guards_passed": true,
+      "meets_mpes": true,
+      "meets_realized_noninferiority": true,
+      "meets_significance": true,
+      "meets_support": true,
+      "nonzero_delta_gws_blend50": 13,
+      "p_value_superiority_blend50": 0.041120078085045544,
+      "reasons": [],
+      "status": "finalist_eligible",
+      "sum_delta_blend50": 24.785000000000018,
+      "sum_delta_realized": 21.0
+    },
+    "s1_dev_gate_status": "finalist_eligible",
+    "season": "2025-26",
+    "sum_delta_blend50": 24.785000000000018,
+    "sum_delta_hgw_decayed_blend50": -5.968064477929115,
+    "sum_delta_hgw_decayed_process": -1.2127677790147757,
+    "sum_delta_hgw_decayed_realized": -10.723361176843405,
+    "sum_delta_process": 28.569999999999993,
+    "sum_delta_realized": 21.0,
+    "tiered_projection_guards_ok": true
+  },
+  {
+    "champion": "bundle_292_minutes_goals",
+    "guardrail_passed": null,
+    "hac_p_sup_blend50": 0.11821719699010298,
+    "hard_core_guards_ok": true,
+    "micro_event_tail_ok": true,
+    "model": "bundle_310_goals_bonus",
+    "nonzero_delta_gws_blend50": 14,
+    "s1_dev_gate": {
+      "guards_passed": true,
+      "meets_mpes": true,
+      "meets_realized_noninferiority": true,
+      "meets_significance": false,
+      "meets_support": true,
+      "nonzero_delta_gws_blend50": 14,
+      "p_value_superiority_blend50": 0.11821719699010298,
+      "reasons": [
+        "p_sup_blend50=0.1182 > 0.10"
+      ],
+      "status": "reject",
+      "sum_delta_blend50": 16.80500000000002,
+      "sum_delta_realized": 15.0
+    },
+    "s1_dev_gate_status": "reject",
+    "season": "2025-26",
+    "sum_delta_blend50": 16.80500000000002,
+    "sum_delta_hgw_decayed_blend50": -13.326238418700562,
+    "sum_delta_hgw_decayed_process": -7.138630077779219,
+    "sum_delta_hgw_decayed_realized": -19.51384675962184,
+    "sum_delta_process": 18.61,
+    "sum_delta_realized": 15.0,
+    "tiered_projection_guards_ok": true
+  },
+  {
+    "champion": "bundle_292_minutes_goals",
+    "guardrail_passed": null,
+    "hac_p_sup_blend50": 0.11333454143823198,
+    "hard_core_guards_ok": true,
+    "micro_event_tail_ok": true,
+    "model": "bundle_310_goals_cameo",
+    "nonzero_delta_gws_blend50": 5,
+    "s1_dev_gate": {
+      "guards_passed": true,
+      "meets_mpes": true,
+      "meets_realized_noninferiority": true,
+      "meets_significance": false,
+      "meets_support": false,
+      "nonzero_delta_gws_blend50": 5,
+      "p_value_superiority_blend50": 0.11333454143823198,
+      "reasons": [
+        "nonzero_gws_blend50=5 < 6",
+        "p_sup_blend50=0.1133 > 0.10"
+      ],
+      "status": "reject",
+      "sum_delta_blend50": 10.635000000000005,
+      "sum_delta_realized": 11.0
+    },
+    "s1_dev_gate_status": "reject",
+    "season": "2025-26",
+    "sum_delta_blend50": 10.635000000000005,
+    "sum_delta_hgw_decayed_blend50": 3.377705663008861,
+    "sum_delta_hgw_decayed_process": 6.5742684348578635,
+    "sum_delta_hgw_decayed_realized": 0.18114289115985827,
+    "sum_delta_process": 10.269999999999996,
+    "sum_delta_realized": 11.0,
+    "tiered_projection_guards_ok": true
+  },
+  {
+    "champion": "bundle_292_minutes_goals",
+    "guardrail_passed": null,
+    "hac_p_sup_blend50": 0.10975734878628482,
+    "hard_core_guards_ok": true,
+    "micro_event_tail_ok": true,
+    "model": "bundle_310_bonus_cameo",
+    "nonzero_delta_gws_blend50": 11,
+    "s1_dev_gate": {
+      "guards_passed": true,
+      "meets_mpes": true,
+      "meets_realized_noninferiority": true,
+      "meets_significance": false,
+      "meets_support": true,
+      "nonzero_delta_gws_blend50": 11,
+      "p_value_superiority_blend50": 0.10975734878628482,
+      "reasons": [
+        "p_sup_blend50=0.1098 > 0.10"
+      ],
+      "status": "reject",
+      "sum_delta_blend50": 15.925000000000018,
+      "sum_delta_realized": 14.0
+    },
+    "s1_dev_gate_status": "reject",
+    "season": "2025-26",
+    "sum_delta_blend50": 15.925000000000018,
+    "sum_delta_hgw_decayed_blend50": -10.135800553031995,
+    "sum_delta_hgw_decayed_process": -6.188743615511029,
+    "sum_delta_hgw_decayed_realized": -14.082857490552911,
+    "sum_delta_process": 17.85,
+    "sum_delta_realized": 14.0,
+    "tiered_projection_guards_ok": true
+  }
+]
