@@ -1,8 +1,8 @@
-# ADR 0079: Proposed Champion bundle_310_all3 (OOP DEF xG + FPL Rule BPS + Non-Start Cameo EB)
+# ADR 0079: Champion bundle_310_all3 (OOP DEF xG + FPL Rule BPS + Non-Start Cameo EB)
 
-**Status:** Proposed  
+**Status:** Accepted  
 **Date:** 2026-12-06  
-**Supersedes / Amends:** Proposes replacing `bundle_292_minutes_goals` as Model Champion upon formal operator adoption gate ([ADR 0070](0070-weekly-planner-selection-and-champion-adoption.md) / [ADR 0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md)).
+**Supersedes / Amends:** Replaces `bundle_292_minutes_goals` as Model Champion via [ADR 0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md) `2026-27` transitional operator-approved promotion ([ADR 0070](0070-weekly-planner-selection-and-champion-adoption.md) governs `2027-28+`).
 
 ## Context
 
@@ -13,9 +13,9 @@ Wayfinder Map `#310` audited `bundle_292_minutes_goals` across `2025-26` (`S-1`,
 
 Sequential standalone screening (`14` variants across `L1-01..L1-05`; [standalone-results.md](../research/layer1-champion-afk-310/standalone-results.md)) and predeclared `ADR 0075` complementary bundling (`4` bundles + `9` LOO checks; [bundle-and-qualification.md](../research/layer1-champion-afk-310/bundle-and-qualification.md)) identified **`bundle_310_all3`** as the sole `finalist_eligible` configuration and `historically_qualified` dual-season winner.
 
-## Proposed Decision
+## Decision
 
-Freeze and evaluate **`bundle_310_all3`** (`models/bundle_310_all3.py` pending operator authorization; prototype [`docs/research/candidate-ideation/prototypes/afk310_bundles/prototypes.py`](../research/candidate-ideation/prototypes/afk310_bundles/prototypes.py), reviewed SHA-256 `53f4fcfb474c100ed053c2b8484d7348c6f7ec5b4f1600d4c9137eac805b4b6c`) as the `M=1` finalist Challenger to `bundle_292_minutes_goals`.
+Freeze and promote **`bundle_310_all3`** ([`models/bundle_310_all3.py`](../../models/bundle_310_all3.py), prototype [`docs/research/candidate-ideation/prototypes/afk310_bundles/prototypes.py`](../research/candidate-ideation/prototypes/afk310_bundles/prototypes.py), reviewed SHA-256 `53f4fcfb474c100ed053c2b8484d7348c6f7ec5b4f1600d4c9137eac805b4b6c`) as `M=1` finalist (`2026-27-m1-bundle-310-all3`) and `2026-27` transitional Confirmed Champion replacing `bundle_292_minutes_goals` under [ADR 0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md).
 
 ### Model Specification (`bundle_310_all3` on `Bundle292MinutesGoalsModel`)
 
@@ -38,9 +38,9 @@ Applies three orthogonal causal levers once per `predict(...)` pass (preserving 
 ## Risks & Open Trade-offs
 
 - **Negative `S-2 K=3` & `hgw_decayed`:** Multi-calendar rolling bank in `2024-25` is `-61.667` net pts (`t = -0.5194`) and `hgw_decayed_blend50` is `-5.968` (`S-1`) / `-11.095` (`S-2`), indicating multi-week rollout sensitivity despite single-GW paired superiority.
-- **Lifecycle Gate (`ADR 0070` vs `ADR 0078`):** `bundle_292_minutes_goals` was promoted to `Confirmed Champion` for `2026-27` via [ADR 0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md) (PR `#306`, commit `5e84b8e2`), which closed the `2026-27` provisional slate (`podium_sealed = false`). Recommending sealing `bundle_310_all3` as `M=1` finalist for strict `ADR 0070` `2027-28 GW1` live confirmation (`GW15`/`GW30`/`GW38`) rather than immediate `2026-27` transitional override; exact options documented in [operator-proposal.md](../research/layer1-champion-afk-310/operator-proposal.md).
+- **Lifecycle Gate (`ADR 0070` vs `ADR 0078`):** `bundle_292_minutes_goals` was promoted to `Confirmed Champion` for `2026-27` via [ADR 0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md) (PR `#307`, commit `5e84b8e2`), which closed the `2026-27` provisional slate (`podium_sealed = false`). On `2026-12-06`, operator authorized immediate `2026-27` transitional promotion under `ADR 0078` via `2026-27-m1-bundle-310-all3` while retaining continuous live capture (`ADR 0078` §2) for `2027-28 GW1` strict `ADR 0070` validation. See [operator-proposal.md](../research/layer1-champion-afk-310/operator-proposal.md).
 
-## Consequences (Pending Operator Authorization)
+## Consequences
 
-- Remains **`Proposed`** with zero changes to `models/`, `config/`, or `2026-27` Active Validation (`data/archive/2026-27/`).
-- Upon operator approval of Option A (or Option B), `bundle_310_all3` will be frozen into `models/bundle_310_all3.py`, registered in `docs/model_name.md`, tested, and moved to `Accepted` with the selected confirmation/adoption schedule.
+- `bundle_310_all3` frozen into `models/bundle_310_all3.py`, registered in `docs/model_name.md`, tested for bit-for-bit prototype parity (`tests/test_bundle_310_all3.py`), and sealed/promoted for `2026-27` under [ADR 0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md).
+- Zero edits to `EVALUATOR_REVISION_PATHS` or sealed `data/archive/2026-27/`. `bundle_310_all3` serves as `Confirmed Champion` comparator baseline for subsequent `S-1`/`S-2` research and `2027-28+` strict `ADR 0070` validation.
