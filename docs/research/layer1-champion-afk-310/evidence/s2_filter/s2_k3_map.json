@@ -1,0 +1,14 @@
+{
+  "early_wildcard": {
+    "candidate_dir": "/home/jubileez/fpl-jubilee-ascent/.tmp/agent/explore-candidate/afk310/s2_k3_w_candidate_early_wildcard/guardrail_k3/early_wildcard/bundle_310_all3-gw01-38-e41ee7f0-a6beb492",
+    "champion_dir": "/home/jubileez/fpl-jubilee-ascent/.tmp/agent/explore-candidate/afk310/s2_k3_w_champion_early_wildcard/guardrail_k3/early_wildcard/bundle_292_minutes_goals-gw01-38-e57fe6f1-a6beb492"
+  },
+  "late_wildcard": {
+    "candidate_dir": "/home/jubileez/fpl-jubilee-ascent/.tmp/agent/explore-candidate/afk310/s2_k3_w_candidate_late_wildcard/guardrail_k3/late_wildcard/bundle_310_all3-gw01-38-e41ee7f0-a6beb492",
+    "champion_dir": "/home/jubileez/fpl-jubilee-ascent/.tmp/agent/explore-candidate/afk310/s2_k3_w_champion_late_wildcard/guardrail_k3/late_wildcard/bundle_292_minutes_goals-gw01-38-e57fe6f1-a6beb492"
+  },
+  "mid_wildcard": {
+    "candidate_dir": "/home/jubileez/fpl-jubilee-ascent/.tmp/agent/explore-candidate/afk310/s2_k3_w_candidate_mid_wildcard/guardrail_k3/mid_wildcard/bundle_310_all3-gw01-38-e41ee7f0-a6beb492",
+    "champion_dir": "/home/jubileez/fpl-jubilee-ascent/.tmp/agent/explore-candidate/afk310/s2_k3_w_champion_mid_wildcard/guardrail_k3/mid_wildcard/bundle_292_minutes_goals-gw01-38-e57fe6f1-a6beb492"
+  }
+}

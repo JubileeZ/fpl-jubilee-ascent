@@ -1,6 +1,6 @@
 # Active Task: AFK Trials for the Layer 1 Champion (Map #310)
 
-- **Status:** In Progress (`#313` verified; advancing to `#314`)
+- **Status:** In Progress (`#314` verified; advancing to `#312`)
 - **Objective:** Run one AFK batch of 3–5 new eligible Layer 1 Champion improvement ideas against `bundle_292_minutes_goals` under ADR 0074/0075/0076, advancing the strongest qualifying standalone or complementary bundle to an evidence-backed operator proposal (or recording no-win).
 - **Acceptance:** `#311`, `#313`, `#314`, `#312` independently verified, resolved, and closed; `bash tests/verify.sh` passes; consolidated handoff delivered; `config/model_selection.json`, `models/`, and `2026-27` sealed holdout untouched.
 - **Issue/Ticket:** https://github.com/JubileeZ/fpl-jubilee-ascent/issues/310
@@ -16,17 +16,17 @@
   - `S` (`active_validation`): `2026-27` (**SEALED** — zero access)
 
 ## Work Packet (SFDBN)
-- **Status:** Step 2 (`#313`) verified & ready to close; Step 3 (`#314`) starting.
-- **Files:** `.agents/work-packets/explore-candidate-layer1-champion-310.md`, `docs/research/layer1-champion-afk-310/*`, `docs/research/candidate-ideation/prototypes/afk310_*`, `docs/research/candidate-ledger/candidate_ledger.csv`
-- **Decisions:** Same-component winners advancing to `#314` Bundle Pool: `ext20_t15_k800_g20` (`goals`, `+9.465`), `bps_rule_pure` (`bonus`, `+7.340`), `ns_cameo_d85_k2` (`participation`, `+1.170`). `max_concurrent_runs = 4` (`isolated-work` per `docs/agents/compute-scaling.md` on 12-core/24 GiB host).
+- **Status:** Step 3 (`#314`) verified & ready to close (`bundle_310_all3` `historically_qualified`, podium `+19.7905`); Step 4 (`#312`) starting.
+- **Files:** `.agents/work-packets/explore-candidate-layer1-champion-310.md`, `docs/research/layer1-champion-afk-310/*`, `docs/research/candidate-ideation/prototypes/afk310_bundles/prototypes.py`, `docs/research/candidate-ledger/candidate_ledger.csv`, `docs/research/INDEX.md`
+- **Decisions:** `bundle_310_all3` (`ext20_t15_k800_g20 + bps_rule_pure + ns_cameo_d85_k2`) cleared `S-1` paired (`+24.785`), LOO (`+7.980/+14.150/+8.860`), `S-1 K=3` (`+25.333`), untuned `S-2` Path 1 (`+17.650` / `+6.0`), `14/14` guards, GW1 prefix, and `S-2 K=3` (`t=-0.5194`).
 - **Blocked:** None.
-- **Next:** Commit `#313`, close `#313`, claim `#314`, and run ADR 0075 predeclared bundle + LOO + S-1 `K=3` + S-2 Historical Filter checks.
+- **Next:** Commit & close `#314`, claim `#312`, produce `operator-proposal.md` + draft Proposed ADR, clean Work Packet, run final `verify.sh`, close `#312`, push branch, open PR, and merge after CI passes.
 
 ## Todo
 - [x] Step 0: Initialize coordinator state and Work Packet
 - [x] Step 1 (#311): Reproduce Layer 1 audit and freeze 3–5 Candidate ideas
 - [x] Step 2 (#313): Run individual Candidate checks and pick same-component winners
-- [ ] Step 3 (#314): Test complementary bundles and complete historical qualification
+- [x] Step 3 (#314): Test complementary bundles and complete historical qualification
 - [ ] Step 4 (#312): Propose next operator decision and consolidated handoff
 
 ## Human Queue
