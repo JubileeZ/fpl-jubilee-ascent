@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "champion": "def_xg_shrink_challenger",
+  "champion": "bundle_292_minutes_goals",
   "candidates": [
-    "bundle_292_minutes_goals"
+    "bundle_310_all3"
   ],
   "promotion_status": "provisional",
-  "provisional_active": "bundle_292_minutes_goals",
+  "provisional_active": "bundle_310_all3",
   "podium_frozen_season": "2026-27",
   "podium_sealed": true,
   "frozen_protocol_hash": "c47a59a2ad963a2ea32d13c143e8a9a9f8112ebe6b8db239e1852029e61b07e8",
