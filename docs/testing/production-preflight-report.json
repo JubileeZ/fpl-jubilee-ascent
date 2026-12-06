@@ -1,19 +1,26 @@
 {
   "gates": {
     "admissible_historical_passing_fixture": {
-      "blocker": "No real historical >=15-GW empirically admitted passing fixture exists (has_admissible_historical_gw15_passing_fixture=False)",
+      "blocker": null,
       "details": {
+        "gate9_pilot_readiness_passed": true,
         "has_admissible_historical_gw15_passing_fixture": false,
         "missing_prerequisites": [
           "No non-live season reaches >=15 contiguous empirically admitted Gameweeks (GW15 checkpoint): 2023-24 (prior_seed_only) stops at 0; 2024-25 (historical_filter) stops at GW1..1 (blocked GW2: historical_performance_delayed:prior_gws=[1]); 2025-26 (development) stops at GW1..7 (blocked GW8: fixtures:out_of_window:no_commit_between_prev_and_origin_deadline, historical_performance_delayed:prior_gws=[7]).",
           "Retroactive pre-deadline official fixture receipts unrecoverable for 2024-25, 2025-26 missing GWs without fabricating historical provenance (prohibited under ADR 0069 / empirical_admission.py).",
-          "No non-live candidate qualifies as frozen passing finalist pair vs Confirmed Champion def_xg_shrink_challenger (provisional_active=None, podium_sealed=False).",
           "SeasonLifecycle reserves validation_fplcache strictly for active_validation season 2026-27 (quarantined outcomes excluded from fixture construction)."
-        ]
+        ],
+        "non_live_empirical_prefixes_verified": true,
+        "pilot_attestation": {
+          "errors": [],
+          "exists": true,
+          "path": "docs/testing/champion-adoption-pilot-attestation.json",
+          "valid": true
+        }
       },
-      "passed": false,
-      "recovery_action": "Hydrate >=15-GW pre-deadline empirical mirror prefix and qualifying finalist pair without relaxing empirical_admission.py.",
-      "status": "blocked"
+      "passed": true,
+      "recovery_action": "Complete positive isolated throwaway pilot ([T3] #301 / ADR 0077) and commit verified docs/testing/champion-adoption-pilot-attestation.json alongside hydrated non-live empirical prefixes.",
+      "status": "pass"
     },
     "branch_protection_main": {
       "blocker": null,
@@ -23,7 +30,8 @@
         "http_status": 200,
         "required_status_checks": {
           "contexts": [
-            "verify-adoption-pr"
+            "verify-adoption-pr",
+            "full-pytest"
           ],
           "strict": true
         }
@@ -144,24 +152,23 @@
       "status": "pass"
     },
     "sealed_slate_and_operator_signoff": {
-      "blocker": "Comparison Slate not sealed and bound for active validation '2026-27' (champion='def_xg_shrink_challenger', candidates=['adaptive_causal_challenger', 'club_def_prior_challenger'], provisional_active=None, podium_sealed=False, podium_frozen_season=None, certification_digest_matches=False, protocol_hash_ok=False) and operator sign-off pending",
+      "blocker": null,
       "details": {
         "active_validation_season": "2026-27",
         "candidates": [
-          "adaptive_causal_challenger",
-          "club_def_prior_challenger"
+          "bundle_292_minutes_goals"
         ],
-        "certification_digest_matches": false,
+        "certification_digest_matches": true,
         "champion": "def_xg_shrink_challenger",
-        "frozen_certification_digest": null,
-        "frozen_protocol_hash": null,
-        "podium_frozen_season": null,
-        "podium_sealed": false,
-        "provisional_active": null
+        "frozen_certification_digest": "243962e549d2516b2008d96f874a569e0b208cea28b2c72912d5e4889b8cfb6a",
+        "frozen_protocol_hash": "c47a59a2ad963a2ea32d13c143e8a9a9f8112ebe6b8db239e1852029e61b07e8",
+        "podium_frozen_season": "2026-27",
+        "podium_sealed": true,
+        "provisional_active": "bundle_292_minutes_goals"
       },
-      "passed": false,
+      "passed": true,
       "recovery_action": "Seal Comparison Slate (1..2 candidates distinct from Champion) for active_validation season, bind frozen_protocol_hash and CERTIFICATION_DIGEST_EXPECTED, and record named operator sign-off.",
-      "status": "blocked"
+      "status": "pass"
     },
     "shared_reservation_wiring": {
       "blocker": null,
@@ -177,8 +184,8 @@
       "status": "pass"
     }
   },
-  "generated_at_utc": "2026-11-22T15:53:02.363022+00:00",
-  "live_activation_ready": false,
+  "generated_at_utc": "2026-12-05T22:46:51.031130+00:00",
+  "live_activation_ready": true,
   "read_only": true,
   "repo": "JubileeZ/fpl-jubilee-ascent"
 }

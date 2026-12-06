@@ -124,7 +124,8 @@ For evaluation, start with [Evaluation, Statistical Rigor & Promotion Gates](#5-
 | [0075](0075-bundle-pool-admission-and-subset-selection.md) | Bundle Pool admission and subset selection | Accepted | Positive Development levers, predeclared subsets, and freeze before Historical Filter. |
 | [0076](0076-s2-two-path-non-inferiority-and-forecast-fidelity-gate.md) | Layer 1 `S-2` Two-Path Non-Inferiority and Forecast Fidelity Gate | Accepted | Layer 1 `S-2` passes via superiority (`> 0`) or non-inferiority (`t >= -1.50`) + `points_mse` 95% improvement (`ci_upper < 0`) with mandatory `K=3`. |
 | [0077](0077-champion-adoption-gate9-pilot-attestation.md) | Champion Adoption Gate 9 Pilot Attestation Policy | Accepted | Gate 9 passes via >=15-GW empirical prefix or hydrated non-live prefixes + verified positive throwaway pilot attestation (`champion-adoption-pilot-attestation.json`), keeping production `empirical_admission` strict. |
+| [0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md) | 2026-27 Transitional Provisional Promotion and Continuous Live Capture | Accepted | `2026-27`-only operator-approved `Provisional Active` -> `Confirmed Champion` PR gate (`verify-transitional-promotion-pr`), dynamic `validation-collector.yml` season/slate resolution, and continuous capture (`2027-28+` stays strict `ADR 0070`). |
 
-## Chronological Index (0001–0077)
+## Chronological Index (0001–0078)
 
 See [Decisions by Subsystem](#decisions-by-subsystem) for the complete catalog, ordered by ADR number within each group.
