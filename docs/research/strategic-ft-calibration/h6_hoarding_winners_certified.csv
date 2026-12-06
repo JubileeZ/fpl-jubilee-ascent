@@ -1,0 +1,7 @@
+season,champion,config_id,family,v2,spare_ft_hold_weight_ref6,horizon_normalize_hold,spare_ft_hold_cap_state,ft_use_penalty,ft_overflow_penalty,perm_2to1_h6,perm_2to1_h10,total_net_points,total_gross_points,total_hit_points,early_gw2_12_net,mid_late_gw13_38_net,avg_ft_bank,non_chip_transfers_per_gw,total_non_chip_transfers,total_paid_hits,wasted_fts,mean_4gw_transfer_gain,all_optimal,max_relative_gap,wall_seconds,delta_vs_b2_net
+2025-26,bundle_292_minutes_goals,m3c_zero_v24_u4,M3,2.4,0.0,False,,0.4,0.4,2.8,2.8,2178,2194,16,662,1458,1.6061,1.2424,41,4,0,2.0244,True,0.0,580.7,42
+2025-26,bundle_292_minutes_goals,m2b_cap2_v20_u4,M2,2.0,0.15,True,2,0.4,0.4,3.5126,3.5126,2161,2181,20,664,1439,1.4242,1.2121,40,5,0,2.625,True,1.6769191191673007e-15,534.88,25
+2025-26,bundle_292_minutes_goals,b2_current,B2,2.4,0.15,False,,0.6,0.0,4.3351,4.8441,2136,2152,16,664,1414,1.697,1.2121,40,4,0,2.1,True,0.0,373.17,0
+2024-25,bundle_292_minutes_goals,m3c_zero_v24_u4,M3,2.4,0.0,False,,0.4,0.4,2.8,2.8,2320,2336,16,575,1677,1.3529,1.0882,37,4,0,6.4865,True,4.1977261174057705e-15,945.08,127
+2024-25,bundle_292_minutes_goals,m2b_cap2_v20_u4,M2,2.0,0.15,True,2,0.4,0.4,3.5126,3.5126,2304,2320,16,575,1661,1.6471,1.0882,37,4,0,5.4324,True,0.0,1087.61,111
+2024-25,bundle_292_minutes_goals,b2_current,B2,2.4,0.15,False,,0.6,0.0,4.3351,4.8441,2193,2201,8,577,1548,2.0882,1.0,34,2,0,4.0882,True,0.0,1250.03,0

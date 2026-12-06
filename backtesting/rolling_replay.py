@@ -48,6 +48,7 @@ from backtesting.season_rules import (
 )
 from models.scoring_matrix import Position
 from solver.scenarios import (
+    DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY,
     DEFAULT_STRATEGIC_FT_SCHEDULE,
     DEFAULT_STRATEGIC_FT_USE_PENALTY,
     DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT,
@@ -568,7 +569,7 @@ def get_strategic_replay_options(
     decay_base: float = 0.85,
     rules_version: str = "2024-25",
 ) -> dict[str, Any]:
-    """Compute calibrated Strategic scenario settings for replay solves under native season rules (ADR 0065 #231)."""
+    """Compute calibrated Strategic scenario settings for replay solves under native season rules (ADR 0065 #231 + H=10 amendment)."""
     rules = get_rules(rules_version)
     scale = effective_horizon_scale(horizon, decay_base=decay_base)
     ft_values = {
@@ -588,6 +589,7 @@ def get_strategic_replay_options(
         "gk_transfer_friction": round(1.5 * scale, 4),
         "ft_use_penalty": DEFAULT_STRATEGIC_FT_USE_PENALTY,
         "spare_ft_hold_weight": DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT,
+        "ft_overflow_penalty": DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY,
         "starter_xmins_floor": 65.0,
         "starter_xmins_penalty": 10.0,
         "xmins_ramp_width": DEFAULT_XMINS_RAMP_WIDTH,

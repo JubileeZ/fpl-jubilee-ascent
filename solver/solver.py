@@ -778,8 +778,16 @@ def solve_multi_period_fpl(data, options):
     spare_ft_hold_weight = (
         DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT if raw_hold_w is None else float(raw_hold_w)
     )
+    raw_hold_cap = options.get("spare_ft_hold_cap_state")
+    if raw_hold_cap is None:
+        raw_hold_cap = (options.get("strategic_options") or {}).get("spare_ft_hold_cap_state")
+    hold_cap = max(1, min(5, int(raw_hold_cap))) if raw_hold_cap is not None else None
+    raw_overflow_pen = options.get("ft_overflow_penalty")
+    if raw_overflow_pen is None:
+        raw_overflow_pen = (options.get("strategic_options") or {}).get("ft_overflow_penalty")
+    ft_overflow_penalty = 0.0 if raw_overflow_pen is None else max(0.0, float(raw_overflow_pen))
     ft_hold_weights = {
-        s: spare_ft_hold_weight * max(0.0, ft_state_value[s] - ft_state_value[1])
+        s: spare_ft_hold_weight * max(0.0, ft_state_value[min(s, hold_cap) if hold_cap is not None else s] - ft_state_value[1])
         for s in ft_states
     }
     max_ft_hold = max(ft_hold_weights.values(), default=0.0)
@@ -856,7 +864,21 @@ def solve_multi_period_fpl(data, options):
                     gw_ft_hold[w] = 0
         else:
             gw_ft_hold = dict.fromkeys(gws, 0)
-        gw_ft_gain = {w: gw_ft_value[w + 1] - gw_ft_value[w] + gw_ft_hold[w] for w in gws}
+        if ft_overflow_penalty > 0.0:
+            gw_ft_overflow_pen = {}
+            for w in gws:
+                overflow_terms = [
+                    ft_overflow_penalty * v
+                    for (fp, np_, ch), v in joints_w[w].items()
+                    if ch == 0 and (fp - np_ + 1) > 5
+                ]
+                gw_ft_overflow_pen[w] = sum_(overflow_terms) if overflow_terms else 0
+        else:
+            gw_ft_overflow_pen = dict.fromkeys(gws, 0)
+        gw_ft_gain = {
+            w: gw_ft_value[w + 1] - gw_ft_value[w] + gw_ft_hold[w] - gw_ft_overflow_pen[w]
+            for w in gws
+        }
     else:
         fts = int_vars([*all_gw, last_gw + 1], name="ft", lb=0, ub=5)
         ft_above_ub = bin_vars(gws, name="ft_above")
@@ -892,7 +914,15 @@ def solve_multi_period_fpl(data, options):
             gw_ft_hold = {w: (ft_hold_credit[w] if w < last_gw else 0) for w in gws}
         else:
             gw_ft_hold = dict.fromkeys(gws, 0)
-        gw_ft_gain = {w: gw_ft_value[w + 1] - gw_ft_value[w] + gw_ft_hold[w] for w in gws}
+        gw_ft_gain = {
+            w: (
+                gw_ft_value[w + 1]
+                - gw_ft_value[w]
+                + gw_ft_hold[w]
+                - (ft_overflow_penalty * ft_above_ub[w] if ft_overflow_penalty > 0.0 else 0)
+            )
+            for w in gws
+        }
 
     ## Chip constraints
     if any((wc_active, bb_active, fh_active, tc_active)):
@@ -1365,17 +1395,17 @@ def solve_multi_period_fpl(data, options):
     threads = options.get("threads")
 
     m.setOptionValue("parallel", parallel)
+    t_eff = 0 if threads is None else int(threads)
+    global _LAST_HIGHS_THREADS
+    with _HIGHS_THREAD_LOCK:
+        if _LAST_HIGHS_THREADS is not None and t_eff != _LAST_HIGHS_THREADS:
+            try:
+                highspy.Highs.resetGlobalScheduler(True)
+            except AttributeError:
+                pass
+        _LAST_HIGHS_THREADS = t_eff
     if threads is not None:
-        t_int = int(threads)
-        global _LAST_HIGHS_THREADS
-        with _HIGHS_THREAD_LOCK:
-            if _LAST_HIGHS_THREADS is not None and t_int != _LAST_HIGHS_THREADS:
-                try:
-                    highspy.Highs.resetGlobalScheduler(True)
-                except AttributeError:
-                    pass
-            _LAST_HIGHS_THREADS = t_int
-        m.setOptionValue("threads", t_int)
+        m.setOptionValue("threads", t_eff)
     m.setOptionValue("random_seed", random_seed)
     m.setOptionValue("presolve", presolve)
     m.setOptionValue("time_limit", secs)
@@ -1715,6 +1745,7 @@ def solve_multi_period_fpl(data, options):
                     "gk_transfer_friction": gk_transfer_friction,
                     "horizon_scale": round(float(options.get("horizon_scale") or strategic_opts.get("horizon_scale") or 1.0), 4),
                     "spare_ft_hold_weight": round(spare_ft_hold_weight, 4),
+                    "ft_overflow_penalty": round(ft_overflow_penalty, 4),
                     "ft_schedule": ft_value_list,
                 },
                 "total_slack_penalty": round(total_slack, 2),
