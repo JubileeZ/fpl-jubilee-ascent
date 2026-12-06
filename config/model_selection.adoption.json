@@ -2,13 +2,13 @@
   "schema_version": 1,
   "promotion_mode": "transitional_2026_27_operator_approval",
   "season": "2026-27",
-  "slate_id": "2026-27-m1-bundle-292-minutes-goals",
-  "candidate_name": "bundle_292_minutes_goals",
-  "former_champion": "def_xg_shrink_challenger",
+  "slate_id": "2026-27-m1-bundle-310-all3",
+  "candidate_name": "bundle_310_all3",
+  "former_champion": "bundle_292_minutes_goals",
   "approved_by": "JubileeZ",
-  "approval_reference": "https://github.com/JubileeZ/fpl-jubilee-ascent/pull/306",
+  "approval_reference": "https://github.com/JubileeZ/fpl-jubilee-ascent/issues/310",
   "protocol_hash": "c47a59a2ad963a2ea32d13c143e8a9a9f8112ebe6b8db239e1852029e61b07e8",
   "certification_digest": "243962e549d2516b2008d96f874a569e0b208cea28b2c72912d5e4889b8cfb6a",
-  "serving_model_closure_hash": "e4738e75a7ce195e1b66422d3246c5397064e10bbd71c7d3d6d3c4415c5ed566",
-  "evaluator_code_hash": "e494a0e22933bce7fff3d59fb1bf01eb8cb56925d8b63fed08974f44778274f5"
+  "serving_model_closure_hash": "be7d57ec92c9849821f12784deb4bb8f816abe92d9a0d203b58d663cf829bd96",
+  "evaluator_code_hash": "6f43164d9d6d2985bed75fcb850e3e31381aa1be89e985491c43acdeca854f69"
 }
