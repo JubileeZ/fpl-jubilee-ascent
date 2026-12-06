@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 import sys
 from types import ModuleType
 
 import pandas as pd
 import pytest
+
+from models import get_model
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -203,15 +206,36 @@ def test_generate_prompt_incorporates_focus_and_gate_constants() -> None:
 
 def test_generate_prompt_includes_one_shot_exemplar_and_optional_code_guidance() -> None:
     gen = _load_skill_module("generate_prompt", "generate_prompt.py")
+    champ_name, _ = gen.load_champion_info()
+    champ_cls = type(get_model(champ_name))
     md = gen.build_prompt_markdown("general")
     assert "### 1-Shot Concrete Exemplar" in md
     assert "Python Code Skeleton (Optional" in md
     assert "### Candidate 1: Expected Goal Involvement (xGI) Market Asymmetry for Budget Starters" in md
     assert "Continuous Game-Pace & Match-State Elasticity" not in md
     assert "Asymmetric Substitution Hazard & Beta-Binomial Survival" not in md
-    assert "def_xg_shrink_challenger" in md
-    assert "DefXgShrinkChallengerModel" in md
-    assert "from models.def_xg_shrink_challenger import DefXgShrinkChallengerModel" in md
+    assert champ_name in md
+    assert champ_cls.__name__ in md
+    assert f"from {champ_cls.__module__} import {champ_cls.__name__}" in md
+
+
+def test_generate_prompt_supports_bundle_292_minutes_goals_and_fallback_champions(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gen = _load_skill_module("generate_prompt", "generate_prompt.py")
+    sel_path = tmp_path / "model_selection.json"
+    monkeypatch.setattr(gen, "MODEL_SELECTION_PATH", sel_path)
+
+    for champ_name, expected_cls, expected_mod in (
+        ("bundle_292_minutes_goals", "Bundle292MinutesGoalsModel", "models.bundle_292_minutes_goals"),
+        ("adaptive_causal_challenger", "AdaptiveCausalChallengerModel", "models.adaptive_causal_challenger"),
+    ):
+        sel_path.write_text(json.dumps({"champion": champ_name, "promotion_status": "confirmed"}), encoding="utf-8")
+        md = gen.build_prompt_markdown("general")
+        assert champ_name in md
+        assert expected_cls in md
+        assert f"from {expected_mod} import {expected_cls}" in md
 
 
 def test_load_active_dead_levers_filters_unlocked_and_active() -> None:
