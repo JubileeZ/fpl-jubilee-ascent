@@ -46,7 +46,7 @@ For evaluation, start with [Evaluation, Statistical Rigor & Promotion Gates](#5-
 | [0055](0055-champion-def-xg-shrink-challenger.md) | Champion def_xg_shrink_challenger | Accepted | Position-specific DEF xG rate shrinkage with $K=2400$ pseudo-minutes. Active Champion. |
 | [0056](0056-operational-zero-availability-hard-dnp.md) | Operational Zero-Availability Hard DNP | Amended | Operational hard DNP rule. [ADR 0072](0072-dashboard-minutes-cascade-and-split-backtesting.md) scopes its availability horizon and Oracle Participation State bypass. |
 | [0063](0063-champion-adaptive-causal-challenger.md) | Champion adaptive_causal_challenger | Accepted | Causal panel ML components with GW1–19 stability and GW20+ late-season activation. |
-| [0079](0079-champion-bundle-310-all3.md) | Proposed Champion bundle_310_all3 | Proposed | OOP DEF xG (`ext20`) + exact FPL 2025/26 rule BPS + availability-gated cameo EB on `Bundle292` (`+19.7905` Podium). |
+| [0079](0079-champion-bundle-310-all3.md) | Champion bundle_310_all3 | Accepted | OOP DEF xG (`ext20`) + exact FPL 2025/26 rule BPS + availability-gated cameo EB on `Bundle292` (`+19.7905` Podium). |
 
 ---
 
