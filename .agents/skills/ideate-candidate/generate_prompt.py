@@ -364,12 +364,11 @@ def build_prompt_markdown(focus: str) -> str:
    - Hypotheses may explore continuous sample-size shrinkage using $N_{\\text{eff}, g} = 0.5 N_{\\text{seed}} + N_{\\text{in\\_season}, <g}$ ($N_{\\min}=3500, N_{\\text{full}}=7500$) to smoothly ramp in-season learned parameters without Nickell bias."""
         exemplar_import = "from models.def_xg_shrink_challenger import DefXgShrinkChallengerModel"
         exemplar_base = "DefXgShrinkChallengerModel"
-    else:
+    elif champ_name == "bundle_292_minutes_goals":
         champ_desc = (
-            f"- **Active Model Champion**: `{champ_name}` ({champ_status}). It builds upon `def_xg_shrink_challenger` "
-            "with 100% Champion stability across Gameweeks 1–19, activating stacked zero-leakage Causal Panel ML models "
-            "(Ridge logistic $p_{\\text{start}}$, Ridge duration offset, shrunk xG goals residual, leave-one-out assist finishing) "
-            "from Gameweek 20 onward."
+            f"- **Active Model Champion**: `{champ_name}` ({champ_status}). It extends `def_xg_shrink_challenger` "
+            "with a two-lever complementary bundle combining future-start horizon weighting (`hdecay_070`, `horizon_decay=0.70`) "
+            "and Empirical Bayes goals finishing shrinkage (`ext_38_k08_d16`, `k=8.0`, `k_def=16.0`, defenders included)."
         )
         lineage_block = """BaseModel (models/base.py)
   └── ComponentBaselineModel (models/component_baseline.py)
@@ -381,19 +380,31 @@ def build_prompt_markdown(focus: str) -> str:
                                       └── MultiFeatureAssistChallengerModel (models/multi_feature_assist_challenger.py)
                                             └── LearnedStartChallengerModel (models/learned_start_challenger.py)
                                                   └── DefXgShrinkChallengerModel (models/def_xg_shrink_challenger.py)
-                                                        └── MLComponentChallengerModel (models/ml_component_challenger.py)
-                                                              └── AdaptiveCausalChallengerModel [CHAMPION] (models/adaptive_causal_challenger.py)"""
-        mechanisms_6_7 = """6. **Adaptive Causal ML Activation (ADR 0063)**:
-   - **GW 1–19**: Evaluates purely through `def_xg_shrink_challenger`.
-   - **GW 20+**: Activates stacked Causal Panel ML models. Executed default weight is $w_{\\text{ML}} = \\text{clip}((\\text{GW} - 3)/5, 0, 1)$, already 1.0 at GW20. The class docstring describes a five-GW ramp, but the inherited implementation anchors its formula at GW3:
-     - **Tier 1 Minutes**: Ridge logistic regression on $p_{\\text{start}}$ ($H_1$) + Ridge linear regression on starter duration offset ($H_3$). Sub-in classifier ($H_2$) disabled.
-     - **Tier 2 Events**: Group A Shrunk xG Goals Residual + Group B Calibrated Leave-One-Out (LOO) Assist Finishing ($\\omega = 0.95^{\\Delta \\text{GW}}$ exponential decay, bounded $[0.88, 1.15]$). Defensive and Bonus ML heads disabled.
-7. **Empirical Bayes Priors & Continuous $N_{\\text{eff}}$ Shrinkage (ADR 0064 / Issue #168)**:
-   - In `models/ml_panel_features.py`, short-panel features are regularized with Empirical Bayes positional price-tier priors ($K_{\\text{prior}} = 12.0$); panel rate prior is 1080 pseudo-minutes, separate from the inherited DEF 2400/360 projection adjustment.
-   - Continuous sample-size shrinkage is available when `use_neff_alpha=True`. Active Champion inherits `use_neff_alpha=False`; this optional helper does not replace its current activation rule:
-     $$\\alpha_g = \\text{clip}\\left(\\frac{N_{\\text{eff}, g} - N_{\\min}}{N_{\\text{full}} - N_{\\min}}, 0.0, 1.0\\right)$$
-     where $N_{\\text{eff}, g} = 0.5 N_{\\text{seed}} + N_{\\text{in\\_season}, <g}$, with $N_{\\min} = 3500$, $N_{\\text{full}} = 7500$."""
-        exemplar_import = "from models.adaptive_causal_challenger import AdaptiveCausalChallengerModel"
+                                                        └── Bundle292MinutesGoalsModel [CHAMPION] (models/bundle_292_minutes_goals.py)"""
+        mechanisms_6_7 = """6. **Future-Start Horizon Decay (`hdecay_070`):**
+   - Applies exponential decay `horizon_decay=0.70` across target leads after `GW1` inside `LearnedStartChallengerModel` for future-start participation weighting (`p_start` / `xp_minutes`).
+7. **Goals Finishing Empirical Bayes Shrinkage (`ext_38_k08_d16`):**
+   - Shrinks player-level Empirical Bayes goals-over-xG finishing ratios (`k=8.0` attackers, `k_def=16.0` defenders) causally on pre-deadline history (`< g`)."""
+        exemplar_import = "from models.bundle_292_minutes_goals import Bundle292MinutesGoalsModel"
+        exemplar_base = "Bundle292MinutesGoalsModel"
+    else:
+        from models import get_model
+
+        champ_cls = type(get_model(champ_name))
+        exemplar_base = champ_cls.__name__
+        exemplar_import = f"from {champ_cls.__module__} import {champ_cls.__name__}"
+        champ_desc = (
+            f"- **Active Model Champion**: `{champ_name}` ({champ_status}). It builds upon `def_xg_shrink_challenger` "
+            "with strict zero-leakage point-in-time feature and projection contracts."
+        )
+        lineage_block = f"""BaseModel (models/base.py)
+  └── ...
+        └── DefXgShrinkChallengerModel (models/def_xg_shrink_challenger.py)
+              └── {exemplar_base} [CHAMPION]"""
+        mechanisms_6_7 = """6. **Adaptive Causal / Registered Extensions:**
+   - Preserve pre-deadline point-in-time safety (`< g`) across all participation (`M_mins`) and event (`M_events`) overrides.
+7. **Continuous $N_{\\text{eff}}$ Sample Shrinkage (ADR 0064):**
+   - Supports Empirical Bayes shrinkage priors and zero-leakage sequential updates without Nickell bias."""
     mission_target = f"`{champ_name}`" if champ_name == "def_xg_shrink_challenger" else f"`{champ_name}` and `def_xg_shrink_challenger`"
     lifecycle = load_season_lifecycle()
     val_season = lifecycle.season_for_role("active_validation")

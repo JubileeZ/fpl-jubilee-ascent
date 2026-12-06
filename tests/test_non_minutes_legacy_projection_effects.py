@@ -12,6 +12,15 @@ import pytest
 from backtesting.walkforward import LEDGER_COMPONENTS
 
 
+@pytest.fixture(autouse=True)
+def _pin_historical_def_xg_champion(monkeypatch: pytest.MonkeyPatch) -> None:
+    research = Path(__file__).resolve().parents[1] / "docs/research"
+    monkeypatch.syspath_prepend(str(research / "candidate-ideation"))
+    replay = import_module("run_s1_replay")
+    monkeypatch.setattr("commands.run_stage_a_and_b._champion_model_name", lambda: "def_xg_shrink_challenger")
+    monkeypatch.setattr(replay, "_champion_model_name", lambda: "def_xg_shrink_challenger")
+
+
 @pytest.fixture
 def audit_module(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     research = Path(__file__).resolve().parents[1] / "docs/research"

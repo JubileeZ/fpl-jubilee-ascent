@@ -20,6 +20,14 @@ DEFENCE = "ext_23_a20_k4"
 GOALS = "ext_38_k08_d16"
 
 
+@pytest.fixture(autouse=True)
+def _pin_historical_def_xg_champion(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(RESEARCH / "candidate-ideation"))
+    replay = import_module("run_s1_replay")
+    monkeypatch.setattr("commands.run_stage_a_and_b._champion_model_name", lambda: "def_xg_shrink_challenger")
+    monkeypatch.setattr(replay, "_champion_model_name", lambda: "def_xg_shrink_challenger")
+
+
 def _features(gw: int) -> pd.DataFrame:
     fixture = 10 + gw
     features = pd.DataFrame({
