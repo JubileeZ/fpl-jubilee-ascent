@@ -8,7 +8,7 @@
   "evaluator_code_hash": "e494a0e22933bce7fff3d59fb1bf01eb8cb56925d8b63fed08974f44778274f5",
   "first_blocked_gw": 1,
   "gap_status": "transient_gap",
-  "generated_at": "2026-12-06T00:07:50.216758+00:00",
+  "generated_at": "2026-12-06T06:59:41.767635+00:00",
   "model_runtime_bindings": {
     "bundle_292_minutes_goals": {
       "class_qualname": "Bundle292MinutesGoalsModel",
@@ -34,7 +34,7 @@
     "missing_season_admissions:2026-27"
   ],
   "schema_version": 1,
-  "scorecard_hash": "0d3163c7790dab849822219b459ba5e660043b9324ede746d6a403311124b973",
+  "scorecard_hash": "c67028b8cbb6fbec8a9552c069c2b19333ca6919e68b597c1d0442ba22b474f0",
   "season": "2026-27",
   "serving_model_closure_hash": "e4738e75a7ce195e1b66422d3246c5397064e10bbd71c7d3d6d3c4415c5ed566",
   "settled_through_gw": 0,
