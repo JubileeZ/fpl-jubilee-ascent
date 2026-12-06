@@ -1,0 +1,361 @@
+board_id,config_id,gw,chip,pre_ft,transfers,hits,post_ft,wasted_ft,gw_xp,gw_egs,buys,sells,captain
+internal_no_chip,b2_current,15,,1,0,0,2,0,57.0296,58.1668,,,Haaland
+internal_no_chip,b2_current,16,,2,0,0,3,0,61.5723,62.6228,,,Haaland
+internal_no_chip,b2_current,17,,3,0,0,4,0,61.4028,62.3325,,,Haaland
+internal_no_chip,b2_current,18,,4,2,0,3,0,63.3605,64.1497,Saka; Tel,Szoboszlai; Gibbs-White,Haaland
+internal_no_chip,b2_current,19,,3,0,0,4,0,65.0696,65.8155,,,Haaland
+internal_no_chip,b2_current,20,,4,0,0,5,0,61.1386,61.9524,,,Haaland
+internal_no_chip,b2_current,21,,5,1,0,5,0,66.2241,67.0128,Evanilson,Calvert-Lewin,Haaland
+internal_no_chip,b2_current,22,,5,1,0,5,0,63.7982,64.56,Calvert-Lewin,Evanilson,Haaland
+internal_no_chip,b2_current,23,,5,1,0,5,0,63.24,64.0416,Collins,Gabriel,Haaland
+internal_no_chip,b2_current,24,,5,0,0,5,1,61.6846,62.4681,,,Haaland
+internal_no_chip,m1a_hnorm_b2,15,,1,0,0,2,0,57.0296,58.1668,,,Haaland
+internal_no_chip,m1a_hnorm_b2,16,,2,0,0,3,0,61.5723,62.6228,,,Haaland
+internal_no_chip,m1a_hnorm_b2,17,,3,0,0,4,0,61.4028,62.3325,,,Haaland
+internal_no_chip,m1a_hnorm_b2,18,,4,2,0,3,0,63.3605,64.1497,Saka; Tel,Szoboszlai; Gibbs-White,Haaland
+internal_no_chip,m1a_hnorm_b2,19,,3,0,0,4,0,65.0696,65.8155,,,Haaland
+internal_no_chip,m1a_hnorm_b2,20,,4,0,0,5,0,61.1386,61.9524,,,Haaland
+internal_no_chip,m1a_hnorm_b2,21,,5,1,0,5,0,66.2241,67.0128,Evanilson,Calvert-Lewin,Haaland
+internal_no_chip,m1a_hnorm_b2,22,,5,1,0,5,0,63.7982,64.56,Calvert-Lewin,Evanilson,Haaland
+internal_no_chip,m1a_hnorm_b2,23,,5,1,0,5,0,63.24,64.0416,Collins,Gabriel,Haaland
+internal_no_chip,m1a_hnorm_b2,24,,5,1,0,5,0,62.2208,63.1087,De Cuyper,Muharemović,Haaland
+internal_no_chip,m1b_hnorm_lt4,15,,1,0,0,2,0,57.0296,58.1668,,,Haaland
+internal_no_chip,m1b_hnorm_lt4,16,,2,0,0,3,0,61.5723,62.6228,,,Haaland
+internal_no_chip,m1b_hnorm_lt4,17,,3,0,0,4,0,61.4028,62.3325,,,Haaland
+internal_no_chip,m1b_hnorm_lt4,18,,4,2,0,3,0,63.3605,64.0008,Saka; Crooks,Szoboszlai; Gibbs-White,Haaland
+internal_no_chip,m1b_hnorm_lt4,19,,3,1,0,3,0,65.682,66.4929,Collins,Thomas,Haaland
+internal_no_chip,m1b_hnorm_lt4,20,,3,1,0,3,0,61.4352,62.1675,Gakpo,Groß,Haaland
+internal_no_chip,m1b_hnorm_lt4,21,,3,0,0,4,0,66.1613,66.9032,,,Haaland
+internal_no_chip,m1b_hnorm_lt4,22,,4,0,0,5,0,64.2922,65.0188,,,Haaland
+internal_no_chip,m1b_hnorm_lt4,23,,5,1,0,5,0,63.3268,64.1317,De Cuyper,Gabriel,Haaland
+internal_no_chip,m1b_hnorm_lt4,24,,5,1,0,5,0,61.992,62.9169,Groß,Gakpo,Haaland
+internal_no_chip,m2a_cap2_v24_u4,15,,1,0,0,2,0,57.0296,58.1668,,,Haaland
+internal_no_chip,m2a_cap2_v24_u4,16,,2,0,0,3,0,61.5723,62.6228,,,Haaland
+internal_no_chip,m2a_cap2_v24_u4,17,,3,0,0,4,0,61.4028,62.3325,,,Haaland
+internal_no_chip,m2a_cap2_v24_u4,18,,4,2,0,3,0,63.3605,64.0008,Saka; Crooks,Szoboszlai; Gibbs-White,Haaland
+internal_no_chip,m2a_cap2_v24_u4,19,,3,1,0,3,0,65.682,66.4929,Collins,Thomas,Haaland
+internal_no_chip,m2a_cap2_v24_u4,20,,3,1,0,3,0,61.4352,62.1675,Gakpo,Groß,Haaland
+internal_no_chip,m2a_cap2_v24_u4,21,,3,0,0,4,0,66.1613,66.9032,,,Haaland
+internal_no_chip,m2a_cap2_v24_u4,22,,4,0,0,5,0,64.2922,65.0188,,,Haaland
+internal_no_chip,m2a_cap2_v24_u4,23,,5,1,0,5,0,63.3268,64.1317,De Cuyper,Gabriel,Haaland
+internal_no_chip,m2a_cap2_v24_u4,24,,5,1,0,5,0,61.992,62.9169,Groß,Gakpo,Haaland
+internal_no_chip,m2b_cap2_v20_u4,15,,1,0,0,2,0,57.0296,58.1668,,,Haaland
+internal_no_chip,m2b_cap2_v20_u4,16,,2,0,0,3,0,61.5723,62.6228,,,Haaland
+internal_no_chip,m2b_cap2_v20_u4,17,,3,0,0,4,0,61.4028,62.3325,,,Haaland
+internal_no_chip,m2b_cap2_v20_u4,18,,4,2,0,3,0,63.3605,64.0001,Saka; Yates,Szoboszlai; Gibbs-White,Haaland
+internal_no_chip,m2b_cap2_v20_u4,19,,3,1,0,3,0,65.682,66.4923,Collins,Thomas,Haaland
+internal_no_chip,m2b_cap2_v20_u4,20,,3,1,0,3,0,61.4352,62.167,Gakpo,Groß,Haaland
+internal_no_chip,m2b_cap2_v20_u4,21,,3,0,0,4,0,66.1613,66.9027,,,Haaland
+internal_no_chip,m2b_cap2_v20_u4,22,,4,0,0,5,0,64.2922,65.0182,,,Haaland
+internal_no_chip,m2b_cap2_v20_u4,23,,5,1,0,5,0,63.3268,64.1307,De Cuyper,Gabriel,Haaland
+internal_no_chip,m2b_cap2_v20_u4,24,,5,1,0,5,0,61.992,62.9161,Groß,Gakpo,Haaland
+internal_no_chip,m2c_cap2_v18_u4,15,,1,0,0,2,0,57.0296,58.1668,,,Haaland
+internal_no_chip,m2c_cap2_v18_u4,16,,2,0,0,3,0,61.5723,62.6228,,,Haaland
+internal_no_chip,m2c_cap2_v18_u4,17,,3,0,0,4,0,61.4028,62.3325,,,Haaland
+internal_no_chip,m2c_cap2_v18_u4,18,,4,2,0,3,0,63.3605,64.0008,Saka; Crooks,Szoboszlai; Gibbs-White,Haaland
+internal_no_chip,m2c_cap2_v18_u4,19,,3,1,0,3,0,65.682,66.4929,Collins,Thomas,Haaland
+internal_no_chip,m2c_cap2_v18_u4,20,,3,1,0,3,0,61.4352,62.1675,Gakpo,Groß,Haaland
+internal_no_chip,m2c_cap2_v18_u4,21,,3,0,0,4,0,66.1613,66.9032,,,Haaland
+internal_no_chip,m2c_cap2_v18_u4,22,,4,0,0,5,0,64.2922,65.0188,,,Haaland
+internal_no_chip,m2c_cap2_v18_u4,23,,5,1,0,5,0,63.3268,64.1317,De Cuyper,Gabriel,Haaland
+internal_no_chip,m2c_cap2_v18_u4,24,,5,1,0,5,0,61.992,62.9169,Groß,Gakpo,Haaland
+internal_no_chip,m3a_zero_v30_u5,15,,1,0,0,2,0,57.0296,58.1668,,,Haaland
+internal_no_chip,m3a_zero_v30_u5,16,,2,0,0,3,0,61.5723,62.6228,,,Haaland
+internal_no_chip,m3a_zero_v30_u5,17,,3,0,0,4,0,61.4028,62.3325,,,Haaland
+internal_no_chip,m3a_zero_v30_u5,18,,4,2,0,3,0,63.3605,64.1497,Saka; Tel,Szoboszlai; Gibbs-White,Haaland
+internal_no_chip,m3a_zero_v30_u5,19,,3,0,0,4,0,65.0696,65.8155,,,Haaland
+internal_no_chip,m3a_zero_v30_u5,20,,4,0,0,5,0,61.1386,61.9524,,,Haaland
+internal_no_chip,m3a_zero_v30_u5,21,,5,1,0,5,0,66.2241,67.0128,Evanilson,Calvert-Lewin,Haaland
+internal_no_chip,m3a_zero_v30_u5,22,,5,1,0,5,0,63.7982,64.56,Calvert-Lewin,Evanilson,Haaland
+internal_no_chip,m3a_zero_v30_u5,23,,5,1,0,5,0,63.24,64.0416,Collins,Gabriel,Haaland
+internal_no_chip,m3a_zero_v30_u5,24,,5,1,0,5,0,62.2208,63.1087,De Cuyper,Muharemović,Haaland
+internal_no_chip,m3b_zero_v28_u4,15,,1,0,0,2,0,57.0296,58.1668,,,Haaland
+internal_no_chip,m3b_zero_v28_u4,16,,2,0,0,3,0,61.5723,62.6228,,,Haaland
+internal_no_chip,m3b_zero_v28_u4,17,,3,0,0,4,0,61.4028,62.3325,,,Haaland
+internal_no_chip,m3b_zero_v28_u4,18,,4,2,0,3,0,63.3605,64.0008,Saka; Crooks,Szoboszlai; Gibbs-White,Haaland
+internal_no_chip,m3b_zero_v28_u4,19,,3,1,0,3,0,65.682,66.4929,Collins,Thomas,Haaland
+internal_no_chip,m3b_zero_v28_u4,20,,3,1,0,3,0,61.4352,62.1675,Gakpo,Groß,Haaland
+internal_no_chip,m3b_zero_v28_u4,21,,3,0,0,4,0,66.1613,66.9032,,,Haaland
+internal_no_chip,m3b_zero_v28_u4,22,,4,0,0,5,0,64.2922,65.0188,,,Haaland
+internal_no_chip,m3b_zero_v28_u4,23,,5,1,0,5,0,63.3268,64.0637,Mendy,Gabriel,Haaland
+internal_no_chip,m3b_zero_v28_u4,24,,5,2,0,4,0,62.1809,62.8355,Tel; B.Fernandes,Gakpo; Tavernier,Haaland
+internal_no_chip,m3c_zero_v24_u4,15,,1,0,0,2,0,57.0296,58.1668,,,Haaland
+internal_no_chip,m3c_zero_v24_u4,16,,2,0,0,3,0,61.5723,62.6228,,,Haaland
+internal_no_chip,m3c_zero_v24_u4,17,,3,0,0,4,0,61.4028,62.3325,,,Haaland
+internal_no_chip,m3c_zero_v24_u4,18,,4,2,0,3,0,63.3605,64.0008,Saka; Crooks,Szoboszlai; Gibbs-White,Haaland
+internal_no_chip,m3c_zero_v24_u4,19,,3,1,0,3,0,65.682,66.4929,Collins,Thomas,Haaland
+internal_no_chip,m3c_zero_v24_u4,20,,3,1,0,3,0,61.4352,62.1675,Gakpo,Groß,Haaland
+internal_no_chip,m3c_zero_v24_u4,21,,3,0,0,4,0,66.1613,66.9032,,,Haaland
+internal_no_chip,m3c_zero_v24_u4,22,,4,0,0,5,0,64.2922,65.0188,,,Haaland
+internal_no_chip,m3c_zero_v24_u4,23,,5,1,0,5,0,63.24,64.0507,Groß,Gakpo,Haaland
+internal_no_chip,m3c_zero_v24_u4,24,,5,1,0,5,0,62.4436,63.3306,De Cuyper,Hill,Haaland
+internal_fh15,b2_current,15,FH,1,0,0,1,0,59.6034,60.7123,,,Haaland
+internal_fh15,b2_current,16,,1,0,0,2,0,61.5723,62.6228,,,Haaland
+internal_fh15,b2_current,17,,2,0,0,3,0,61.4028,62.3325,,,Haaland
+internal_fh15,b2_current,18,,3,0,0,4,0,62.4187,63.2426,,,Haaland
+internal_fh15,b2_current,19,,4,2,0,3,0,65.0696,65.7092,Saka; Crooks,Szoboszlai; Gibbs-White,Haaland
+internal_fh15,b2_current,20,,3,0,0,4,0,61.1386,61.8393,,,Haaland
+internal_fh15,b2_current,21,,4,0,0,5,0,65.2244,65.8692,,,Haaland
+internal_fh15,b2_current,22,,5,1,0,5,0,63.7982,64.56,Tel,Crooks,Haaland
+internal_fh15,b2_current,23,,5,1,0,5,0,63.24,64.0416,Collins,Gabriel,Haaland
+internal_fh15,b2_current,24,,5,0,0,5,1,61.6846,62.4681,,,Haaland
+internal_fh15,m1a_hnorm_b2,15,FH,1,0,0,1,0,59.6034,60.7123,,,Haaland
+internal_fh15,m1a_hnorm_b2,16,,1,0,0,2,0,61.5723,62.6228,,,Haaland
+internal_fh15,m1a_hnorm_b2,17,,2,0,0,3,0,61.4028,62.3325,,,Haaland
+internal_fh15,m1a_hnorm_b2,18,,3,0,0,4,0,62.4187,63.2426,,,Haaland
+internal_fh15,m1a_hnorm_b2,19,,4,2,0,3,0,65.0696,65.8155,Saka; Tel,Szoboszlai; Gibbs-White,Haaland
+internal_fh15,m1a_hnorm_b2,20,,3,0,0,4,0,61.1386,61.9524,,,Haaland
+internal_fh15,m1a_hnorm_b2,21,,4,0,0,5,0,65.3931,66.1623,,,Haaland
+internal_fh15,m1a_hnorm_b2,22,,5,1,0,5,0,63.7982,64.5466,Rodon,Thomas,Haaland
+internal_fh15,m1a_hnorm_b2,23,,5,1,0,5,0,63.24,64.0327,Collins,Gabriel,Haaland
+internal_fh15,m1a_hnorm_b2,24,,5,1,0,5,0,62.2208,63.2078,De Cuyper,Rodon,Haaland
+internal_fh15,m1b_hnorm_lt4,15,FH,1,0,0,1,0,59.6034,60.7123,,,Haaland
+internal_fh15,m1b_hnorm_lt4,16,,1,0,0,2,0,61.5723,62.6228,,,Haaland
+internal_fh15,m1b_hnorm_lt4,17,,2,0,0,3,0,61.4028,62.3325,,,Haaland
+internal_fh15,m1b_hnorm_lt4,18,,3,0,0,4,0,62.4187,63.2426,,,Haaland
+internal_fh15,m1b_hnorm_lt4,19,,4,3,0,2,0,65.682,66.4929,Collins; Saka; Crooks,Thomas; Szoboszlai; Gibbs-White,Haaland
+internal_fh15,m1b_hnorm_lt4,20,,2,0,0,3,0,61.1386,61.9027,,,Haaland
+internal_fh15,m1b_hnorm_lt4,21,,3,0,0,4,0,65.5416,66.3182,,,Haaland
+internal_fh15,m1b_hnorm_lt4,22,,4,0,0,5,0,64.017,64.7786,,,Haaland
+internal_fh15,m1b_hnorm_lt4,23,,5,1,0,5,0,63.24,64.0818,De Cuyper,Gabriel,Haaland
+internal_fh15,m1b_hnorm_lt4,24,,5,1,0,5,0,62.2208,63.2078,Tel,Crooks,Haaland
+internal_fh15,m2a_cap2_v24_u4,15,FH,1,0,0,1,0,59.6034,60.7123,,,Haaland
+internal_fh15,m2a_cap2_v24_u4,16,,1,0,0,2,0,61.5723,62.6228,,,Haaland
+internal_fh15,m2a_cap2_v24_u4,17,,2,0,0,3,0,61.4028,62.3325,,,Haaland
+internal_fh15,m2a_cap2_v24_u4,18,,3,2,0,2,0,63.3605,64.0008,Saka; Crooks,Szoboszlai; Gibbs-White,Haaland
+internal_fh15,m2a_cap2_v24_u4,19,,2,0,0,3,0,65.0696,65.7092,,,Haaland
+internal_fh15,m2a_cap2_v24_u4,20,,3,0,0,4,0,61.1386,61.8393,,,Haaland
+internal_fh15,m2a_cap2_v24_u4,21,,4,0,0,5,0,65.2244,65.8692,,,Haaland
+internal_fh15,m2a_cap2_v24_u4,22,,5,1,0,5,0,64.017,64.7786,Collins,Thomas,Haaland
+internal_fh15,m2a_cap2_v24_u4,23,,5,1,0,5,0,63.24,64.0818,De Cuyper,Gabriel,Haaland
+internal_fh15,m2a_cap2_v24_u4,24,,5,1,0,5,0,62.2208,63.2078,Tel,Crooks,Haaland
+internal_fh15,m2b_cap2_v20_u4,15,FH,1,0,0,1,0,59.6034,60.7123,,,Haaland
+internal_fh15,m2b_cap2_v20_u4,16,,1,0,0,2,0,61.5723,62.6228,,,Haaland
+internal_fh15,m2b_cap2_v20_u4,17,,2,0,0,3,0,61.4028,62.3325,,,Haaland
+internal_fh15,m2b_cap2_v20_u4,18,,3,2,0,2,0,63.3605,64.0001,Saka; Yates,Szoboszlai; Gibbs-White,Haaland
+internal_fh15,m2b_cap2_v20_u4,19,,2,1,0,2,0,65.682,66.4923,Collins,Thomas,Haaland
+internal_fh15,m2b_cap2_v20_u4,20,,2,0,0,3,0,61.1386,61.9021,,,Haaland
+internal_fh15,m2b_cap2_v20_u4,21,,3,1,0,3,0,66.1613,66.9027,Gakpo,Groß,Haaland
+internal_fh15,m2b_cap2_v20_u4,22,,3,0,0,4,0,64.2922,65.0182,,,Haaland
+internal_fh15,m2b_cap2_v20_u4,23,,4,0,0,5,0,63.3268,64.1014,,,Haaland
+internal_fh15,m2b_cap2_v20_u4,24,,5,1,0,5,0,62.1257,62.8769,Groß,Gakpo,Haaland
+internal_fh15,m2c_cap2_v18_u4,15,FH,1,0,0,1,0,59.6034,60.7123,,,Haaland
+internal_fh15,m2c_cap2_v18_u4,16,,1,0,0,2,0,61.5723,62.6228,,,Haaland
+internal_fh15,m2c_cap2_v18_u4,17,,2,0,0,3,0,61.4028,62.3325,,,Haaland
+internal_fh15,m2c_cap2_v18_u4,18,,3,2,0,2,0,63.3605,64.1253,Saka; Rudoni,Szoboszlai; Gibbs-White,Haaland
+internal_fh15,m2c_cap2_v18_u4,19,,2,1,0,2,0,65.682,66.5015,Collins,Thomas,Haaland
+internal_fh15,m2c_cap2_v18_u4,20,,2,0,0,3,0,61.1386,61.9235,,,Haaland
+internal_fh15,m2c_cap2_v18_u4,21,,3,0,0,4,0,65.5416,66.3363,,,Haaland
+internal_fh15,m2c_cap2_v18_u4,22,,4,0,0,5,0,64.017,64.7901,,,Haaland
+internal_fh15,m2c_cap2_v18_u4,23,,5,1,0,5,0,63.24,64.0967,De Cuyper,Gabriel,Haaland
+internal_fh15,m2c_cap2_v18_u4,24,,5,1,0,5,0,62.3258,63.2986,Gibbs-White,Tavernier,Haaland
+internal_fh15,m3a_zero_v30_u5,15,FH,1,0,0,1,0,59.6034,60.7123,,,Haaland
+internal_fh15,m3a_zero_v30_u5,16,,1,0,0,2,0,61.5723,62.6228,,,Haaland
+internal_fh15,m3a_zero_v30_u5,17,,2,0,0,3,0,61.4028,62.3325,,,Haaland
+internal_fh15,m3a_zero_v30_u5,18,,3,2,0,2,0,63.3605,64.0008,Saka; Crooks,Szoboszlai; Gibbs-White,Haaland
+internal_fh15,m3a_zero_v30_u5,19,,2,1,0,2,0,65.682,66.4929,Collins,Thomas,Haaland
+internal_fh15,m3a_zero_v30_u5,20,,2,0,0,3,0,61.1386,61.9027,,,Haaland
+internal_fh15,m3a_zero_v30_u5,21,,3,1,0,3,0,66.1613,66.9032,Gakpo,Groß,Haaland
+internal_fh15,m3a_zero_v30_u5,22,,3,0,0,4,0,64.2922,65.0188,,,Haaland
+internal_fh15,m3a_zero_v30_u5,23,,4,0,0,5,0,63.3268,64.1021,,,Haaland
+internal_fh15,m3a_zero_v30_u5,24,,5,1,0,5,0,62.1257,62.8774,Groß,Gakpo,Haaland
+internal_fh15,m3b_zero_v28_u4,15,FH,1,0,0,1,0,59.6034,60.7123,,,Haaland
+internal_fh15,m3b_zero_v28_u4,16,,1,0,0,2,0,61.5723,62.6228,,,Haaland
+internal_fh15,m3b_zero_v28_u4,17,,2,0,0,3,0,61.4028,62.3325,,,Haaland
+internal_fh15,m3b_zero_v28_u4,18,,3,2,0,2,0,63.3605,64.1187,Saka; Zubimendi,Szoboszlai; Gibbs-White,Haaland
+internal_fh15,m3b_zero_v28_u4,19,,2,0,0,3,0,65.0696,65.8537,,,Haaland
+internal_fh15,m3b_zero_v28_u4,20,,3,0,0,4,0,61.1386,61.9211,,,Haaland
+internal_fh15,m3b_zero_v28_u4,21,,4,1,0,4,0,65.3931,66.1623,Tel,Zubimendi,Haaland
+internal_fh15,m3b_zero_v28_u4,22,,4,0,0,5,0,63.7982,64.56,,,Haaland
+internal_fh15,m3b_zero_v28_u4,23,,5,1,0,5,0,63.24,64.0416,Collins,Gabriel,Haaland
+internal_fh15,m3b_zero_v28_u4,24,,5,1,0,5,0,62.2208,63.1087,De Cuyper,Muharemović,Haaland
+internal_fh15,m3c_zero_v24_u4,15,FH,1,0,0,1,0,59.6034,60.7123,,,Haaland
+internal_fh15,m3c_zero_v24_u4,16,,1,0,0,2,0,61.5723,62.6228,,,Haaland
+internal_fh15,m3c_zero_v24_u4,17,,2,0,0,3,0,61.4028,62.3325,,,Haaland
+internal_fh15,m3c_zero_v24_u4,18,,3,2,0,2,0,63.4006,64.1833,Saka; Greaves,Thomas; Gibbs-White,Haaland
+internal_fh15,m3c_zero_v24_u4,19,,2,0,0,3,0,65.0696,65.8882,,,Haaland
+internal_fh15,m3c_zero_v24_u4,20,,3,0,0,4,0,61.1386,61.9323,,,Haaland
+internal_fh15,m3c_zero_v24_u4,21,,4,0,0,5,0,65.8704,66.6085,,,Haaland
+internal_fh15,m3c_zero_v24_u4,22,,5,1,0,5,0,63.7982,64.5475,Tel,Szoboszlai,Haaland
+internal_fh15,m3c_zero_v24_u4,23,,5,1,0,5,0,63.24,64.0333,Collins,Gabriel,Haaland
+internal_fh15,m3c_zero_v24_u4,24,,5,1,0,5,0,62.2208,63.0558,De Cuyper,Muharemović,Haaland
+external_no_chip,b2_current,15,,1,0,0,2,0,61.0888,62.0169,,,Haaland
+external_no_chip,b2_current,16,,2,0,0,3,0,63.5887,64.5086,,,Haaland
+external_no_chip,b2_current,17,,3,1,0,3,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_no_chip,b2_current,18,,3,1,0,3,0,61.8837,62.7984,Saka,Gibbs-White,Haaland
+external_no_chip,b2_current,19,,3,0,0,4,0,63.2242,64.042,,,Saka
+external_no_chip,b2_current,20,,4,2,0,3,0,61.1775,62.1733,Van Hecke; Rudoni,Thomas; Szoboszlai,Haaland
+external_no_chip,b2_current,21,,3,0,0,4,0,64.2412,65.2578,,,Haaland
+external_no_chip,b2_current,22,,4,0,0,5,0,62.3525,63.3377,,,Haaland
+external_no_chip,b2_current,23,,5,1,0,5,0,61.6519,62.6366,Vuskovic,Gabriel,Haaland
+external_no_chip,b2_current,24,,5,0,0,5,1,62.8913,63.8731,,,Haaland
+external_no_chip,m1a_hnorm_b2,15,,1,1,0,1,0,61.7897,62.7179,Vuskovic,Gabriel,Haaland
+external_no_chip,m1a_hnorm_b2,16,,1,0,0,2,0,63.969,64.8889,,,Haaland
+external_no_chip,m1a_hnorm_b2,17,,2,1,0,2,0,63.8394,64.831,Barry,Calvert-Lewin,Haaland
+external_no_chip,m1a_hnorm_b2,18,,2,1,0,2,0,62.2152,63.1583,Saka,Szoboszlai,Haaland
+external_no_chip,m1a_hnorm_b2,19,,2,0,0,3,0,63.19,64.0077,,,Saka
+external_no_chip,m1a_hnorm_b2,20,,3,1,0,3,0,60.9925,61.9884,Van Hecke,Thomas,Haaland
+external_no_chip,m1a_hnorm_b2,21,,3,0,0,4,0,64.023,65.0277,,,Haaland
+external_no_chip,m1a_hnorm_b2,22,,4,0,0,5,0,62.0616,63.0698,,,Haaland
+external_no_chip,m1a_hnorm_b2,23,,5,1,0,5,0,61.5867,62.5714,Rudoni,Tavernier,Haaland
+external_no_chip,m1a_hnorm_b2,24,,5,1,0,5,0,63.3206,64.3151,Brobbey,Isak,Haaland
+external_no_chip,m1b_hnorm_lt4,15,,1,1,0,1,0,61.7897,62.7179,Vuskovic,Gabriel,Haaland
+external_no_chip,m1b_hnorm_lt4,16,,1,0,0,2,0,63.969,64.8889,,,Haaland
+external_no_chip,m1b_hnorm_lt4,17,,2,1,0,2,0,63.8394,64.831,Barry,Calvert-Lewin,Haaland
+external_no_chip,m1b_hnorm_lt4,18,,2,1,0,2,0,62.2152,63.1583,Saka,Szoboszlai,Haaland
+external_no_chip,m1b_hnorm_lt4,19,,2,0,0,3,0,63.19,64.0077,,,Saka
+external_no_chip,m1b_hnorm_lt4,20,,3,1,0,3,0,60.9925,61.9884,Van Hecke,Thomas,Haaland
+external_no_chip,m1b_hnorm_lt4,21,,3,0,0,4,0,64.023,65.0277,,,Haaland
+external_no_chip,m1b_hnorm_lt4,22,,4,0,0,5,0,62.0616,63.0698,,,Haaland
+external_no_chip,m1b_hnorm_lt4,23,,5,1,0,5,0,61.5867,62.5714,Rudoni,Tavernier,Haaland
+external_no_chip,m1b_hnorm_lt4,24,,5,1,0,5,0,63.3206,64.3151,Brobbey,Isak,Haaland
+external_no_chip,m2a_cap2_v24_u4,15,,1,1,0,1,0,61.7897,62.7179,Vuskovic,Gabriel,Haaland
+external_no_chip,m2a_cap2_v24_u4,16,,1,0,0,2,0,63.969,64.8889,,,Haaland
+external_no_chip,m2a_cap2_v24_u4,17,,2,1,0,2,0,63.8394,64.831,Barry,Calvert-Lewin,Haaland
+external_no_chip,m2a_cap2_v24_u4,18,,2,1,0,2,0,62.2152,63.1583,Saka,Szoboszlai,Haaland
+external_no_chip,m2a_cap2_v24_u4,19,,2,0,0,3,0,63.19,64.0077,,,Saka
+external_no_chip,m2a_cap2_v24_u4,20,,3,1,0,3,0,60.9925,61.9884,Van Hecke,Thomas,Haaland
+external_no_chip,m2a_cap2_v24_u4,21,,3,1,0,3,0,64.2648,65.2552,Gakpo,Gibbs-White,Haaland
+external_no_chip,m2a_cap2_v24_u4,22,,3,0,0,4,0,62.2108,63.1795,,,Haaland
+external_no_chip,m2a_cap2_v24_u4,23,,4,0,0,5,0,61.6519,62.6878,,,Haaland
+external_no_chip,m2a_cap2_v24_u4,24,,5,1,0,5,0,63.2399,64.2217,Gibbs-White,Gakpo,Haaland
+external_no_chip,m2b_cap2_v20_u4,15,,1,1,0,1,0,61.7897,62.7179,Vuskovic,Gabriel,Haaland
+external_no_chip,m2b_cap2_v20_u4,16,,1,0,0,2,0,63.969,64.8889,,,Haaland
+external_no_chip,m2b_cap2_v20_u4,17,,2,1,0,2,0,63.8394,64.831,Barry,Calvert-Lewin,Haaland
+external_no_chip,m2b_cap2_v20_u4,18,,2,1,0,2,0,62.2152,63.1583,Saka,Szoboszlai,Haaland
+external_no_chip,m2b_cap2_v20_u4,19,,2,0,0,3,0,63.19,64.0077,,,Saka
+external_no_chip,m2b_cap2_v20_u4,20,,3,1,0,3,0,60.9925,61.9884,Van Hecke,Thomas,Haaland
+external_no_chip,m2b_cap2_v20_u4,21,,3,1,0,3,0,64.2648,65.2552,Gakpo,Gibbs-White,Haaland
+external_no_chip,m2b_cap2_v20_u4,22,,3,0,0,4,0,62.2108,63.1795,,,Haaland
+external_no_chip,m2b_cap2_v20_u4,23,,4,0,0,5,0,61.6519,62.6878,,,Haaland
+external_no_chip,m2b_cap2_v20_u4,24,,5,1,0,5,0,63.2399,64.2217,Gibbs-White,Gakpo,Haaland
+external_no_chip,m2c_cap2_v18_u4,15,,1,1,0,1,0,61.7897,62.7179,Vuskovic,Gabriel,Haaland
+external_no_chip,m2c_cap2_v18_u4,16,,1,0,0,2,0,63.969,64.8889,,,Haaland
+external_no_chip,m2c_cap2_v18_u4,17,,2,1,0,2,0,63.8394,64.831,Barry,Calvert-Lewin,Haaland
+external_no_chip,m2c_cap2_v18_u4,18,,2,1,0,2,0,62.2152,63.1583,Saka,Szoboszlai,Haaland
+external_no_chip,m2c_cap2_v18_u4,19,,2,0,0,3,0,63.19,64.0077,,,Saka
+external_no_chip,m2c_cap2_v18_u4,20,,3,1,0,3,0,60.9925,61.9884,Van Hecke,Thomas,Haaland
+external_no_chip,m2c_cap2_v18_u4,21,,3,1,0,3,0,64.2648,65.2552,Gakpo,Gibbs-White,Haaland
+external_no_chip,m2c_cap2_v18_u4,22,,3,0,0,4,0,62.2108,63.1795,,,Haaland
+external_no_chip,m2c_cap2_v18_u4,23,,4,0,0,5,0,61.6519,62.6878,,,Haaland
+external_no_chip,m2c_cap2_v18_u4,24,,5,1,0,5,0,63.2399,64.2217,Gibbs-White,Gakpo,Haaland
+external_no_chip,m3a_zero_v30_u5,15,,1,1,0,1,0,61.7897,62.7179,Vuskovic,Gabriel,Haaland
+external_no_chip,m3a_zero_v30_u5,16,,1,0,0,2,0,63.969,64.8889,,,Haaland
+external_no_chip,m3a_zero_v30_u5,17,,2,1,0,2,0,63.8394,64.831,Barry,Calvert-Lewin,Haaland
+external_no_chip,m3a_zero_v30_u5,18,,2,1,0,2,0,62.2152,63.1583,Saka,Szoboszlai,Haaland
+external_no_chip,m3a_zero_v30_u5,19,,2,0,0,3,0,63.19,64.0077,,,Saka
+external_no_chip,m3a_zero_v30_u5,20,,3,1,0,3,0,60.9925,61.9884,Van Hecke,Thomas,Haaland
+external_no_chip,m3a_zero_v30_u5,21,,3,0,0,4,0,64.023,65.0277,,,Haaland
+external_no_chip,m3a_zero_v30_u5,22,,4,0,0,5,0,62.0616,63.0698,,,Haaland
+external_no_chip,m3a_zero_v30_u5,23,,5,1,0,5,0,61.5867,62.5714,Rudoni,Tavernier,Haaland
+external_no_chip,m3a_zero_v30_u5,24,,5,1,0,5,0,63.3206,64.3151,Brobbey,Isak,Haaland
+external_no_chip,m3b_zero_v28_u4,15,,1,1,0,1,0,61.7897,62.7179,Vuskovic,Gabriel,Haaland
+external_no_chip,m3b_zero_v28_u4,16,,1,0,0,2,0,63.969,64.8889,,,Haaland
+external_no_chip,m3b_zero_v28_u4,17,,2,1,0,2,0,63.8394,64.831,Barry,Calvert-Lewin,Haaland
+external_no_chip,m3b_zero_v28_u4,18,,2,1,0,2,0,62.2152,63.1583,Saka,Szoboszlai,Haaland
+external_no_chip,m3b_zero_v28_u4,19,,2,0,0,3,0,63.19,64.0077,,,Saka
+external_no_chip,m3b_zero_v28_u4,20,,3,1,0,3,0,60.9925,61.9884,Van Hecke,Thomas,Haaland
+external_no_chip,m3b_zero_v28_u4,21,,3,1,0,3,0,64.2648,65.2552,Gakpo,Gibbs-White,Haaland
+external_no_chip,m3b_zero_v28_u4,22,,3,0,0,4,0,62.2108,63.1795,,,Haaland
+external_no_chip,m3b_zero_v28_u4,23,,4,0,0,5,0,61.6519,62.6878,,,Haaland
+external_no_chip,m3b_zero_v28_u4,24,,5,1,0,5,0,63.2399,64.2217,Gibbs-White,Gakpo,Haaland
+external_no_chip,m3c_zero_v24_u4,15,,1,1,0,1,0,61.7897,62.7179,Vuskovic,Gabriel,Haaland
+external_no_chip,m3c_zero_v24_u4,16,,1,0,0,2,0,63.969,64.8889,,,Haaland
+external_no_chip,m3c_zero_v24_u4,17,,2,1,0,2,0,63.8394,64.831,Barry,Calvert-Lewin,Haaland
+external_no_chip,m3c_zero_v24_u4,18,,2,1,0,2,0,62.2152,63.1583,Saka,Szoboszlai,Haaland
+external_no_chip,m3c_zero_v24_u4,19,,2,0,0,3,0,63.19,64.0077,,,Saka
+external_no_chip,m3c_zero_v24_u4,20,,3,1,0,3,0,60.9925,61.9884,Van Hecke,Thomas,Haaland
+external_no_chip,m3c_zero_v24_u4,21,,3,1,0,3,0,64.2648,65.2552,Gakpo,Gibbs-White,Haaland
+external_no_chip,m3c_zero_v24_u4,22,,3,0,0,4,0,62.2108,63.1795,,,Haaland
+external_no_chip,m3c_zero_v24_u4,23,,4,0,0,5,0,61.6519,62.6878,,,Haaland
+external_no_chip,m3c_zero_v24_u4,24,,5,1,0,5,0,63.2399,64.2217,Gibbs-White,Gakpo,Haaland
+external_fh15,b2_current,15,FH,1,0,0,1,0,64.7782,65.8218,,,Haaland
+external_fh15,b2_current,16,,1,0,0,2,0,63.5887,64.5086,,,Haaland
+external_fh15,b2_current,17,,2,1,0,2,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_fh15,b2_current,18,,2,0,0,3,0,61.3624,62.3131,,,Haaland
+external_fh15,b2_current,19,,3,1,0,3,0,63.2242,64.042,Saka,Gibbs-White,Saka
+external_fh15,b2_current,20,,3,1,0,3,0,60.4399,61.4088,Van Hecke,Gabriel,Haaland
+external_fh15,b2_current,21,,3,0,0,4,0,64.097,65.0739,,,Haaland
+external_fh15,b2_current,22,,4,0,0,5,0,62.0519,62.971,,,Haaland
+external_fh15,b2_current,23,,5,1,0,5,0,61.6519,62.658,Vuskovic,Thomas,Haaland
+external_fh15,b2_current,24,,5,0,0,5,1,62.6215,63.5781,,,Haaland
+external_fh15,m1a_hnorm_b2,15,FH,1,0,0,1,0,64.7782,65.8218,,,Haaland
+external_fh15,m1a_hnorm_b2,16,,1,0,0,2,0,63.5887,64.5086,,,Haaland
+external_fh15,m1a_hnorm_b2,17,,2,1,0,2,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_fh15,m1a_hnorm_b2,18,,2,0,0,3,0,61.3624,62.3131,,,Haaland
+external_fh15,m1a_hnorm_b2,19,,3,1,0,3,0,63.2242,64.042,Saka,Gibbs-White,Saka
+external_fh15,m1a_hnorm_b2,20,,3,1,0,3,0,60.4399,61.4088,Van Hecke,Gabriel,Haaland
+external_fh15,m1a_hnorm_b2,21,,3,0,0,4,0,64.097,65.0739,,,Haaland
+external_fh15,m1a_hnorm_b2,22,,4,0,0,5,0,62.0519,62.971,,,Haaland
+external_fh15,m1a_hnorm_b2,23,,5,1,0,5,0,61.6519,62.658,Vuskovic,Thomas,Haaland
+external_fh15,m1a_hnorm_b2,24,,5,1,0,5,0,63.2399,64.2217,Gibbs-White,Szoboszlai,Haaland
+external_fh15,m1b_hnorm_lt4,15,FH,1,0,0,1,0,64.7782,65.8218,,,Haaland
+external_fh15,m1b_hnorm_lt4,16,,1,0,0,2,0,63.5887,64.5086,,,Haaland
+external_fh15,m1b_hnorm_lt4,17,,2,1,0,2,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_fh15,m1b_hnorm_lt4,18,,2,1,0,2,0,61.8837,62.7984,Saka,Gibbs-White,Haaland
+external_fh15,m1b_hnorm_lt4,19,,2,0,0,3,0,63.2242,64.042,,,Saka
+external_fh15,m1b_hnorm_lt4,20,,3,1,0,3,0,60.4399,61.4088,Van Hecke,Gabriel,Haaland
+external_fh15,m1b_hnorm_lt4,21,,3,0,0,4,0,64.097,65.0739,,,Haaland
+external_fh15,m1b_hnorm_lt4,22,,4,0,0,5,0,62.0519,62.971,,,Haaland
+external_fh15,m1b_hnorm_lt4,23,,5,1,0,5,0,61.6519,62.658,Vuskovic,Thomas,Haaland
+external_fh15,m1b_hnorm_lt4,24,,5,1,0,5,0,63.2399,64.2217,Gibbs-White,Szoboszlai,Haaland
+external_fh15,m2a_cap2_v24_u4,15,FH,1,0,0,1,0,64.7782,65.8218,,,Haaland
+external_fh15,m2a_cap2_v24_u4,16,,1,0,0,2,0,63.5887,64.5086,,,Haaland
+external_fh15,m2a_cap2_v24_u4,17,,2,1,0,2,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_fh15,m2a_cap2_v24_u4,18,,2,1,0,2,0,61.8837,62.7984,Saka,Gibbs-White,Haaland
+external_fh15,m2a_cap2_v24_u4,19,,2,0,0,3,0,63.2242,64.042,,,Saka
+external_fh15,m2a_cap2_v24_u4,20,,3,2,0,2,0,61.1775,62.1733,Van Hecke; Rudoni,Thomas; Szoboszlai,Haaland
+external_fh15,m2a_cap2_v24_u4,21,,2,0,0,3,0,64.2412,65.2578,,,Haaland
+external_fh15,m2a_cap2_v24_u4,22,,3,0,0,4,0,62.3525,63.3377,,,Haaland
+external_fh15,m2a_cap2_v24_u4,23,,4,1,0,4,0,61.6519,62.6366,Vuskovic,Gabriel,Haaland
+external_fh15,m2a_cap2_v24_u4,24,,4,0,0,5,0,62.8913,63.8731,,,Haaland
+external_fh15,m2b_cap2_v20_u4,15,FH,1,0,0,1,0,64.7782,65.8218,,,Haaland
+external_fh15,m2b_cap2_v20_u4,16,,1,0,0,2,0,63.5887,64.5086,,,Haaland
+external_fh15,m2b_cap2_v20_u4,17,,2,1,0,2,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_fh15,m2b_cap2_v20_u4,18,,2,1,0,2,0,61.8837,62.7984,Saka,Gibbs-White,Haaland
+external_fh15,m2b_cap2_v20_u4,19,,2,0,0,3,0,63.2242,64.042,,,Saka
+external_fh15,m2b_cap2_v20_u4,20,,3,2,0,2,0,61.1775,62.1733,Van Hecke; Rudoni,Thomas; Szoboszlai,Haaland
+external_fh15,m2b_cap2_v20_u4,21,,2,0,0,3,0,64.2412,65.2578,,,Haaland
+external_fh15,m2b_cap2_v20_u4,22,,3,0,0,4,0,62.3525,63.3377,,,Haaland
+external_fh15,m2b_cap2_v20_u4,23,,4,1,0,4,0,61.6519,62.6366,Vuskovic,Gabriel,Haaland
+external_fh15,m2b_cap2_v20_u4,24,,4,0,0,5,0,62.8913,63.8731,,,Haaland
+external_fh15,m2c_cap2_v18_u4,15,FH,1,0,0,1,0,64.7782,65.8218,,,Haaland
+external_fh15,m2c_cap2_v18_u4,16,,1,0,0,2,0,63.5887,64.5086,,,Haaland
+external_fh15,m2c_cap2_v18_u4,17,,2,1,0,2,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_fh15,m2c_cap2_v18_u4,18,,2,1,0,2,0,61.8837,62.7984,Saka,Gibbs-White,Haaland
+external_fh15,m2c_cap2_v18_u4,19,,2,0,0,3,0,63.2242,64.042,,,Saka
+external_fh15,m2c_cap2_v18_u4,20,,3,2,0,2,0,61.1775,62.1733,Van Hecke; Rudoni,Thomas; Szoboszlai,Haaland
+external_fh15,m2c_cap2_v18_u4,21,,2,0,0,3,0,64.2412,65.2578,,,Haaland
+external_fh15,m2c_cap2_v18_u4,22,,3,0,0,4,0,62.3525,63.3377,,,Haaland
+external_fh15,m2c_cap2_v18_u4,23,,4,1,0,4,0,61.6519,62.6366,Vuskovic,Gabriel,Haaland
+external_fh15,m2c_cap2_v18_u4,24,,4,0,0,5,0,62.8913,63.8731,,,Haaland
+external_fh15,m3a_zero_v30_u5,15,FH,1,0,0,1,0,64.7782,65.8218,,,Haaland
+external_fh15,m3a_zero_v30_u5,16,,1,0,0,2,0,63.5887,64.5086,,,Haaland
+external_fh15,m3a_zero_v30_u5,17,,2,1,0,2,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_fh15,m3a_zero_v30_u5,18,,2,1,0,2,0,61.8837,62.7984,Saka,Gibbs-White,Haaland
+external_fh15,m3a_zero_v30_u5,19,,2,0,0,3,0,63.2242,64.042,,,Saka
+external_fh15,m3a_zero_v30_u5,20,,3,1,0,3,0,60.4399,61.4088,Van Hecke,Gabriel,Haaland
+external_fh15,m3a_zero_v30_u5,21,,3,0,0,4,0,64.097,65.0739,,,Haaland
+external_fh15,m3a_zero_v30_u5,22,,4,0,0,5,0,62.0519,62.971,,,Haaland
+external_fh15,m3a_zero_v30_u5,23,,5,1,0,5,0,61.6519,62.658,Vuskovic,Thomas,Haaland
+external_fh15,m3a_zero_v30_u5,24,,5,1,0,5,0,63.2399,64.2217,Gibbs-White,Szoboszlai,Haaland
+external_fh15,m3b_zero_v28_u4,15,FH,1,0,0,1,0,64.7782,65.8218,,,Haaland
+external_fh15,m3b_zero_v28_u4,16,,1,0,0,2,0,63.5887,64.5086,,,Haaland
+external_fh15,m3b_zero_v28_u4,17,,2,1,0,2,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_fh15,m3b_zero_v28_u4,18,,2,1,0,2,0,61.8837,62.7984,Saka,Gibbs-White,Haaland
+external_fh15,m3b_zero_v28_u4,19,,2,0,0,3,0,63.2242,64.042,,,Saka
+external_fh15,m3b_zero_v28_u4,20,,3,2,0,2,0,61.1775,62.1733,Van Hecke; Rudoni,Thomas; Szoboszlai,Haaland
+external_fh15,m3b_zero_v28_u4,21,,2,0,0,3,0,64.2412,65.2578,,,Haaland
+external_fh15,m3b_zero_v28_u4,22,,3,0,0,4,0,62.3525,63.3377,,,Haaland
+external_fh15,m3b_zero_v28_u4,23,,4,1,0,4,0,61.6519,62.6366,Vuskovic,Gabriel,Haaland
+external_fh15,m3b_zero_v28_u4,24,,4,0,0,5,0,62.8913,63.8731,,,Haaland
+external_fh15,m3c_zero_v24_u4,15,FH,1,0,0,1,0,64.7782,65.8218,,,Haaland
+external_fh15,m3c_zero_v24_u4,16,,1,0,0,2,0,63.5887,64.5086,,,Haaland
+external_fh15,m3c_zero_v24_u4,17,,2,1,0,2,0,63.5243,64.5159,Barry,Calvert-Lewin,Haaland
+external_fh15,m3c_zero_v24_u4,18,,2,1,0,2,0,61.8837,62.7984,Saka,Gibbs-White,Haaland
+external_fh15,m3c_zero_v24_u4,19,,2,0,0,3,0,63.2242,64.042,,,Saka
+external_fh15,m3c_zero_v24_u4,20,,3,2,0,2,0,61.1775,62.1733,Van Hecke; Rudoni,Thomas; Szoboszlai,Haaland
+external_fh15,m3c_zero_v24_u4,21,,2,0,0,3,0,64.2412,65.2578,,,Haaland
+external_fh15,m3c_zero_v24_u4,22,,3,0,0,4,0,62.3525,63.3377,,,Haaland
+external_fh15,m3c_zero_v24_u4,23,,4,1,0,4,0,61.6519,62.6366,Vuskovic,Gabriel,Haaland
+external_fh15,m3c_zero_v24_u4,24,,4,0,0,5,0,62.8913,63.8731,,,Haaland
