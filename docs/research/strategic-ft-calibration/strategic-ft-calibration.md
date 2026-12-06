@@ -1,13 +1,13 @@
 # Strategic Free Transfer Valuation Calibration (#229, #230, #231)
 
-**Updated**: 2026-11-24T16:15:00+07:00  
-**Data stamp**: `2025-26` (`S-1` Dev, seed `2024-25`), `2024-25` (`S-2` untuned Historical Filter, seed `2023-24`), and read-only pre-deadline `2026-27` `GW12–21` xP projections (no realized `2026-27` outcomes accessed)  
-**Season**: Multi-season (`2025-26` `S-1` & `2024-25` `S-2`) + live `GW12–21` (`H=10`) sensitivity  
-**Status**: Adopted (#231)  
-**Purpose**: Empirical rolling-replay calibration and out-of-sample evaluation comparing unscaled flat Strategic Free Transfer plateaus (`#229`), `GW1–8` vs `GW9+` two-phase regimes (`#230`), and read-only live `GW12–21` (`H=10`) sensitivity (`#230`–`#231`, governed by Map `#227` and settled Q1–Q10 in `#228`).  
-**Scope**: Unscaled static FT grid + Stage 2 certification (`#229`), upper-plateau static vs `GW1–8` two-phase certified shootout + live `GW12–21` sensitivity (`#230`–`#231`, `decay_base = 0.85`, diminishing ratio `1.0 : 0.6 : 0.3 : 0.1`, WC/FH + 5-FT overflow `gw_ft_hold` waivers); production implementation landed in `#231`; `2026-27` realized outcomes remain sealed.  
+**Updated**: 2026-12-06T10:33:00+07:00  
+**Data stamp**: `2025-26` (`S-1` Dev, seed `2024-25`), `2024-25` (`S-2` untuned Historical Filter, seed `2023-24`), read-only pre-deadline `2026-27` `GW12–21` & `GW15–24` internal/external xP projections (no realized `2026-27` outcomes accessed)  
+**Season**: Multi-season (`2025-26` `S-1` & `2024-25` `S-2`) + live `GW12–21` / `GW15–24` (`H=10`) sensitivity  
+**Status**: Adopted (2026-12-06 `m3c_zero_v24_u4`; supersedes #231 Option B2)  
+**Purpose**: Empirical rolling-replay calibration and out-of-sample evaluation comparing unscaled flat Strategic Free Transfer plateaus (`#229`), `GW1–8` vs `GW9+` two-phase regimes (`#230`), read-only live `GW12–21` (`H=10`) sensitivity (`#230`–`#231`, governed by Map `#227` and settled Q1–Q10 in `#228`), and the `GW15–24` `H=10` hoarding follow-up (`M1`/`M2`/`M3` + terminal 5-FT overflow penalty).  
+**Scope**: Unscaled static FT grid + Stage 2 certification (`#229`), upper-plateau static vs `GW1–8` two-phase certified shootout + live `GW12–21` sensitivity (`#230`–`#231`, `decay_base = 0.85`, diminishing ratio `1.0 : 0.6 : 0.3 : 0.1`, WC/FH + 5-FT overflow `gw_ft_hold` waivers), plus `GW15–24` `H=10` hoarding sweep and `bundle_292_minutes_goals` `H=6` certified follow-up (`h10_hoarding_study.py`); `2026-27` realized outcomes remain sealed.  
 **Related**: [Map #227](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/227) · [Scope #228 (Closed)](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/228) · [Grid Search #229 (Closed)](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/229) · [Prototype #230 (Closed)](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/230) · [Approval #231 (Closed)](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/231) · [ADR 0065](../../adr/0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md) · [ADR 0066](../../adr/0066-backtesting-and-promotion-foundation.md) · [ADR 0069](../../adr/0069-annual-rolling-validation-and-dual-tier-promotion.md) · [ADR 0071](../../adr/0071-certified-solver-budget-and-milp-qualification-calibration.md)  
-**Artifact**: [stage1_s1_grid.csv](stage1_s1_grid.csv) · [stage2_certified_finalists.csv](stage2_certified_finalists.csv) · [stage2_gw_trajectories.csv](stage2_gw_trajectories.csv) · [proto230_static_vs_twophase.csv](proto230_static_vs_twophase.csv) · [proto230_gw_trajectories.csv](proto230_gw_trajectories.csv) · [live_gw12_21_sensitivity.csv](live_gw12_21_sensitivity.csv) · [live_gw12_21_weekly.csv](live_gw12_21_weekly.csv) · [live_gw12_21_b2_cap_guard.csv](live_gw12_21_b2_cap_guard.csv) · [live_gw12_21_b2_cap_guard_weekly.csv](live_gw12_21_b2_cap_guard_weekly.csv) · [runner.py](runner.py) · [prototype_230.py](prototype_230.py)
+**Artifact**: [stage1_s1_grid.csv](stage1_s1_grid.csv) · [stage2_certified_finalists.csv](stage2_certified_finalists.csv) · [stage2_gw_trajectories.csv](stage2_gw_trajectories.csv) · [proto230_static_vs_twophase.csv](proto230_static_vs_twophase.csv) · [proto230_gw_trajectories.csv](proto230_gw_trajectories.csv) · [live_gw12_21_sensitivity.csv](live_gw12_21_sensitivity.csv) · [live_gw12_21_weekly.csv](live_gw12_21_weekly.csv) · [live_gw12_21_b2_cap_guard.csv](live_gw12_21_b2_cap_guard.csv) · [live_gw12_21_b2_cap_guard_weekly.csv](live_gw12_21_b2_cap_guard_weekly.csv) · [h10_gw15_24_sweep.csv](h10_gw15_24_sweep.csv) · [h10_gw15_24_weekly.csv](h10_gw15_24_weekly.csv) · [h6_hoarding_winners_certified.csv](h6_hoarding_winners_certified.csv) · [runner.py](runner.py) · [prototype_230.py](prototype_230.py) · [h10_hoarding_study.py](h10_hoarding_study.py)
 
 ## Sources
 
@@ -22,11 +22,12 @@
 Full redo docs/research/strategic-ft-calibration/strategic-ft-calibration.md
 
 1. Re-read settled governance in docs/adr/0065-0071 and issues #228/#231.
-2. Run uv run pytest tests/test_strategic_ft_calibration_runner.py -v to verify hurdle math, FT waste accounting, WC/FH hold waiver, two-phase switching, live H=10 options, and sealed-season guards.
-3. Execute #229 grid + Stage 2: uv run python docs/research/strategic-ft-calibration/runner.py --stage all --workers 6.
-4. Execute #230 live + historical shootout: uv run python docs/research/strategic-ft-calibration/prototype_230.py --mode all --workers 5 and uv run python docs/research/strategic-ft-calibration/prototype_230.py --mode b2_guard.
-5. Refresh all companion figures strictly from stage1_s1_grid.csv, stage2_certified_finalists.csv, proto230_static_vs_twophase.csv (total_net_points, delta_vs_baseline_net, q9_twophase_parsimony_pass), live_gw12_21_sensitivity.csv / live_gw12_21_weekly.csv, and live_gw12_21_b2_cap_guard.csv (horizon_egs, total_xp, wasted_fts, delay1_h10).
-6. Remove all temporary caches under .tmp/agent/strategic-ft-calibration/ before finishing.
+2. Run `uv run pytest tests/test_strategic_ft_calibration_runner.py tests/test_strategic_ft_optin_options.py -v` to verify hurdle math, FT waste accounting, WC/FH hold waiver, opt-in hold cap / overflow penalty, two-phase switching, live H=10 options, and sealed-season guards.
+3. Execute #229 grid + Stage 2: `uv run python docs/research/strategic-ft-calibration/runner.py --stage all --workers 6`.
+4. Execute #230 live + historical shootout: `uv run python docs/research/strategic-ft-calibration/prototype_230.py --mode all --workers 5` and `uv run python docs/research/strategic-ft-calibration/prototype_230.py --mode b2_guard`.
+5. Execute `H=10` hoarding study: `uv run python docs/research/strategic-ft-calibration/h10_hoarding_study.py --stage h10 --secs 180 --workers 6` and `uv run python docs/research/strategic-ft-calibration/h10_hoarding_study.py --stage h6 --workers 6 --configs b2_current m2b_cap2_v20_u4 m3c_zero_v24_u4`.
+6. Refresh all companion figures strictly from `stage1_s1_grid.csv`, `stage2_certified_finalists.csv`, `proto230_static_vs_twophase.csv`, `live_gw12_21_sensitivity.csv` / `live_gw12_21_weekly.csv`, `live_gw12_21_b2_cap_guard.csv`, `h10_gw15_24_sweep.csv` / `h10_gw15_24_weekly.csv`, and `h6_hoarding_winners_certified.csv`.
+7. Remove all temporary caches under `.tmp/agent/strategic-ft-calibration/` before finishing.
 ```
 
 ## Method
@@ -154,6 +155,42 @@ Full redo docs/research/strategic-ft-calibration/strategic-ft-calibration.md
 - **No strict `< 4.0` flat static schedule beat `baseline_adr0065` (`2,167`) on `2025-26` (`S-1`)** (`-29` to `-73`), even though every upper-plateau config beat baseline by `+19` to `+37` on untuned `2024-25` (`S-2`).
 - **Live `H = 10` `5`-FT cap waste under `w_hold > 0`**: Removing `horizon_scale` from `ft_hold_weights` increases late-horizon holding bonus by `~1.47x` at `H = 10` (`effective_horizon_scale(10, 0.85) = 1.4731`), causing `w_hold = 0.08` and `0.15` to waste `1–2` FTs at `post_ft = 5` in `GW19–21` unless `w_hold = 0.0` or `gw_ft_hold` is explicitly zeroed on cap-overflow transitions.
 - **2-season `H = 10` live gap**: `live_gw12_21_sensitivity.csv` hit the `180s` cap on all 5 schedules (`0.34%–1.75%` gap), though relative rankings match clear economic mechanics (`w_hold = 0.0` avoids 5-FT overflow).
+
+## `H=10` Hoarding Follow-Up (`GW15–24` Sweep + `bundle_292_minutes_goals` `H=6` Check)
+
+**Status**: **Adopted (`2026-12-06`)** — promoted **`m3c_zero_v24_u4`** (`ft_value_list = {"2": 2.4, "3": 1.44, "4": 0.72, "5": 0.24}`, `spare_ft_hold_weight = 0.0`, `ft_use_penalty = 0.4`, `ft_overflow_penalty = 0.4`) across [solver/scenarios.py](../../../solver/scenarios.py), [solver/solver.py](../../../solver/solver.py), [backtesting/rolling_replay.py](../../../backtesting/rolling_replay.py), [backtesting/native_transfer_solver.py](../../../backtesting/native_transfer_solver.py), and [ADR 0065](../../adr/0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md) ([h10_hoarding_study.py](h10_hoarding_study.py)).
+
+### Diagnosis
+- Under production Option B2 (`v2 = 2.4`, unscaled `w_hold = 0.15`, `u = 0.6`), `H=10` compounding across `9` intermediate weeks (`geom_hold = 5.123`) pushes the permanent `2 -> 1 FT` hurdle to `4.8441` discounted xP (above `-4` hit cost) and pays `+0.72/GW` at `4–5 FT` whenever `0` overflow occurs, while terminal week (`w = last_gw`) still charges `ft_use_penalty = 0.6` (`0` hold credit) so wasting a 5th FT beats spending it.
+- Across all `4` pre-deadline `GW15–24` boards (`internal_no_chip`, `internal_fh15`, `external_no_chip`, `external_fh15`), `b2_current` wasted `1` FT at `GW24` on every board (`4` wasted FTs total, `mean_bank = 3.4167`, `0.4722` non-chip transfers/GW).
+
+### Phase A: `H=10` `GW15–24` 4-Board Sweep ([h10_gw15_24_sweep.csv](h10_gw15_24_sweep.csv), [h10_gw15_24_weekly.csv](h10_gw15_24_weekly.csv))
+- Tested `b2_current` alongside three mechanism families, all adding `ft_overflow_penalty = u` on `5 -> 5` cap-overflow transitions (`M1`: horizon-normalized hold `w_hold(H) = 0.15 * geom(5) / geom(H - 1)`; `M2`: `M1` with `spare_ft_hold_cap_state = 2` so holding above `2 FT` earns zero extra weekly hold credit; `M3`: pure horizon-invariant `w_hold = 0.0`).
+- All `8` experimental configs eliminated cap waste (`0` wasted FTs vs `4` for `b2_current`) and beat `b2_current` on `horizon_egs` on all `4` boards (`+0.6406` to `+3.5679` EGS; all `18` `external_*` solves `Optimal` `0.0` gap in `21.74–97.74s`; `internal_*` capped at `180s` with `0.0000–0.0031` relative gap).
+- **Single-shot `GW15–24` bank observation**: On this healthy `GW15` User Squad (`start_ft = 1`), single-shot `avg_ft_bank` stayed at `2.5556–3.3333` across `M2`/`M3` (`mean_bank = 2.8084–2.9472` vs `3.4167` on `b2_current`), missing the strict `[1.6, 2.2]` rolling-season target band (`q6_h10_pass = False` for all configs on `GW15–24` alone) even when `perm_2to1 = 2.80` (`m3c_zero_v24_u4`), reflecting sparse high-EV upgrades in `GW15–17` rather than `H=10` over-penalization.
+
+| Config | Family | `perm_2to1_h10` (`delay1`) | Mean $\Sigma$ EGS | Mean $\Delta$ EGS (Min / Max) | Mean FT Bank (Min / Max) | Tr / GW | Total Wasted FTs |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **`m2b_cap2_v20_u4`** | `M2` (`v2=2.0, hnorm, cap=2, u=0.4`) | `3.5126` (`0.5772`) | **`636.9030`** | **`+2.2602`** (`+1.6270` / `+3.5637`) | **`2.8084`** (`2.5556` / `3.3000`) | `0.5778` | **`0`** |
+| `m2c_cap2_v18_u4` | `M2` (`v2=1.8, hnorm, cap=2, u=0.4`) | `3.2013` (`0.5255`) | `636.8488` | `+2.2060` (`+1.6317` / `+3.3420`) | `2.8639` (`2.5556` / `3.3000`) | `0.5778` | `0` |
+| **`m3c_zero_v24_u4`** | `M3` (`v2=2.4, w_hold=0, u=0.4`) | **`2.8000`** (`0.4200`) | `636.7262` | `+2.0834` (`+1.7761` / `+2.5189`) | `2.9472` (`2.5556` / `3.3333`) | `0.5778` | `0` |
+| `m3b_zero_v28_u4` | `M3` (`v2=2.8, w_hold=0, u=0.4`) | `3.2000` (`0.4800`) | `636.4850` | `+1.8421` (`+1.4823` / `+2.0740`) | `2.9195` (`2.5556` / `3.3000`) | `0.6028` | `0` |
+| `m2a_cap2_v24_u4` | `M2` (`v2=2.4, hnorm, cap=2, u=0.4`) | `4.1351` (`0.6806`) | `636.4525` | `+1.8096` (`+1.6317` / `+2.0740`) | `2.9472` (`2.5556` / `3.3333`) | `0.5778` | `0` |
+| `m3a_zero_v30_u5` | `M3` (`v2=3.0, w_hold=0, u=0.5`) | `3.5000` (`0.5250`) | `636.3312` | `+1.6883` (`+0.6406` / `+3.5679`) | `3.0695` (`2.7778` / `3.7000`) | `0.5778` | `0` |
+| `m1b_hnorm_lt4` | `M1` (`v2=2.0, hnorm, u=0.4`) | `3.5126` (`0.5772`) | `636.2606` | `+1.6178` (`+1.1289` / `+2.2946`) | `3.0806` (`2.8000` / `3.3000`) | `0.5778` | `0` |
+| `m1a_hnorm_b2` | `M1` (`v2=2.4, hnorm, u=0.6`) | `4.3351` (`0.7106`) | `635.6253` | `+0.9825` (`+0.6406` / `+1.4159`) | `3.2917` (`2.8000` / `3.7000`) | `0.5778` | `0` |
+| `b2_current` | `B2` (`v2=2.4, unscaled 0.15, u=0.6`) | `4.8441` (`0.8100`) | `634.6428` | `0.0000` (`0.0000` / `0.0000`) | `3.4167` (`3.1111` / `3.7000`) | `0.4722` | `4` |
+
+### Phase B: Certified `H=6` `S-1` / `S-2` Replay on `bundle_292_minutes_goals` ([h6_hoarding_winners_certified.csv](h6_hoarding_winners_certified.csv))
+- Re-solved full `38`-GW `2025-26` (`S-1`) and `2024-25` (`S-2`) rolling replays at `gap = 0.0`, `600s` cap (`100% OPTIMAL`, `0` wasted FTs across all `6` runs / `228` deadlines) under Confirmed Champion `bundle_292_minutes_goals`:
+
+| Config | `perm_2to1` (`H=6` / `H=10`) | `2025-26` Net ($\Delta$ vs B2) | `2024-25` Net ($\Delta$ vs B2) | 2-Season $\Delta$ vs B2 | Early `GW2–12` (`S-1` / `S-2`) | Mid/Late `GW13–38` (`S-1` / `S-2`) | Avg FT Bank (`S-1` / `S-2`) | Paid Hits (`S-1` / `S-2`) | 4-GW Gain/Tr (`S-1` / `S-2`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`m3c_zero_v24_u4`** | `2.8000` / `2.8000` | **`2,178`** (`+42`) | **`2,320`** (`+127`) | **`+169`** | `662` / `575` | **`1,458`** / **`1,677`** | `1.6061` / `1.3529` | `4` / `4` | `2.0244` / **`6.4865`** |
+| `m2b_cap2_v20_u4` | `3.5126` / `3.5126` | `2,161` (`+25`) | `2,304` (`+111`) | `+136` | `664` / `575` | `1,439` / `1,661` | `1.4242` / `1.6471` | `5` / `4` | **`2.6250`** / `5.4324` |
+| `b2_current` | `4.3351` / `4.8441` | `2,136` (`0`) | `2,193` (`0`) | `0` | `664` / `577` | `1,414` / `1,548` | `1.6970` / `2.0882` | `4` / `2` | `2.1000` / `4.0882` |
+
+- **Key finding**: Under `bundle_292_minutes_goals`, both `H=10` hoarding fixes beat `b2_current` dramatically on `H=6` (`+136` and `+169` combined across `S-1` + `S-2`, winning `Mid/Late GW13–38` cleanly on both seasons), with **`m3c_zero_v24_u4`** (`w_hold = 0.0`, `v2 = 2.4`, `u = 0.4`, `ft_overflow_penalty = 0.4`) achieving exact horizon-invariance (`perm_2to1 = 2.80` across `1 <= H <= 10`) without needing `horizon_normalize_hold` or `spare_ft_hold_cap_state`.
 
 ## Refresh checklist
 

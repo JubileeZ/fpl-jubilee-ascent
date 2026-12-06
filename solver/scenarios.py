@@ -38,8 +38,9 @@ LIVE_WEEKLY_HIT_LIMIT = 1
 LIVE_HIT_COST = 4.0
 NO_HIT_WEEKLY_HIT_LIMIT = 0
 DEFAULT_FT_USE_PENALTY = 0.2
-DEFAULT_STRATEGIC_FT_USE_PENALTY = 0.6
-DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT = 0.15
+DEFAULT_STRATEGIC_FT_USE_PENALTY = 0.4
+DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT = 0.0
+DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY = 0.4
 
 DEFAULT_STRATEGIC_OPTIONS: dict[str, Any] = {
     "hit_friction": 1.8,
@@ -53,6 +54,7 @@ DEFAULT_STRATEGIC_OPTIONS: dict[str, Any] = {
     "def_stack_penalty": 1.2,
     "gk_transfer_friction": 1.5,
     "spare_ft_hold_weight": DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT,
+    "ft_overflow_penalty": DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY,
 }
 
 DEFAULT_STRATEGIC_FT_SCHEDULE: dict[str, float] = {
@@ -144,6 +146,7 @@ def scenario_arm_overrides(
             "strategic_options": None,
             "ft_value_list": None,
             "spare_ft_hold_weight": None,
+            "ft_overflow_penalty": None,
         }
     if norm_arm == ARM_UNCONSTRAINED:
         return {
@@ -154,6 +157,7 @@ def scenario_arm_overrides(
             "strategic_options": None,
             "ft_value_list": None,
             "spare_ft_hold_weight": None,
+            "ft_overflow_penalty": None,
         }
     strat = normalize_strategic_options(strategic_options)
     scale = effective_horizon_scale(horizon, decay_base=decay_base)
@@ -161,7 +165,7 @@ def scenario_arm_overrides(
     scaled_hit_friction = round(float(strat.get("hit_friction", 1.8)) * scale, 4)
     scaled_gk_friction = round(float(strat.get("gk_transfer_friction", 1.5)) * scale, 4)
 
-    # ADR 0065 #231 amendment: keep emergency FT schedule & spare hold weight unscaled across horizons.
+    # ADR 0065 #231 + 2026-12-06 H=10 amendment: unscaled FT schedule, w_hold=0.0, overflow_pen=0.4.
     raw_ft = strategic_ft_schedule or DEFAULT_STRATEGIC_FT_SCHEDULE
     ft_schedule = {str(k): round(float(v), 4) for k, v in raw_ft.items()}
     raw_hold_w = strat.get("spare_ft_hold_weight") if spare_ft_hold_weight is None else spare_ft_hold_weight
@@ -169,17 +173,23 @@ def scenario_arm_overrides(
         float(DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT if raw_hold_w is None else raw_hold_w),
         4,
     )
+    resolved_overflow_pen = round(
+        max(0.0, float(strat.get("ft_overflow_penalty", DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY))),
+        4,
+    )
 
     strat_scaled = dict(strat)
     strat_scaled["hit_friction"] = scaled_hit_friction
     strat_scaled["gk_transfer_friction"] = scaled_gk_friction
     strat_scaled["spare_ft_hold_weight"] = resolved_hold_weight
+    strat_scaled["ft_overflow_penalty"] = resolved_overflow_pen
 
     return {
         "weekly_hit_limit": LIVE_WEEKLY_HIT_LIMIT,
         "hit_cost": LIVE_HIT_COST,
         "ft_use_penalty": DEFAULT_STRATEGIC_FT_USE_PENALTY,
         "spare_ft_hold_weight": resolved_hold_weight,
+        "ft_overflow_penalty": resolved_overflow_pen,
         "strategic_mode": True,
         "strategic_options": strat_scaled,
         "ft_value_list": ft_schedule,
@@ -208,6 +218,7 @@ def apply_scenario_arm(
         options.pop("ft_value_list", None)
         options.pop("horizon_scale", None)
         options.pop("spare_ft_hold_weight", None)
+        options.pop("ft_overflow_penalty", None)
         for key in DEFAULT_STRATEGIC_OPTIONS:
             options.pop(key, None)
     active_strategic = dict(base_options.get("strategic_options") or {})
@@ -219,6 +230,11 @@ def apply_scenario_arm(
             active_strategic["gk_transfer_friction"] = float(active_strategic["gk_transfer_friction"]) / old_scale
     if strategic_options:
         active_strategic.update(dict(strategic_options))
+    if (
+        (not strategic_options or "ft_overflow_penalty" not in strategic_options)
+        and base_options.get("ft_overflow_penalty") is not None
+    ):
+        active_strategic["ft_overflow_penalty"] = float(base_options["ft_overflow_penalty"])
     if spare_ft_hold_weight is None and base_options.get("spare_ft_hold_weight") is not None:
         spare_ft_hold_weight = float(base_options["spare_ft_hold_weight"])
     h = int(options.get("horizon", DEFAULT_PLANNING_HORIZON)) if horizon is None else int(horizon)
