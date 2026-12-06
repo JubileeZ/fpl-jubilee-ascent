@@ -387,6 +387,31 @@ def build_prompt_markdown(focus: str) -> str:
    - Shrinks player-level Empirical Bayes goals-over-xG finishing ratios (`k=8.0` attackers, `k_def=16.0` defenders) causally on pre-deadline history (`< g`)."""
         exemplar_import = "from models.bundle_292_minutes_goals import Bundle292MinutesGoalsModel"
         exemplar_base = "Bundle292MinutesGoalsModel"
+    elif champ_name == "bundle_310_all3":
+        champ_desc = (
+            f"- **Active Model Champion**: `{champ_name}` ({champ_status}). It extends `bundle_292_minutes_goals` "
+            "with a three-lever orthogonal Layer 1 bundle combining threat-adaptive OOP defender xG shrinkage "
+            "(`ext20_t15_k800_g20`), official 2025/26 FPL rule BPS weighting (`bps_rule_pure`), and "
+            "availability-gated non-start cameo Empirical Bayes shrinkage (`ns_cameo_d85_k2`, `p_start` invariant)."
+        )
+        lineage_block = """BaseModel (models/base.py)
+  └── ComponentBaselineModel (models/component_baseline.py)
+        └── MetricsComponentHybridModel (models/metrics_component_hybrid.py)
+              └── ParticipationStateHybridModel (models/participation_state_hybrid.py)
+                    └── CalibratedMatchupHybridModel (models/calibrated_matchup_hybrid.py)
+                          └── HoldChaseChallengerModel (models/hold_chase_challenger.py)
+                                └── FaceValueChallengerModel (models/face_value_challenger.py)
+                                      └── MultiFeatureAssistChallengerModel (models/multi_feature_assist_challenger.py)
+                                            └── LearnedStartChallengerModel (models/learned_start_challenger.py)
+                                                  └── DefXgShrinkChallengerModel (models/def_xg_shrink_challenger.py)
+                                                        └── Bundle292MinutesGoalsModel (models/bundle_292_minutes_goals.py)
+                                                              └── Bundle310All3Model [CHAMPION] (models/bundle_310_all3.py)"""
+        mechanisms_6_7 = """6. **OOP Defender xG + Non-Start Cameo EB (`ext20_t15_k800_g20` + `ns_cameo_d85_k2`):**
+   - Replaces uniform `DEF K=2400` xG shrinkage with `k_oop=800.0` and threat-adaptive prior `(1 + 0.20 * rel_threat)` when shrunk `threat/90 >= 15.0`, and updates causal `P(sub_in | starts == 0)` (`decay=0.85, k=2.0`) while leaving `p_start` 100% invariant.
+7. **2025/26 Official FPL Rule BPS (`bps_rule_pure`):**
+   - Projects `xbps` directly from expected events (`3*p_app + 3*p_60 + {1:12, 2:12, 3:18, 4:24}*g + 9*a + pos<=2*(12*cs - 4*lambda_gc) + 6*dc + 2*sv + misc`) ahead of Plackett-Luce bonus allocation."""
+        exemplar_import = "from models.bundle_310_all3 import Bundle310All3Model"
+        exemplar_base = "Bundle310All3Model"
     else:
         from models import get_model
 
