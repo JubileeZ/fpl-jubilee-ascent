@@ -65,7 +65,7 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     env:
-      SEASON: ${{ github.event.inputs.season || '2026-27' }}
+      SEASON: ${{ github.event.inputs.season || '' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -79,6 +79,14 @@ jobs:
 
       - name: Sync frozen dependencies
         run: uv sync --frozen
+
+      - name: Resolve active season
+        shell: bash
+        run: |
+          if [ -z "${SEASON}" ]; then
+            SEASON=$(python3 -c "import json; print(json.load(open('config/season_lifecycle.json'))['active_season'])")
+            echo "SEASON=$SEASON" >> "$GITHUB_ENV"
+          fi
 
       - name: Hydrate availability-snapshots history
         shell: bash
@@ -122,11 +130,11 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     env:
-      SEASON: ${{ github.event.inputs.season || '2026-27' }}
+      SEASON: ${{ github.event.inputs.season || '' }}
       ACTION: ${{ github.event.inputs.action || 'collect' }}
       CHECKPOINT_GW: ${{ github.event.inputs.checkpoint_gw || '15' }}
       BATCH_JSON: ${{ github.event.inputs.batch_json || '' }}
-      SLATE_ID: ${{ github.event.inputs.slate_id || 'default-slate' }}
+      SLATE_ID: ${{ github.event.inputs.slate_id || '' }}
       DEV_SEASON: ${{ github.event.inputs.development_season || '2025-26' }}
       CHAMPION: ${{ github.event.inputs.champion || 'def_xg_shrink_challenger' }}
       CANDIDATES: ${{ github.event.inputs.candidates || '' }}
@@ -153,6 +161,18 @@ jobs:
           git fetch origin validation-evidence || true
           if git show-ref --verify --quiet refs/remotes/origin/validation-evidence; then
             git archive --format=tar origin/validation-evidence | tar -x -C "$RUNNER_TEMP/validation-evidence"
+          fi
+
+      - name: Resolve dynamic active season and slate
+        shell: bash
+        run: |
+          if [ -z "${SEASON}" ]; then
+            SEASON=$(uv run python -c "from backtesting.season_rules import load_season_lifecycle; print(load_season_lifecycle().season_for_role('active_validation'))")
+            echo "SEASON=$SEASON" >> "$GITHUB_ENV"
+          fi
+          if [ -z "${SLATE_ID}" ]; then
+            SLATE_ID=$(python3 -c "import json, pathlib, sys; p = pathlib.Path(sys.argv[1]); s = sys.argv[2]; d = json.loads(p.read_text(encoding='utf-8')) if p.is_file() else {}; sid = d.get('slate_id') if d.get('season') == s else ''; print(sid.strip() if isinstance(sid, str) and sid.strip() else 'default-slate')" "$RUNNER_TEMP/validation-evidence/slate.json" "$SEASON")
+            echo "SLATE_ID=$SLATE_ID" >> "$GITHUB_ENV"
           fi
 
       - name: Run validation evidence producer

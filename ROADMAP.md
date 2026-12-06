@@ -4,7 +4,7 @@ Active work and pending decisions. Shipped behavior and rollout gaps → [Curren
 
 ## Active work
 
-- **Champion Adoption operator sign-off.** `2026-27` slate sealed and read-only preflight `10/10`. Production live adoption disabled pending operator sign-off and admissible checkpoint evidence. [Wayfinder map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/297) · [Finalist slate](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/302)
+- **2026-27 transitional adoption & second-half shadow capture ([ADR 0078](docs/adr/0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md)).** Operator-approved 2-file PR promotes `bundle_292_minutes_goals` (`Provisional Active` -> `Confirmed Champion` for `2026-27`); dynamic live `collect` captures second-half `2026-27` shadow receipts and auto-rolls into `2027-28 GW1` strict `ADR 0070` live confirmation. [Current state](docs/agents/current-state.md#active-now) · [Pilot report](docs/testing/champion-adoption-pilot-report.md)
 
 ## Deferred work
 
