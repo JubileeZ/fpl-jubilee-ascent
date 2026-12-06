@@ -1,0 +1,44 @@
+{
+  "active_exclusions": [],
+  "bundle_hash": null,
+  "checkpoint_action": null,
+  "checkpoint_gw": 0,
+  "confirmed_champion": "def_xg_shrink_challenger",
+  "cumulative_net_points": {},
+  "evaluator_code_hash": "e494a0e22933bce7fff3d59fb1bf01eb8cb56925d8b63fed08974f44778274f5",
+  "first_blocked_gw": 1,
+  "gap_status": "transient_gap",
+  "generated_at": "2026-12-06T00:07:50.216758+00:00",
+  "model_runtime_bindings": {
+    "bundle_292_minutes_goals": {
+      "class_qualname": "Bundle292MinutesGoalsModel",
+      "model_name": "bundle_292_minutes_goals",
+      "module_name": "models.bundle_292_minutes_goals",
+      "module_relpath": "models/bundle_292_minutes_goals.py",
+      "module_sha256": "2543223142eebc695176492d6e67cf2d63fd24f1afc6563ab8c244737ab27aa3"
+    },
+    "def_xg_shrink_challenger": {
+      "class_qualname": "DefXgShrinkChallengerModel",
+      "model_name": "def_xg_shrink_challenger",
+      "module_name": "models.def_xg_shrink_challenger",
+      "module_relpath": "models/def_xg_shrink_challenger.py",
+      "module_sha256": "9d56247b67d8fce507a3a945cd71d15e0539ff03bce92cc60bf4c7bc4986264d"
+    }
+  },
+  "podium_order": [
+    "bundle_292_minutes_goals"
+  ],
+  "producer_git_sha": "52f8e5ca6822852737fd6c366c1fd5d525fcb83f",
+  "provisional_active": "bundle_292_minutes_goals",
+  "reason_codes": [
+    "missing_season_admissions:2026-27"
+  ],
+  "schema_version": 1,
+  "scorecard_hash": "0d3163c7790dab849822219b459ba5e660043b9324ede746d6a403311124b973",
+  "season": "2026-27",
+  "serving_model_closure_hash": "e4738e75a7ce195e1b66422d3246c5397064e10bbd71c7d3d6d3c4415c5ed566",
+  "settled_through_gw": 0,
+  "slate_id": "2026-27-m1-bundle-292-minutes-goals",
+  "slate_sealed": true,
+  "weekly_leader": null
+}
