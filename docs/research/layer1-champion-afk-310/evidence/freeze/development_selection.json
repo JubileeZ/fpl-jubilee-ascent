@@ -1,0 +1,39 @@
+{
+  "champion": "bundle_292_minutes_goals",
+  "champion_evaluation_identity": "a8404bb285d900e8cad82e8929f8f744a31d21786c7f73a06df7edabb2237848",
+  "champion_model_version_hash": "e57fe6f1b04db3cd5800a745b36f006fc16c4825e23726475e4c215000ae733c",
+  "development_followup": {
+    "path": "decision.json",
+    "sha256": "3261d17d3c900b0754345f379253a7b7be8d1f1cff7f55e7d3ec6a1edf164fc2"
+  },
+  "development_guard_margins": {
+    "path": "../bundles/all_bundles_summary/guard_margins.json",
+    "sha256": "f35f4dce0c8923141cfafac1121be573b7ad093663c51a2be16f90706feff633"
+  },
+  "development_prefix_parity": {
+    "path": "../bundles/all_bundles_summary/prefix_parity.csv",
+    "sha256": "cbffd5b5c0bcfdb9b77297982be3e60e108fd8dbaf5f236bace17d18761d0eb5"
+  },
+  "development_summary": {
+    "path": "../bundles/all_bundles_summary/summary.json",
+    "sha256": "55e6e182c6d3749e29e68daacc9ddce6e1f85a8892b7962857707bec56b19ebe"
+  },
+  "evaluation_identity": "31f168a7affb7423c5c508c44d35144a8d8b06cbbcab5aea603dc6b570a0d8dc",
+  "model": "bundle_310_all3",
+  "model_version_hash": "e41ee7f0e1e047b1a2932a1148d3e599c310aff1a7b2e44049025b784760e2fd",
+  "parameters": {
+    "cameo_decay": 0.85,
+    "cameo_k": 2.0,
+    "gamma_oop": 0.2,
+    "k_oop": 800.0,
+    "tau_threat": 15.0,
+    "use_bps_rule": true,
+    "use_cameo_eb": true,
+    "use_ext20": true
+  },
+  "protocol_hash": "f179dbd76395130f01e353e6027abe83cc7b300883cf0b1364d41196b9472936",
+  "prototype_path": "docs/research/candidate-ideation/prototypes/afk310_bundles/prototypes.py",
+  "schema_version": 1,
+  "selected_at_utc": "2026-12-06T10:14:00+00:00",
+  "source_sha256": "53f4fcfb474c100ed053c2b8484d7348c6f7ec5b4f1600d4c9137eac805b4b6c"
+}

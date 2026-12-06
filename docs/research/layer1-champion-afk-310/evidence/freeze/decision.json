@@ -1,0 +1,214 @@
+{
+  "champion": "bundle_292_minutes_goals",
+  "evidence_sha256": {
+    "all_bundles_paired_summary.json": "07c5ab15d37423165fb9b1e0127d4aca2b174cf47aa56cfccb935ac3900c3700",
+    "all_bundles_summary.json": "55e6e182c6d3749e29e68daacc9ddce6e1f85a8892b7962857707bec56b19ebe",
+    "registered_batch.json": "a5403a462a6e4ad7c257242f9847d5a5753069d984a4fd3f70f6f63be7ff73a9",
+    "s1_k3_guardrail_summary.json": "f4457235b4ebdf5785a059ab751405b5d03c2dc2fa79cffa6719424c3baec3c5",
+    "s1_k3_map.json": "94d65034f198ca8ea5af3242230e90ddf7455430e999b3568e8b7f43bc1df004"
+  },
+  "historical_filter_looks_spent": 0,
+  "issue": 314,
+  "map_issue": 310,
+  "members": [
+    "ext20_t15_k800_g20",
+    "bps_rule_pure",
+    "ns_cameo_d85_k2"
+  ],
+  "paired": {
+    "champion": "bundle_292_minutes_goals",
+    "guardrail_passed": true,
+    "hac_p_sup_blend50": 0.041120078085045544,
+    "hard_core_guards_ok": true,
+    "micro_event_tail_ok": true,
+    "model": "bundle_310_all3",
+    "nonzero_delta_gws_blend50": 13,
+    "s1_dev_gate": {
+      "guards_passed": true,
+      "meets_mpes": true,
+      "meets_realized_noninferiority": true,
+      "meets_significance": true,
+      "meets_support": true,
+      "nonzero_delta_gws_blend50": 13,
+      "p_value_superiority_blend50": 0.041120078085045544,
+      "reasons": [],
+      "status": "finalist_eligible",
+      "sum_delta_blend50": 24.785000000000018,
+      "sum_delta_realized": 21.0
+    },
+    "s1_dev_gate_status": "finalist_eligible",
+    "season": "2025-26",
+    "sum_delta_blend50": 24.785000000000018,
+    "sum_delta_hgw_decayed_blend50": -5.968064477929115,
+    "sum_delta_hgw_decayed_process": -1.2127677790147757,
+    "sum_delta_hgw_decayed_realized": -10.723361176843405,
+    "sum_delta_process": 28.569999999999993,
+    "sum_delta_realized": 21.0,
+    "tiered_projection_guards_ok": true
+  },
+  "protocol_hash": "f179dbd76395130f01e353e6027abe83cc7b300883cf0b1364d41196b9472936",
+  "registered_calendars": {
+    "early_wildcard": [
+      [
+        2,
+        "triple_captain"
+      ],
+      [
+        5,
+        "wildcard"
+      ],
+      [
+        8,
+        "bench_boost"
+      ],
+      [
+        12,
+        "free_hit"
+      ],
+      [
+        21,
+        "triple_captain"
+      ],
+      [
+        24,
+        "wildcard"
+      ],
+      [
+        28,
+        "free_hit"
+      ],
+      [
+        30,
+        "bench_boost"
+      ]
+    ],
+    "late_wildcard": [
+      [
+        4,
+        "triple_captain"
+      ],
+      [
+        10,
+        "free_hit"
+      ],
+      [
+        14,
+        "wildcard"
+      ],
+      [
+        18,
+        "bench_boost"
+      ],
+      [
+        25,
+        "triple_captain"
+      ],
+      [
+        29,
+        "free_hit"
+      ],
+      [
+        33,
+        "wildcard"
+      ],
+      [
+        37,
+        "bench_boost"
+      ]
+    ],
+    "mid_wildcard": [
+      [
+        3,
+        "triple_captain"
+      ],
+      [
+        9,
+        "wildcard"
+      ],
+      [
+        13,
+        "bench_boost"
+      ],
+      [
+        17,
+        "free_hit"
+      ],
+      [
+        23,
+        "wildcard"
+      ],
+      [
+        26,
+        "bench_boost"
+      ],
+      [
+        31,
+        "triple_captain"
+      ],
+      [
+        34,
+        "free_hit"
+      ]
+    ]
+  },
+  "rolling_guardrail": {
+    "calendar_names": [
+      "early_wildcard",
+      "mid_wildcard",
+      "late_wildcard"
+    ],
+    "calendar_net_deltas": {
+      "early_wildcard": 97.0,
+      "late_wildcard": -38.0,
+      "mid_wildcard": 17.0
+    },
+    "full_season_triggered": false,
+    "hac_result": {
+      "alpha": 0.05,
+      "df": 21.181716734781848,
+      "lrv": 36.8964420658704,
+      "lrv_bartlett": 24.866366366366368,
+      "lrv_pw": 36.8964420658704,
+      "n_eff": 22.181716734781848,
+      "one_sided_lower": -1.0282357570412148,
+      "p_value_harm": 0.7469975970058358,
+      "p_value_superiority": 0.2530024029941642,
+      "phi_hat": 0.33968431122448983,
+      "point_estimate": 0.666666666666667,
+      "sample_size": 38,
+      "standard_error": 0.9853725192704694,
+      "t_statistic": 0.6765630800828913
+    },
+    "mean_gw_delta": 0.6666666666666667,
+    "mean_season_delta": 25.333333333333336,
+    "passed": true,
+    "reasons": [],
+    "se_season_hac": 37.444155732277835,
+    "season": "2025-26",
+    "segment_means": {
+      "cold_start": -0.3333333333333333,
+      "early_mid": 1.7555555555555558,
+      "late": 0.01754385964912288
+    },
+    "segment_thresholds": {
+      "cold_start": -7.592805194914623,
+      "early_mid": -3.136726194229493,
+      "late": -2.787054361484083
+    },
+    "segment_triggered": {
+      "cold_start": false,
+      "early_mid": false,
+      "late": false
+    },
+    "sigma_eff": 6.074244155931699
+  },
+  "season": "2025-26",
+  "selectable": [
+    "bundle_310_all3",
+    "bundle_310_goals_bonus",
+    "bundle_310_goals_cameo",
+    "bundle_310_bonus_cameo"
+  ],
+  "selected": "bundle_310_all3",
+  "source_sha256": "53f4fcfb474c100ed053c2b8484d7348c6f7ec5b4f1600d4c9137eac805b4b6c"
+}

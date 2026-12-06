@@ -1,0 +1,20 @@
+{
+  "season": "2025-26",
+  "challenger": "bps_rule_pure",
+  "incumbent": "bps_rule_cres_a25",
+  "challenger_evaluation_identity": "79bc32fef720223a67a82ab0005532616f39287ca53c583a25926b7a02155557",
+  "challenger_source_sha256": "ed8fae7f7b9fdb98129e2c3012fe7608b366a4d5dd0e202514f46dbb753c01cf",
+  "challenger_model_version_hash": "50f54ee306abfa272086f9785269bbfaca56f9b14f68edee45465e7e78b698f7",
+  "incumbent_evaluation_identity": "f1239cdba172d21dd080da5073cdd6f04041ea8abc7279f7a85debd31a1bd950",
+  "incumbent_source_sha256": "ed8fae7f7b9fdb98129e2c3012fe7608b366a4d5dd0e202514f46dbb753c01cf",
+  "incumbent_model_version_hash": "34ded3600ad3df2e2ddf13a1b0f86852ba979d26b856438c8844e85222389d7c",
+  "champion_evaluation_identity": "a8404bb285d900e8cad82e8929f8f744a31d21786c7f73a06df7edabb2237848",
+  "anchor_id": "opening-anchor-809d4afb3e40c205",
+  "protocol_hash": "f179dbd76395130f01e353e6027abe83cc7b300883cf0b1364d41196b9472936",
+  "sum_delta_realized": 5.0,
+  "sum_delta_process": 12.170000000000002,
+  "sum_delta_blend50": 8.585000000000008,
+  "nonzero_gameweeks": 2,
+  "hac_p_sup_blend50": 0.1548748234388022,
+  "incremental_score_passes": true
+}

@@ -46,6 +46,7 @@ For evaluation, start with [Evaluation, Statistical Rigor & Promotion Gates](#5-
 | [0055](0055-champion-def-xg-shrink-challenger.md) | Champion def_xg_shrink_challenger | Accepted | Position-specific DEF xG rate shrinkage with $K=2400$ pseudo-minutes. Active Champion. |
 | [0056](0056-operational-zero-availability-hard-dnp.md) | Operational Zero-Availability Hard DNP | Amended | Operational hard DNP rule. [ADR 0072](0072-dashboard-minutes-cascade-and-split-backtesting.md) scopes its availability horizon and Oracle Participation State bypass. |
 | [0063](0063-champion-adaptive-causal-challenger.md) | Champion adaptive_causal_challenger | Accepted | Causal panel ML components with GW1–19 stability and GW20+ late-season activation. |
+| [0079](0079-champion-bundle-310-all3.md) | Proposed Champion bundle_310_all3 | Proposed | OOP DEF xG (`ext20`) + exact FPL 2025/26 rule BPS + availability-gated cameo EB on `Bundle292` (`+19.7905` Podium). |
 
 ---
 
@@ -126,6 +127,6 @@ For evaluation, start with [Evaluation, Statistical Rigor & Promotion Gates](#5-
 | [0077](0077-champion-adoption-gate9-pilot-attestation.md) | Champion Adoption Gate 9 Pilot Attestation Policy | Accepted | Gate 9 passes via >=15-GW empirical prefix or hydrated non-live prefixes + verified positive throwaway pilot attestation (`champion-adoption-pilot-attestation.json`), keeping production `empirical_admission` strict. |
 | [0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md) | 2026-27 Transitional Provisional Promotion and Continuous Live Capture | Accepted | `2026-27`-only operator-approved `Provisional Active` -> `Confirmed Champion` PR gate (`verify-transitional-promotion-pr`), dynamic `validation-collector.yml` season/slate resolution, and continuous capture (`2027-28+` stays strict `ADR 0070`). |
 
-## Chronological Index (0001–0078)
+## Chronological Index (0001–0079)
 
 See [Decisions by Subsystem](#decisions-by-subsystem) for the complete catalog, ordered by ADR number within each group.
