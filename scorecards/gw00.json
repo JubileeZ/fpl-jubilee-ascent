@@ -3,12 +3,12 @@
   "bundle_hash": null,
   "checkpoint_action": null,
   "checkpoint_gw": 0,
-  "confirmed_champion": "def_xg_shrink_challenger",
+  "confirmed_champion": "bundle_292_minutes_goals",
   "cumulative_net_points": {},
-  "evaluator_code_hash": "e494a0e22933bce7fff3d59fb1bf01eb8cb56925d8b63fed08974f44778274f5",
+  "evaluator_code_hash": "6f43164d9d6d2985bed75fcb850e3e31381aa1be89e985491c43acdeca854f69",
   "first_blocked_gw": 1,
   "gap_status": "transient_gap",
-  "generated_at": "2026-12-06T06:59:41.767635+00:00",
+  "generated_at": "2026-12-06T16:19:19.084978+00:00",
   "model_runtime_bindings": {
     "bundle_292_minutes_goals": {
       "class_qualname": "Bundle292MinutesGoalsModel",
@@ -17,28 +17,28 @@
       "module_relpath": "models/bundle_292_minutes_goals.py",
       "module_sha256": "2543223142eebc695176492d6e67cf2d63fd24f1afc6563ab8c244737ab27aa3"
     },
-    "def_xg_shrink_challenger": {
-      "class_qualname": "DefXgShrinkChallengerModel",
-      "model_name": "def_xg_shrink_challenger",
-      "module_name": "models.def_xg_shrink_challenger",
-      "module_relpath": "models/def_xg_shrink_challenger.py",
-      "module_sha256": "9d56247b67d8fce507a3a945cd71d15e0539ff03bce92cc60bf4c7bc4986264d"
+    "bundle_310_all3": {
+      "class_qualname": "Bundle310All3Model",
+      "model_name": "bundle_310_all3",
+      "module_name": "models.bundle_310_all3",
+      "module_relpath": "models/bundle_310_all3.py",
+      "module_sha256": "57cf96048bd0c05f3494f2368be9e31b69dba91e1c460af0cb625a5fe29b4243"
     }
   },
   "podium_order": [
-    "bundle_292_minutes_goals"
+    "bundle_310_all3"
   ],
-  "producer_git_sha": "52f8e5ca6822852737fd6c366c1fd5d525fcb83f",
-  "provisional_active": "bundle_292_minutes_goals",
+  "producer_git_sha": "962c7c2cbfe3670f0fb8202c927baf4c3a9a3057",
+  "provisional_active": "bundle_310_all3",
   "reason_codes": [
     "missing_season_admissions:2026-27"
   ],
   "schema_version": 1,
-  "scorecard_hash": "c67028b8cbb6fbec8a9552c069c2b19333ca6919e68b597c1d0442ba22b474f0",
+  "scorecard_hash": "08cd0543f07461e75ce83e2c8c2c06628fdffec80f57b36febf0e1b17076f81c",
   "season": "2026-27",
-  "serving_model_closure_hash": "e4738e75a7ce195e1b66422d3246c5397064e10bbd71c7d3d6d3c4415c5ed566",
+  "serving_model_closure_hash": "be7d57ec92c9849821f12784deb4bb8f816abe92d9a0d203b58d663cf829bd96",
   "settled_through_gw": 0,
-  "slate_id": "2026-27-m1-bundle-292-minutes-goals",
+  "slate_id": "2026-27-m1-bundle-310-all3",
   "slate_sealed": true,
   "weekly_leader": null
 }
