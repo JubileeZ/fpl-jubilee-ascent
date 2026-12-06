@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from datetime import UTC, datetime
 from hashlib import sha256
 import json
@@ -31,7 +32,12 @@ from backtesting.adoption_transaction import (
     UncertainDeliveryAckError,
 )
 from backtesting.confirmation_registry import ConfirmationRegistry
-from backtesting.portable_evidence import ExclusionLedger, compute_serving_model_closure, validate_relative_posix_path
+from backtesting.portable_evidence import (
+    ExclusionLedger,
+    ServingModelClosure,
+    compute_serving_model_closure,
+    validate_relative_posix_path,
+)
 from backtesting.promotion_evidence import content_hash, current_model_source_hash
 from backtesting.rolling_replay import QualityPolicy, validate_quality_policy_gate
 from backtesting.season_rules import load_season_lifecycle
@@ -39,7 +45,7 @@ from backtesting.sparse_certification import verify_certification_artifacts
 from clients.env_loader import configure_utf8_stdio
 from commands.evaluate_model_promotion import adopt_champion
 from commands.inventory_pilot_fixture import build_pilot_fixture_inventory
-from models.selection import DEFAULT_CONFIG_PATH, load_model_selection
+from models.selection import DEFAULT_CONFIG_PATH, ModelSelection, load_model_selection
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CERTIFICATION_DIGEST_EXPECTED = "243962e549d2516b2008d96f874a569e0b208cea28b2c72912d5e4889b8cfb6a"
@@ -652,6 +658,95 @@ def _verify_adoption_pr_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _verify_frozen_slate_evidence(
+    root: Path,
+    *,
+    selection: ModelSelection,
+    active_season: str,
+) -> tuple[dict[str, Any], dict[str, Any], ServingModelClosure, str]:
+    """Validate retained freeze artifacts, sparse certification, closure, and registry."""
+    if load_model_selection(root / "selection.json") != selection:
+        raise ValueError("Selection differs from the retained frozen selection")
+
+    protocol = json.loads((root / "protocol.json").read_bytes())
+    protocol_hash = content_hash(protocol)
+    if selection.frozen_protocol_hash != protocol_hash:
+        raise ValueError("Frozen protocol hash differs from the retained protocol")
+    statistics = protocol["statistics"]
+    approval = statistics.get("approval_reference")
+    if (
+        statistics.get("protocol_version") != "v2.0"
+        or statistics.get("confirmation_season") != active_season
+        or statistics.get("certification_digest") != CERTIFICATION_DIGEST_EXPECTED
+        or selection.frozen_certification_digest != CERTIFICATION_DIGEST_EXPECTED
+        or statistics.get("approved_by_human") is not True
+        or not isinstance(approval, str)
+        or not approval.strip()
+    ):
+        raise ValueError("Frozen evidence requires an approved active-season certified v2.0 protocol")
+    cert_dir = PROJECT_ROOT / "docs" / "research" / "sparse-confirmation-certification"
+    cert_ver = verify_certification_artifacts(
+        cert_dir,
+        expected_digest=CERTIFICATION_DIGEST_EXPECTED,
+        project_root=PROJECT_ROOT,
+        check_evaluator_revisions=True,
+    )
+    if not cert_ver["passed"]:
+        raise ValueError(f"Sparse certification verification failed: {'; '.join(cert_ver['errors'])}")
+    cert_payload = json.loads((cert_dir / "certification_result.json").read_bytes())
+    certified_cfg = cert_payload["certified_protocol_config"]
+    for cfg_key in (
+        "calibrated_superiority_alphas",
+        "gw1_4_material_loss_limit",
+        "statistical_early_harm_mode",
+        "statistical_early_harm_alpha",
+        "confirmation_checkpoints",
+        "completed_segments",
+    ):
+        if statistics.get(cfg_key) != certified_cfg.get(cfg_key):
+            raise ValueError(f"Frozen protocol differs from certified parameter '{cfg_key}'")
+    quality = QualityPolicy(**protocol["quality_policy"])
+    validate_quality_policy_gate(quality, require_certified=True)
+    if quality.target_gap != 0.0:
+        raise ValueError("Frozen protocol requires a zero solver gap")
+
+    slate = json.loads((root / "slate.json").read_bytes())
+    closure = compute_serving_model_closure((selection.champion, *selection.candidates))
+    expected = {
+        "season": active_season,
+        "champion": selection.champion,
+        "candidates": list(selection.candidates),
+        "serving_model_closure_hash": closure.serving_model_closure_hash,
+        "model_runtime_bindings": closure.model_runtime_bindings,
+        "evaluator_code_hash": closure.evaluator_code_hash,
+    }
+    if any(slate.get(key) != value for key, value in expected.items()):
+        raise ValueError("Retained slate differs from the comparison selection or its serving closure")
+
+    registry = ConfirmationRegistry(root / "registry.jsonl")
+    latest = {record.attempt_id: record for record in registry.load_all_records()}
+    params_hash = content_hash(json.loads((root / "parameters.json").read_bytes()))
+    source_hash = current_model_source_hash()
+    registered = {
+        record.candidate_name: record
+        for record in latest.values()
+        if record.status == "registered"
+        and record.champion_name == selection.champion
+        and record.requested_seasons == (active_season,)
+        and record.model_source_hash == source_hash
+        and record.parameters_hash == params_hash
+        and record.protocol_hash == protocol_hash
+        and record.registered_gameweeks == tuple(protocol["windows"][active_season])
+    }
+    if registered.keys() != set(selection.candidates):
+        raise ValueError("Frozen registry must have a matching registered finalist for each candidate")
+    for candidate, record in registered.items():
+        dev_path = root / validate_relative_posix_path(f"development_selections/{candidate}.json")
+        if not dev_path.is_file() or sha256(dev_path.read_bytes()).hexdigest() != record.dev_selection_record_ref:
+            raise ValueError(f"Frozen registry development reference differs for {candidate}")
+    return protocol, slate, closure, protocol_hash
+
+
 def _verify_slate_freeze_pr_command(args: argparse.Namespace) -> int:
     """Bind an initial seal to published freeze artifacts while preserving the Champion."""
     root = Path(args.evidence_root).resolve()
@@ -670,65 +765,107 @@ def _verify_slate_freeze_pr_command(args: argparse.Namespace) -> int:
         or proposed.provisional_active != proposed.candidates[0]
     ):
         raise ValueError("Slate freeze requires an active-season slate with distinct ranked finalists")
-    if load_model_selection(root / "selection.json") != proposed:
-        raise ValueError("Proposed selection differs from the retained frozen selection")
-
-    protocol = json.loads((root / "protocol.json").read_bytes())
-    protocol_hash = content_hash(protocol)
-    if proposed.frozen_protocol_hash != protocol_hash:
-        raise ValueError("Frozen protocol hash differs from the retained protocol")
-    statistics = protocol["statistics"]
-    approval = statistics.get("approval_reference")
-    if (
-        statistics.get("protocol_version") != "v2.0"
-        or statistics.get("confirmation_season") != active_season
-        or statistics.get("certification_digest") != CERTIFICATION_DIGEST_EXPECTED
-        or proposed.frozen_certification_digest != CERTIFICATION_DIGEST_EXPECTED
-        or statistics.get("approved_by_human") is not True
-        or not isinstance(approval, str)
-        or not approval.strip()
-    ):
-        raise ValueError("Slate freeze requires an approved active-season certified v2.0 protocol")
-    quality = QualityPolicy(**protocol["quality_policy"])
-    validate_quality_policy_gate(quality, require_certified=True)
-    if quality.target_gap != 0.0:
-        raise ValueError("Slate freeze requires a zero solver gap")
-
-    slate = json.loads((root / "slate.json").read_bytes())
-    closure = compute_serving_model_closure((proposed.champion, *proposed.candidates))
-    expected = {
-        "season": active_season,
-        "champion": proposed.champion,
-        "candidates": list(proposed.candidates),
-        "serving_model_closure_hash": closure.serving_model_closure_hash,
-        "model_runtime_bindings": closure.model_runtime_bindings,
-    }
-    if any(slate.get(key) != value for key, value in expected.items()):
-        raise ValueError("Retained slate differs from the proposed comparison or its serving closure")
-
-    registry = ConfirmationRegistry(root / "registry.jsonl")
-    latest = {record.attempt_id: record for record in registry.load_all_records()}
-    params_hash = content_hash(json.loads((root / "parameters.json").read_bytes()))
-    source_hash = current_model_source_hash()
-    registered = {
-        record.candidate_name: record
-        for record in latest.values()
-        if record.status == "registered"
-        and record.champion_name == proposed.champion
-        and record.requested_seasons == (active_season,)
-        and record.model_source_hash == source_hash
-        and record.parameters_hash == params_hash
-        and record.protocol_hash == protocol_hash
-        and record.registered_gameweeks == tuple(protocol["windows"][active_season])
-    }
-    if registered.keys() != set(proposed.candidates):
-        raise ValueError("Frozen registry must have a matching registered finalist for each proposed candidate")
-    for candidate, record in registered.items():
-        dev_path = root / validate_relative_posix_path(f"development_selections/{candidate}.json")
-        if not dev_path.is_file() or sha256(dev_path.read_bytes()).hexdigest() != record.dev_selection_record_ref:
-            raise ValueError(f"Frozen registry development reference differs for {candidate}")
-
+    _protocol, slate, _closure, protocol_hash = _verify_frozen_slate_evidence(
+        root,
+        selection=proposed,
+        active_season=active_season,
+    )
     print(json.dumps({"verified": True, "slate_id": slate["slate_id"], "protocol_hash": protocol_hash}, sort_keys=True))
+    return 0
+
+
+def _verify_transitional_promotion_pr_command(args: argparse.Namespace) -> int:
+    """Verify 2026-27-only operator-approved promotion of Provisional Active to Confirmed Champion (ADR 0078)."""
+    active_season = load_season_lifecycle().season_for_role("active_validation")
+    if active_season != "2026-27":
+        raise ValueError(
+            f"Transitional provisional promotion is permitted only for active_validation '2026-27', got {active_season!r}"
+        )
+    if args.changed_file:
+        changed = set(args.changed_file)
+        if changed != AUTHORIZED_ADOPTION_DIFF_FILES:
+            raise ValueError(f"Transitional promotion PR contains unauthorized file diff: {sorted(changed)}")
+
+    root = Path(args.evidence_root).resolve()
+    base = load_model_selection(args.base_selection_path)
+    sel_path = Path(args.selection_path).resolve()
+    receipt_path = sel_path.with_suffix(".adoption.json")
+    if not sel_path.is_file() or not receipt_path.is_file():
+        raise ValueError("Transitional promotion PR requires both model_selection.json and model_selection.adoption.json")
+
+    if not base.podium_sealed or base.podium_frozen_season != "2026-27" or not base.provisional_active:
+        raise ValueError("Base main selection must hold a sealed 2026-27 slate with Provisional Active")
+    proposed = load_model_selection(sel_path)
+    if proposed.champion != base.provisional_active or proposed.champion == base.champion:
+        raise ValueError(
+            f"Transitional promotion PR must promote Provisional Active '{base.provisional_active}', got '{proposed.champion}'"
+        )
+    if (
+        proposed.podium_sealed
+        or proposed.provisional_active is not None
+        or proposed.candidates
+        or proposed.podium_frozen_season is not None
+        or proposed.frozen_protocol_hash is not None
+        or proposed.frozen_certification_digest is not None
+    ):
+        raise ValueError("Transitional promotion PR must close the frozen slate and clear provisional fields")
+
+    ledger_path = Path(args.ledger_path).resolve()
+    if not ledger_path.is_file():
+        raise ValueError(f"Candidate ledger not found: {ledger_path}")
+    with ledger_path.open("r", encoding="utf-8", newline="") as handle:
+        qualified = any(
+            row.get("status") == "historically_qualified"
+            and row.get("tried_as") == proposed.champion
+            and row.get("baseline") == base.champion
+            for row in csv.DictReader(handle)
+        )
+    if not qualified:
+        raise ValueError(
+            f"Candidate '{proposed.champion}' is not recorded as historically_qualified vs '{base.champion}'"
+        )
+
+    _protocol, slate, closure, protocol_hash = _verify_frozen_slate_evidence(
+        root,
+        selection=base,
+        active_season=active_season,
+    )
+    receipt = json.loads(receipt_path.read_bytes())
+    approved_by = receipt.get("approved_by")
+    approval_ref = receipt.get("approval_reference")
+    if receipt.get("promotion_mode") != "transitional_2026_27_operator_approval":
+        raise ValueError("Transitional promotion receipt must declare promotion_mode='transitional_2026_27_operator_approval'")
+    if not isinstance(approved_by, str) or not approved_by.strip():
+        raise ValueError("Transitional promotion receipt requires non-empty approved_by")
+    if not isinstance(approval_ref, str) or not approval_ref.strip():
+        raise ValueError("Transitional promotion receipt requires non-empty approval_reference")
+    expected_receipt = {
+        "season": "2026-27",
+        "slate_id": slate["slate_id"],
+        "candidate_name": proposed.champion,
+        "former_champion": base.champion,
+        "protocol_hash": protocol_hash,
+        "certification_digest": CERTIFICATION_DIGEST_EXPECTED,
+        "serving_model_closure_hash": closure.serving_model_closure_hash,
+        "evaluator_code_hash": closure.evaluator_code_hash,
+    }
+    for key, val in expected_receipt.items():
+        if receipt.get(key) != val:
+            raise ValueError(f"Transitional promotion receipt field '{key}' mismatch")
+
+    print(
+        json.dumps(
+            {
+                "verified": True,
+                "promotion_mode": "transitional_2026_27_operator_approval",
+                "candidate_name": proposed.champion,
+                "former_champion": base.champion,
+                "slate_id": slate["slate_id"],
+                "approved_by": approved_by,
+            },
+            sort_keys=True,
+        )
+    )
     return 0
 
 
@@ -1470,6 +1607,20 @@ def main(argv: list[str] | None = None) -> int:
     p_freeze.add_argument("--selection-path", type=Path, default=DEFAULT_CONFIG_PATH)
     p_freeze.add_argument("--base-selection-path", type=Path, required=True)
 
+    p_trans = sub.add_parser(
+        "verify-transitional-promotion-pr",
+        help="Verify 2026-27 transitional operator-approved Provisional Active promotion (ADR 0078)",
+    )
+    p_trans.add_argument("--evidence-root", required=True)
+    p_trans.add_argument("--selection-path", type=Path, default=DEFAULT_CONFIG_PATH)
+    p_trans.add_argument("--base-selection-path", type=Path, required=True)
+    p_trans.add_argument(
+        "--ledger-path",
+        type=Path,
+        default=PROJECT_ROOT / "docs" / "research" / "candidate-ledger" / "candidate_ledger.csv",
+    )
+    p_trans.add_argument("--changed-file", action="append", default=None)
+
     p_merge = sub.add_parser("execute-protected-merge", help="Acquire shared reservation and execute atomic merge")
     p_merge.add_argument("--evidence-root", required=True)
     p_merge.add_argument("--request-id", required=True)
@@ -1518,6 +1669,8 @@ def main(argv: list[str] | None = None) -> int:
         return _verify_adoption_pr_command(args)
     if args.subcommand == "verify-slate-freeze-pr":
         return _verify_slate_freeze_pr_command(args)
+    if args.subcommand == "verify-transitional-promotion-pr":
+        return _verify_transitional_promotion_pr_command(args)
     if args.subcommand == "execute-protected-merge":
         return _execute_protected_merge_command(args)
     if args.subcommand == "reconcile-merge":
