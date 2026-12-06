@@ -301,6 +301,8 @@ def _build_native_milp(
     spare_ft_hold_weight = (
         DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT if raw_hold_w is None else float(raw_hold_w)
     )
+    raw_overflow_pen = options.get("ft_overflow_penalty")
+    ft_overflow_penalty = 0.0 if raw_overflow_pen is None else max(0.0, float(raw_overflow_pen))
     ft_hold_weights = {
         f: spare_ft_hold_weight * max(0.0, ft_value[f] - ft_value[1])
         for f in ft_states
@@ -501,6 +503,16 @@ def _build_native_milp(
                     and max(previous - n, 0) + 1 > rules.free_transfer_cap
                 )
             )
+        if ft_overflow_penalty > 0.0 and not free:
+            overflow_vars = [
+                v
+                for (previous, n), v in jvars.items()
+                if gw > 1
+                and not (rules.afcon_gw15_topup and gw == 15)
+                and max(previous - n, 0) + 1 > rules.free_transfer_cap
+            ]
+            if overflow_vars:
+                ft_gain -= ft_overflow_penalty * total(overflow_vars)
         objective = score - float(options["hit_hurdle"]) * paid - float(options["ft_use_penalty"]) * ft_use
         objective += ft_gain + 0.008 * bank[gw] - floor_penalty - bcover_pen * cover
         objective -= abs(float(options["def_stack_penalty"])) * total(stack) + gk_cost

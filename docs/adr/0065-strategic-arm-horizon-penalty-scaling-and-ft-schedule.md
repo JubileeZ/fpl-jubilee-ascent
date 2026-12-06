@@ -11,15 +11,14 @@ Transfer Plan Scenarios refine the **Strategic** arm (ADR 0061) by scaling one-o
    - Yields $\text{scale}(1) \approx 0.27$, $\text{scale}(5) = 1.00$, $\text{scale}(6) \approx 1.12$, and $\text{scale}(10) \approx 1.44$.
    - Weekly per-round variance constraints (Starter xMins floor, First-Bench cover, Defensive stack cap) remain unscaled because their slack penalties scale naturally with weekly objective sums.
 
-2. **Emergency Free Transfer Value Schedule & Post-Transfer Bank Valuation (Amended `#231`, 2026-11-24)**:
-   - Strategic arm replaces flat linear credit ($1.5\text{ pts}$ per FT held) with unscaled diminishing schedule calibrated across `2025-26` (`S-1`) and `2024-25` (`S-2`) (`#229`–`#231`):
+2. **Emergency Free Transfer Value Schedule & Post-Transfer Bank Valuation (Amended `#231`, 2026-11-24; Amended `H=10` Hoarding Fix, 2026-12-06)**:
+   - Strategic arm replaces flat linear credit ($1.5\text{ pts}$ per FT held) with unscaled diminishing horizon-invariant schedule (`m3c_zero_v24_u4` adopted 2026-12-06, superseding `#231` Option B2):
      $$\text{ft\_value\_list} = \{ \text{"2"}: 2.4, \; \text{"3"}: 1.44, \; \text{"4"}: 0.72, \; \text{"5"}: 0.24 \} \quad (\text{constant across all } 1 \le H \le 10)$$
-   - Keeping $\text{ft\_value\_list}$ and `spare_ft_hold_weight = 0.15` unscaled ($\text{ratio } 1.0 : 0.6 : 0.3 : 0.1$, `DEFAULT_STRATEGIC_FT_USE_PENALTY = 0.6`) fixes pre-amendment $H=10$ hit-cost inversion ($6.72 > 6.60 \implies 4.84 < 6.60$, permanent $2 \to 1\text{ FT}$ hurdle $4.34$ at $H=6$ / $4.84$ at $H=10$, $\text{delay}_1 = 0.81\text{ xP}$), preserves one-off $\text{scale}(H)$ scaling strictly on `hit_friction` and `gk_transfer_friction`, and gains `+8` pts two-season (`2,138` `S-1` / `2,336` `S-2`, `4,474` vs `4,466` baseline; rejecting two-phase `GW1–8` under `#230` Q9).
+   - Setting `spare_ft_hold_weight = 0.0`, `DEFAULT_STRATEGIC_FT_USE_PENALTY = 0.4`, and `DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY = 0.4` ($\text{ratio } 1.0 : 0.6 : 0.3 : 0.1$) eliminates `#231` Option B2's $H=10$ hold-compounding distortion (`perm` $4.84 > 4.0$ hit cost and $4$ terminal `GW24` cap-overflows) with strictly horizon-invariant hurdles across $1 \le H \le 10$ (permanent $2 \to 1\text{ FT}$ hurdle $2.80$, $\text{delay}_1 = 0.42\text{ xP}$), gains $+2.08\text{ EGS}$ mean across 4 `GW15–24` $H=10$ boards (`0` wasted FTs), and gains $+169$ net pts combined on $H=6$ `bundle_292_minutes_goals` (`2,178` `S-1` / `2,320` `S-2` vs `2,136` / `2,193` Option B2).
    - Evaluated on post-transfer carried bank (`fts[w + 1]` clamped to $[1, 5]$ across `ft_gws = [*gws, last_gw + 1]`) vs pre-transfer bank (`fts[w]`), eliminating final-week ($w = H$) hoard-and-dump double-counting and $H=1$ roll blind spots.
-   - Intermediate weeks ($w < \text{last\_gw}$) credit unscaled weekly spare-FT holding buffer (`spare_ft_hold_weight = 0.15` $\times$ spare FT value above 1 FT, $+0.36\text{ pts/GW}$ at 2 FT) alongside `ft_use_penalty = 0.6`, preventing $85\%$ telescoping cancellation from burning FTs on marginal weekly noise.
-   - Both live MILP (`solver/solver.py`) and 6-GW native replay (`backtesting/native_transfer_solver.py`) share 100% objective parity: both waive `gw_ft_hold` (`0.0`) on Wildcard/Free Hit weeks (`not free`) AND on `5`-FT cap-overflow transitions (`ft_above_ub[w]` / `max(previous - n, 0) + 1 > 5`), and live `solver/solver.py` restores pre-transfer `ft_base` on `next_gw` for both `WC` and `FH`.
+   - 5-FT cap-overflow transitions (`ft_above_ub[w]` / `max(previous - n, 0) + 1 > 5`) incur `ft_overflow_penalty = 0.4` (matching `ft_use_penalty = 0.4`) and waive any opt-in `gw_ft_hold` (`0.0`) on Wildcard/Free Hit weeks (`not free`) and overflow weeks; live `solver/solver.py` restores pre-transfer `ft_base` on `next_gw` for both `WC` and `FH`.
    - Bank states 4 and 5 diminish sharply to prevent passive rollover near 5-FT cap.
-   - `unconstrained` and `no_hit` arms retain `ft_use_penalty = 0.2`, cleared `ft_value_list`, and cleared `spare_ft_hold_weight`.
+   - `unconstrained` and `no_hit` arms retain `ft_use_penalty = 0.2`, cleared `ft_value_list`, cleared `spare_ft_hold_weight`, and cleared `ft_overflow_penalty`.
 
 3. **Unconstrained and No Hit Arm Isolation**:
    - `unconstrained` and `no_hit` arms remain unaltered, preserving pure-points and strict zero-hit baselines.
@@ -27,7 +26,7 @@ Transfer Plan Scenarios refine the **Strategic** arm (ADR 0061) by scaling one-o
 4. **Strategic Audit**:
    - `meta["strategic_audit"]` reports `horizon_scale`, effective hit hurdle ($4.0 + \lambda_{\text{hit}}(H)$), and the active `ft_schedule`.
 
-**Status:** Accepted; Amended `2026-11-24` (`#231` under [ADR 0066 §7](0066-backtesting-and-promotion-foundation.md) & [ADR 0069](0069-annual-rolling-validation-and-dual-tier-promotion.md)). Amends ADR 0061.
+**Status:** Accepted; Amended `2026-11-24` (`#231` under [ADR 0066 §7](0066-backtesting-and-promotion-foundation.md) & [ADR 0069](0069-annual-rolling-validation-and-dual-tier-promotion.md)); Amended `2026-12-06` (`m3c_zero_v24_u4`). Amends ADR 0061.
 
 **Considered:**
 - *Non-linear injury risk penalty*: Scale FT value dynamically with squad doubtful count. Deferred: requires coupling solver state with dynamic injury news priors; static diminishing schedule provides clean linear MILP formulation.
