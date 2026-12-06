@@ -16,6 +16,14 @@ IDEATION = REPO / "docs/research/candidate-ideation"
 PIN_PATH = REPO / "docs/research/non-minutes-legacy-retest/evidence/issue-294/development_selection.json"
 
 
+@pytest.fixture(autouse=True)
+def _pin_historical_def_xg_champion(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(IDEATION))
+    replay = import_module("run_s1_replay")
+    monkeypatch.setattr("commands.run_stage_a_and_b._champion_model_name", lambda: "def_xg_shrink_challenger")
+    monkeypatch.setattr(replay, "_champion_model_name", lambda: "def_xg_shrink_challenger")
+
+
 @pytest.fixture
 def s2_runner(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     monkeypatch.syspath_prepend(str(IDEATION))
