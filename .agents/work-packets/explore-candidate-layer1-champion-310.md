@@ -1,6 +1,6 @@
 # Active Task: AFK Trials for the Layer 1 Champion (Map #310)
 
-- **Status:** In Progress (`#311` claimed, subagent dispatched)
+- **Status:** In Progress (`#313` verified; advancing to `#314`)
 - **Objective:** Run one AFK batch of 3–5 new eligible Layer 1 Champion improvement ideas against `bundle_292_minutes_goals` under ADR 0074/0075/0076, advancing the strongest qualifying standalone or complementary bundle to an evidence-backed operator proposal (or recording no-win).
 - **Acceptance:** `#311`, `#313`, `#314`, `#312` independently verified, resolved, and closed; `bash tests/verify.sh` passes; consolidated handoff delivered; `config/model_selection.json`, `models/`, and `2026-27` sealed holdout untouched.
 - **Issue/Ticket:** https://github.com/JubileeZ/fpl-jubilee-ascent/issues/310
@@ -16,16 +16,16 @@
   - `S` (`active_validation`): `2026-27` (**SEALED** — zero access)
 
 ## Work Packet (SFDBN)
-- **Status:** Step 1 in progress — `#311` claimed and delegated to Layer 1 Auditor & Ideator subagent.
-- **Files:** `.agents/work-packets/explore-candidate-layer1-champion-310.md`
-- **Decisions:** Canonical prototypes will reside under `docs/research/candidate-ideation/prototypes/afk310_<lane>/prototypes.py` for native `run_s2_filter.py` compatibility without touching `models/` or core runner scripts.
+- **Status:** Step 2 (`#313`) verified & ready to close; Step 3 (`#314`) starting.
+- **Files:** `.agents/work-packets/explore-candidate-layer1-champion-310.md`, `docs/research/layer1-champion-afk-310/*`, `docs/research/candidate-ideation/prototypes/afk310_*`, `docs/research/candidate-ledger/candidate_ledger.csv`
+- **Decisions:** Same-component winners advancing to `#314` Bundle Pool: `ext20_t15_k800_g20` (`goals`, `+9.465`), `bps_rule_pure` (`bonus`, `+7.340`), `ns_cameo_d85_k2` (`participation`, `+1.170`). `max_concurrent_runs = 4` (`isolated-work` per `docs/agents/compute-scaling.md` on 12-core/24 GiB host).
 - **Blocked:** None.
-- **Next:** Verify `#311` subagent outputs (audit reproduction, ledger screen, frozen 3–5 ideas), run `bash tests/verify.sh`, commit checkpoint, comment & close `#311`, then claim `#313`.
+- **Next:** Commit `#313`, close `#313`, claim `#314`, and run ADR 0075 predeclared bundle + LOO + S-1 `K=3` + S-2 Historical Filter checks.
 
 ## Todo
 - [x] Step 0: Initialize coordinator state and Work Packet
-- [ ] Step 1 (#311): Reproduce Layer 1 audit and freeze 3–5 Candidate ideas
-- [ ] Step 2 (#313): Run individual Candidate checks and pick same-component winners
+- [x] Step 1 (#311): Reproduce Layer 1 audit and freeze 3–5 Candidate ideas
+- [x] Step 2 (#313): Run individual Candidate checks and pick same-component winners
 - [ ] Step 3 (#314): Test complementary bundles and complete historical qualification
 - [ ] Step 4 (#312): Propose next operator decision and consolidated handoff
 
