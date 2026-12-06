@@ -1,6 +1,6 @@
 # Research Index & Guidelines
 
-**Updated**: 2026-12-05T23:20:00+07:00
+**Updated**: 2026-12-06T18:50:00+07:00
 **Status**: Live index. Active research topics tracked below.
 
 ---
@@ -53,6 +53,8 @@ Agents starting any model / Candidate / Champion work **read this block first**.
 ---
 
 ## Active Research Index
+
+- **Layer 1 Challenger Search on `bundle_292_minutes_goals` (`#310` / `#313` + `#314` Complete, `historically_qualified`: `bundle_310_all3`, 2026-12-06):** [Standalone Note](layer1-champion-afk-310/standalone-results.md) · [Standalone Summary](layer1-champion-afk-310/standalone_summary.csv) `sum_delta_blend50` / `s1_dev_gate_status` · [Bundle & Qualification Note](layer1-champion-afk-310/bundle-and-qualification.md) · [Batch](layer1-champion-afk-310/evidence/bundles/registered_batch.json) · [S-1 Bundles](layer1-champion-afk-310/evidence/bundles/all_bundles_summary/paired_summary.json) `sum_delta_blend50` / `hac_p_sup_blend50` · [S-1 K=3](layer1-champion-afk-310/evidence/freeze/s1_k3_verify/guardrail_summary.json) `mean_season_delta` / `passed` · [S-2 Filter](layer1-champion-afk-310/evidence/s2_filter/paired_summary.json) `s2_filter_gate` / `historical_filter_passed` · [S-2 K=3](layer1-champion-afk-310/evidence/s2_filter/guardrail_summary.json) `mean_season_delta` / `passed`. `#313` evaluated 14 Layer 1 variants across 5 ideas (`0` standalone finalists; 7 `bundle_pool_eligible`, component winners `ext20_t15_k800_g20` `+9.465`, `bps_rule_pure` `+7.340`, `ns_cameo_d85_k2` `+1.170`). `#314` predeclared 4 complementary bundles under `ADR 0075`: **`bundle_310_all3`** (`ext20_t15_k800_g20 + bps_rule_pure + ns_cameo_d85_k2`) cleared `S-1` paired (`+24.785` `blend50` / `+21.0` realized / `+28.570` process, `13` nonzero GWs, `p_sup=0.0411`, `15/15` guards, `14/14` prefix, all LOO PASS `+7.980`/`+14.150`/`+8.860`), `S-1` `K=3` (`+97`/`+17`/`-38`, mean `+25.333`, `t=+0.6766`), untuned `S-2` (`2024-25`) **ADR 0076 Path 1 (`superiority`)** (`+17.650` `blend50` `t=+0.6869` / `+6.0` realized `t=+0.2060`, `18` nonzero GWs, `14/14` guards PASS, GW1 prefix PASS), and `S-2` `K=3` (`-31`/`-63`/`-91`, mean `-61.667`, `t=-0.5194 >= -1.50`, `3/3` segments PASS); podium score `+19.7905` (`1` S-2 look spent; `2-member` subsets `inconclusive`, `0` S-2 looks; `open` constituents untouched; `2026-27` sealed).
 
 - **Development Candidate bundle comparison (2026-12-05):** [Note](non-minutes-legacy-retest/development-bundle-comparison.md) · [Decision](non-minutes-legacy-retest/evidence/issue-292/decision.json) `configurations` / `selected` · [Leave-one-out](non-minutes-legacy-retest/evidence/issue-292/leave_one_out.json) `sum_delta_blend50`. Three levers +17.705 Blended / `p=0.19885`; selectable pair +7.765 / `p=0.27671`. Future-start + goals passed paired gate as registered ablation only. No selection, no `K=3`, zero S-2 looks.
 

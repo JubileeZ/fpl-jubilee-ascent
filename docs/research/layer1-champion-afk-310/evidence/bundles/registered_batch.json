@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "map_issue": 310,
+  "ticket_issue": 314,
+  "adr": "ADR 0075",
+  "season": "2025-26",
+  "champion": "bundle_292_minutes_goals",
+  "champion_source_sha256": "2543223142eebc695176492d6e67cf2d63fd24f1afc6563ab8c244737ab27aa3",
+  "registered_at": "2026-12-06",
+  "s2_looks_spent": 0,
+  "mechanisms": [
+    {
+      "idea_id": "L1-05",
+      "component_group": "goals",
+      "variant": "ext20_t15_k800_g20",
+      "prototype_path": "docs/research/candidate-ideation/prototypes/afk310_ext20_oop_def_xg/prototypes.py",
+      "reviewed_sha256": "c83d72b779907808fc956ff66518f84215644091f9b6a6af03f2863904f1a9da",
+      "standalone_s1_blend50": 9.464999999999996,
+      "standalone_s1_realized": 9.0,
+      "standalone_s1_evidence": "docs/research/layer1-champion-afk-310/evidence/standalone/ext20_t15_k800_g20/paired_summary.json",
+      "parameters": {
+        "tau_threat": 15.0,
+        "k_oop": 800.0,
+        "gamma_oop": 0.20
+      }
+    },
+    {
+      "idea_id": "L1-03",
+      "component_group": "bonus",
+      "variant": "bps_rule_pure",
+      "prototype_path": "docs/research/candidate-ideation/prototypes/afk310_fpl_bps_rule_res/prototypes.py",
+      "reviewed_sha256": "ed8fae7f7b9fdb98129e2c3012fe7608b366a4d5dd0e202514f46dbb753c01cf",
+      "standalone_s1_blend50": 7.340000000000025,
+      "standalone_s1_realized": 6.0,
+      "standalone_s1_evidence": "docs/research/layer1-champion-afk-310/evidence/standalone/bps_rule_pure/paired_summary.json",
+      "parameters": {
+        "alpha": 0.0,
+        "k_bps": 0.0,
+        "centered": false
+      }
+    },
+    {
+      "idea_id": "L1-01",
+      "component_group": "participation",
+      "variant": "ns_cameo_d85_k2",
+      "prototype_path": "docs/research/candidate-ideation/prototypes/afk310_nonstart_cameo_eb/prototypes.py",
+      "reviewed_sha256": "87e2995000d65fc51974e80e68c91302d4128686a2bbe28a5430ac005714a8ed",
+      "standalone_s1_blend50": 1.1700000000000088,
+      "standalone_s1_realized": 2.0,
+      "standalone_s1_evidence": "docs/research/layer1-champion-afk-310/evidence/standalone/ns_cameo_d85_k2/paired_summary.json",
+      "parameters": {
+        "cameo_decay": 0.85,
+        "cameo_k": 2.0
+      }
+    }
+  ],
+  "selectable_configurations": [
+    {
+      "name": "bundle_310_all3",
+      "members": [
+        "ext20_t15_k800_g20",
+        "bps_rule_pure",
+        "ns_cameo_d85_k2"
+      ],
+      "loo_comparisons": [
+        {
+          "dropped_member": "ns_cameo_d85_k2",
+          "incumbent": "bundle_310_goals_bonus",
+          "incumbent_source": "bundles"
+        },
+        {
+          "dropped_member": "bps_rule_pure",
+          "incumbent": "bundle_310_goals_cameo",
+          "incumbent_source": "bundles"
+        },
+        {
+          "dropped_member": "ext20_t15_k800_g20",
+          "incumbent": "bundle_310_bonus_cameo",
+          "incumbent_source": "bundles"
+        }
+      ]
+    },
+    {
+      "name": "bundle_310_goals_bonus",
+      "members": [
+        "ext20_t15_k800_g20",
+        "bps_rule_pure"
+      ],
+      "loo_comparisons": [
+        {
+          "dropped_member": "bps_rule_pure",
+          "incumbent": "ext20_t15_k800_g20",
+          "incumbent_source": "standalone"
+        },
+        {
+          "dropped_member": "ext20_t15_k800_g20",
+          "incumbent": "bps_rule_pure",
+          "incumbent_source": "standalone"
+        }
+      ]
+    },
+    {
+      "name": "bundle_310_goals_cameo",
+      "members": [
+        "ext20_t15_k800_g20",
+        "ns_cameo_d85_k2"
+      ],
+      "loo_comparisons": [
+        {
+          "dropped_member": "ns_cameo_d85_k2",
+          "incumbent": "ext20_t15_k800_g20",
+          "incumbent_source": "standalone"
+        },
+        {
+          "dropped_member": "ext20_t15_k800_g20",
+          "incumbent": "ns_cameo_d85_k2",
+          "incumbent_source": "standalone"
+        }
+      ]
+    },
+    {
+      "name": "bundle_310_bonus_cameo",
+      "members": [
+        "bps_rule_pure",
+        "ns_cameo_d85_k2"
+      ],
+      "loo_comparisons": [
+        {
+          "dropped_member": "ns_cameo_d85_k2",
+          "incumbent": "bps_rule_pure",
+          "incumbent_source": "standalone"
+        },
+        {
+          "dropped_member": "bps_rule_pure",
+          "incumbent": "ns_cameo_d85_k2",
+          "incumbent_source": "standalone"
+        }
+      ]
+    }
+  ],
+  "selection_rules": {
+    "s1_gate": "finalist_eligible",
+    "mpes_min_blend50": 10.0,
+    "min_nonzero_gws": 6,
+    "max_p_sup": 0.10,
+    "min_realized": 0.0,
+    "guards": "15/15 PASS",
+    "loo_requirement": "strictly positive sum_delta_blend50 (> 0.0) vs every 1-member removal",
+    "tie_break": "highest sum_delta_blend50, then fewest members, then lexicographical name"
+  }
+}
