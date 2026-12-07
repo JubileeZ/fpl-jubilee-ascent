@@ -48017,7 +48017,7 @@
   {
     "code": 2645328,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 134,
     "kickoff_time": "2026-12-05T12:30:00Z",
@@ -48416,7 +48416,7 @@
   {
     "code": 2645326,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 131,
     "kickoff_time": "2026-12-05T15:00:00Z",
@@ -48817,7 +48817,7 @@
   {
     "code": 2645325,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 132,
     "kickoff_time": "2026-12-05T15:00:00Z",
@@ -49174,7 +49174,7 @@
   {
     "code": 2645330,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 136,
     "kickoff_time": "2026-12-05T15:00:00Z",
@@ -49550,7 +49550,7 @@
   {
     "code": 2645331,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 137,
     "kickoff_time": "2026-12-05T16:35:00Z",
@@ -49918,7 +49918,7 @@
   {
     "code": 2645333,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 139,
     "kickoff_time": "2026-12-05T17:30:00Z",
@@ -50267,7 +50267,7 @@
   {
     "code": 2645327,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 133,
     "kickoff_time": "2026-12-05T20:00:00Z",
@@ -50639,7 +50639,7 @@
   {
     "code": 2645329,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 135,
     "kickoff_time": "2026-12-06T14:00:00Z",
@@ -51004,7 +51004,7 @@
   {
     "code": 2645332,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 138,
     "kickoff_time": "2026-12-06T14:00:00Z",
@@ -51150,11 +51150,11 @@
           },
           {
             "value": 11,
-            "element": 545
+            "element": 548
           },
           {
-            "value": 11,
-            "element": 548
+            "value": 10,
+            "element": 545
           },
           {
             "value": 10,
@@ -51183,16 +51183,16 @@
             "element": 460
           },
           {
-            "value": 15,
+            "value": 16,
             "element": 454
-          },
-          {
-            "value": 15,
-            "element": 459
           },
           {
             "value": 12,
             "element": 456
+          },
+          {
+            "value": 12,
+            "element": 459
           },
           {
             "value": 9,
@@ -51244,7 +51244,7 @@
         "identifier": "defensive_contribution",
         "a": [
           {
-            "value": 17,
+            "value": 16,
             "element": 501
           },
           {
@@ -51256,7 +51256,7 @@
             "element": 539
           },
           {
-            "value": 14,
+            "value": 13,
             "element": 545
           },
           {
@@ -51264,7 +51264,7 @@
             "element": 613
           },
           {
-            "value": 11,
+            "value": 12,
             "element": 536
           },
           {
@@ -51351,7 +51351,7 @@
   {
     "code": 2645334,
     "event": 14,
-    "finished": false,
+    "finished": true,
     "finished_provisional": true,
     "id": 140,
     "kickoff_time": "2026-12-06T16:30:00Z",
@@ -51482,15 +51482,15 @@
             "element": 14
           },
           {
+            "value": 15,
+            "element": 31
+          },
+          {
             "value": 14,
             "element": 1
           },
           {
-            "value": 13,
-            "element": 31
-          },
-          {
-            "value": 12,
+            "value": 14,
             "element": 5
           },
           {
@@ -51536,7 +51536,7 @@
         ],
         "h": [
           {
-            "value": 29,
+            "value": 30,
             "element": 512
           },
           {
@@ -51544,11 +51544,15 @@
             "element": 502
           },
           {
-            "value": 12,
+            "value": 14,
+            "element": 516
+          },
+          {
+            "value": 13,
             "element": 496
           },
           {
-            "value": 12,
+            "value": 13,
             "element": 503
           },
           {
@@ -51564,32 +51568,28 @@
             "element": 112
           },
           {
-            "value": 10,
-            "element": 516
-          },
-          {
             "value": 8,
             "element": 515
-          },
-          {
-            "value": 6,
-            "element": 526
           },
           {
             "value": 5,
             "element": 520
           },
           {
+            "value": 5,
+            "element": 526
+          },
+          {
             "value": 4,
             "element": 401
           },
           {
-            "value": 4,
-            "element": 499
-          },
-          {
             "value": 3,
             "element": 521
+          },
+          {
+            "value": 2,
+            "element": 499
           },
           {
             "value": 2,
@@ -51626,15 +51626,15 @@
           },
           {
             "value": 5,
+            "element": 9
+          },
+          {
+            "value": 5,
             "element": 17
           },
           {
             "value": 4,
             "element": 8
-          },
-          {
-            "value": 4,
-            "element": 9
           },
           {
             "value": 4,
@@ -51659,7 +51659,7 @@
         ],
         "h": [
           {
-            "value": 14,
+            "value": 15,
             "element": 516
           },
           {
@@ -51667,12 +51667,12 @@
             "element": 455
           },
           {
-            "value": 8,
-            "element": 112
+            "value": 9,
+            "element": 512
           },
           {
             "value": 8,
-            "element": 512
+            "element": 112
           },
           {
             "value": 7,
@@ -51680,11 +51680,11 @@
           },
           {
             "value": 7,
-            "element": 601
+            "element": 503
           },
           {
-            "value": 6,
-            "element": 503
+            "value": 7,
+            "element": 601
           },
           {
             "value": 5,
