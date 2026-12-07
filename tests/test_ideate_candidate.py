@@ -228,6 +228,7 @@ def test_generate_prompt_supports_bundle_292_minutes_goals_and_fallback_champion
     monkeypatch.setattr(gen, "MODEL_SELECTION_PATH", sel_path)
 
     for champ_name, expected_cls, expected_mod in (
+        ("glm_def_l10_sup_k8", "GlmDefL10SupK8Model", "models.glm_def_l10_sup_k8"),
         ("bundle_310_all3", "Bundle310All3Model", "models.bundle_310_all3"),
         ("bundle_292_minutes_goals", "Bundle292MinutesGoalsModel", "models.bundle_292_minutes_goals"),
         ("adaptive_causal_challenger", "AdaptiveCausalChallengerModel", "models.adaptive_causal_challenger"),
