@@ -1,0 +1,345 @@
+{
+  "season": "2025-26",
+  "role": "S-1 Development",
+  "seed_season": "2024-25",
+  "model": "bundle_310_all3",
+  "gw_range": "1-38",
+  "row_51_dead_lever_honored": true,
+  "s2_looks_spent": 0,
+  "coverage": {
+    "total_pred_fixtures": 31958,
+    "total_played_perf_rows": 11492,
+    "matched_played_rows": 11476,
+    "unmatched_played_rows": 16,
+    "played_coverage_pct": 99.86077271145145
+  },
+  "decision": {
+    "part1_causal_bias_spread_confirmed": true,
+    "part1_quartile_causal_hits": [
+      {
+        "pool": "appeared",
+        "domain": "Defence",
+        "position_group": "GKP_DEF",
+        "metric": "cs_xp_bias_vs_twin",
+        "spread_q1_minus_q4": 0.2704457475508164,
+        "gw_clustered_p_gt0": 0.028950546063253344
+      }
+    ],
+    "part1_flip_causal_hits": [
+      {
+        "pool": "appeared",
+        "domain": "Defence",
+        "position_group": "GKP_DEF",
+        "metric": "cs_xp_bias_vs_twin",
+        "flip_spread_a_minus_b": 0.5953760287192749,
+        "gw_clustered_p_gt0": 0.00046207104384240295
+      },
+      {
+        "pool": "all",
+        "domain": "Defence",
+        "position_group": "GKP_DEF",
+        "metric": "cs_xp_bias_vs_twin",
+        "flip_spread_a_minus_b": 0.4285968356461749,
+        "gw_clustered_p_gt0": 0.0025002594654645683
+      }
+    ],
+    "part1_oracle_diagnostic_hits": [
+      {
+        "pool": "appeared",
+        "domain": "Defence",
+        "position_group": "GKP_DEF",
+        "metric": "cs_xp_bias_vs_twin",
+        "spread_q1_minus_q4": 0.30692699322483424,
+        "gw_clustered_p_gt0": 0.013278325394899121
+      },
+      {
+        "pool": "appeared",
+        "domain": "Defence",
+        "position_group": "GKP_DEF",
+        "metric": "cs_xp_bias_vs_actual",
+        "spread_q1_minus_q4": 0.42136517762888936,
+        "gw_clustered_p_gt0": 0.022813388223472782
+      },
+      {
+        "pool": "appeared",
+        "domain": "Defence",
+        "position_group": "GKP_DEF",
+        "metric": "conceded_xp_bias_vs_actual",
+        "spread_q1_minus_q4": 0.1534306709019228,
+        "gw_clustered_p_gt0": 0.010566320820097935
+      },
+      {
+        "pool": "all",
+        "domain": "Defence",
+        "position_group": "GKP_DEF",
+        "metric": "cs_xp_bias_vs_twin",
+        "spread_q1_minus_q4": 0.22822982565072855,
+        "gw_clustered_p_gt0": 0.01965339090164736
+      },
+      {
+        "pool": "all",
+        "domain": "Defence",
+        "position_group": "GKP_DEF",
+        "metric": "conceded_xp_bias_vs_actual",
+        "spread_q1_minus_q4": 0.08942556895212986,
+        "gw_clustered_p_gt0": 0.041978714709936464
+      }
+    ],
+    "part2_causal_nonlocked_win": true,
+    "part2_club_rating_wins": [
+      {
+        "layer": "club_rating",
+        "window": "GW6_38",
+        "delta_mse": -0.05272765237066116,
+        "p_mse": 0.0009290460344961188,
+        "delta_deviance": -0.03796609956890644,
+        "p_deviance": 0.0006800906059861704,
+        "late_gw19_38_ok": true
+      }
+    ],
+    "part2_player_baseline_wins": [
+      {
+        "layer": "player_baseline",
+        "method": "check_a_club_rating_swap",
+        "window": "GW6_18",
+        "pool": "all",
+        "metric": "goals_vs_xg",
+        "delta_mse": -8.122606688899929e-05,
+        "p_mse": 0.033700895881602355,
+        "gw19_38_delta_mse": -4.71902230021154e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_a_club_rating_swap",
+        "window": "GW6_38",
+        "pool": "appeared",
+        "metric": "goals_vs_xg",
+        "delta_mse": -0.00013094459624604182,
+        "p_mse": 0.04566259317014271,
+        "gw19_38_delta_mse": -9.923519972145413e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_a_club_rating_swap",
+        "window": "GW6_38",
+        "pool": "all",
+        "metric": "goals_vs_xg",
+        "delta_mse": -6.0598282715130256e-05,
+        "p_mse": 0.021234679386874206,
+        "gw19_38_delta_mse": -4.71902230021154e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s40",
+        "window": "GW6_18",
+        "pool": "appeared",
+        "metric": "goals_vs_xg",
+        "delta_mse": -3.5185350830885985e-05,
+        "p_mse": 0.00929475860108389,
+        "gw19_38_delta_mse": -1.1561184789801552e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s40",
+        "window": "GW6_18",
+        "pool": "appeared",
+        "metric": "goals_vs_actual",
+        "delta_mse": -4.191044041003861e-05,
+        "p_mse": 0.012718163162596155,
+        "gw19_38_delta_mse": -1.3929770382144358e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s40",
+        "window": "GW6_18",
+        "pool": "appeared",
+        "metric": "assists_vs_actual",
+        "delta_mse": -4.880387362299182e-05,
+        "p_mse": 0.0010891124635951511,
+        "gw19_38_delta_mse": -4.3725718219579546e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s40",
+        "window": "GW6_18",
+        "pool": "all",
+        "metric": "assists_vs_actual",
+        "delta_mse": -1.7028084932700064e-05,
+        "p_mse": 0.0018868275662258657,
+        "gw19_38_delta_mse": -1.3192303096710006e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s40",
+        "window": "GW6_38",
+        "pool": "appeared",
+        "metric": "goals_vs_xg",
+        "delta_mse": -2.1053504273861874e-05,
+        "p_mse": 0.0027696085791751334,
+        "gw19_38_delta_mse": -1.1561184789801552e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s40",
+        "window": "GW6_38",
+        "pool": "appeared",
+        "metric": "goals_vs_actual",
+        "delta_mse": -2.517255706172238e-05,
+        "p_mse": 0.011929390302347017,
+        "gw19_38_delta_mse": -1.3929770382144358e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s40",
+        "window": "GW6_38",
+        "pool": "appeared",
+        "metric": "assists_vs_xa",
+        "delta_mse": -9.614682411055784e-06,
+        "p_mse": 9.876331764229993e-05,
+        "gw19_38_delta_mse": -1.3170274258134121e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s40",
+        "window": "GW6_38",
+        "pool": "appeared",
+        "metric": "assists_vs_actual",
+        "delta_mse": -4.576614891224681e-05,
+        "p_mse": 3.8598715868180116e-07,
+        "gw19_38_delta_mse": -4.3725718219579546e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s40",
+        "window": "GW6_38",
+        "pool": "all",
+        "metric": "assists_vs_actual",
+        "delta_mse": -1.4703368668463663e-05,
+        "p_mse": 5.790089859562722e-06,
+        "gw19_38_delta_mse": -1.3192303096710006e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s20",
+        "window": "GW6_18",
+        "pool": "appeared",
+        "metric": "goals_vs_xg",
+        "delta_mse": -1.773988104158317e-05,
+        "p_mse": 0.008601850117788258,
+        "gw19_38_delta_mse": -6.0171427070222435e-06
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s20",
+        "window": "GW6_18",
+        "pool": "appeared",
+        "metric": "goals_vs_actual",
+        "delta_mse": -2.0826889001587308e-05,
+        "p_mse": 0.012578935057021024,
+        "gw19_38_delta_mse": -7.225797642445543e-06
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s20",
+        "window": "GW6_18",
+        "pool": "appeared",
+        "metric": "assists_vs_actual",
+        "delta_mse": -2.366857906567693e-05,
+        "p_mse": 0.001812340088954868,
+        "gw19_38_delta_mse": -2.016888900824795e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s20",
+        "window": "GW6_18",
+        "pool": "all",
+        "metric": "assists_vs_actual",
+        "delta_mse": -8.266883979593733e-06,
+        "p_mse": 0.002989222351314389,
+        "gw19_38_delta_mse": -6.034898536182858e-06
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s20",
+        "window": "GW6_38",
+        "pool": "appeared",
+        "metric": "goals_vs_xg",
+        "delta_mse": -1.0727403264206576e-05,
+        "p_mse": 0.0023010943987190344,
+        "gw19_38_delta_mse": -6.0171427070222435e-06
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s20",
+        "window": "GW6_38",
+        "pool": "appeared",
+        "metric": "goals_vs_actual",
+        "delta_mse": -1.269079074689375e-05,
+        "p_mse": 0.011014305657472218,
+        "gw19_38_delta_mse": -7.225797642445543e-06
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s20",
+        "window": "GW6_38",
+        "pool": "appeared",
+        "metric": "assists_vs_xa",
+        "delta_mse": -4.488353374314707e-06,
+        "p_mse": 0.00011502999320080467,
+        "gw19_38_delta_mse": -5.80810290865796e-06
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s20",
+        "window": "GW6_38",
+        "pool": "appeared",
+        "metric": "assists_vs_actual",
+        "delta_mse": -2.157508366767138e-05,
+        "p_mse": 7.69672053314898e-07,
+        "gw19_38_delta_mse": -2.016888900824795e-05
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_additive_debias_s20",
+        "window": "GW6_38",
+        "pool": "all",
+        "metric": "assists_vs_actual",
+        "delta_mse": -6.914165529041687e-06,
+        "p_mse": 1.0907151023017897e-05,
+        "gw19_38_delta_mse": -6.034898536182858e-06
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_def_xgc_debias_s40",
+        "window": "GW6_18",
+        "pool": "appeared",
+        "metric": "cs_xp_vs_twin",
+        "delta_mse": -0.02726301329365641,
+        "p_mse": 0.024602380468785344,
+        "gw19_38_delta_mse": -0.0014309256097932298
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_def_xgc_debias_s40",
+        "window": "GW6_18",
+        "pool": "all",
+        "metric": "cs_xp_vs_twin",
+        "delta_mse": -0.007414010134153781,
+        "p_mse": 0.0347218215480202,
+        "gw19_38_delta_mse": -0.0028881928922128426
+      },
+      {
+        "layer": "player_baseline",
+        "method": "check_b_def_xgc_debias_s40",
+        "window": "GW6_38",
+        "pool": "all",
+        "metric": "cs_xp_vs_twin",
+        "delta_mse": -0.004671090593583516,
+        "p_mse": 0.028937736742213296,
+        "gw19_38_delta_mse": -0.0028881928922128426
+      }
+    ],
+    "advance_to_candidate_design": true,
+    "verdict": "Advance"
+  }
+}
