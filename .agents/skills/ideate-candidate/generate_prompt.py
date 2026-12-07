@@ -387,6 +387,31 @@ def build_prompt_markdown(focus: str) -> str:
    - Shrinks player-level Empirical Bayes goals-over-xG finishing ratios (`k=8.0` attackers, `k_def=16.0` defenders) causally on pre-deadline history (`< g`)."""
         exemplar_import = "from models.bundle_292_minutes_goals import Bundle292MinutesGoalsModel"
         exemplar_base = "Bundle292MinutesGoalsModel"
+    elif champ_name == "glm_def_l10_sup_k8":
+        champ_desc = (
+            f"- **Active Model Champion**: `{champ_name}` ({champ_status}). It extends `bundle_310_all3` "
+            "with a support-weighted Schedule-Adjusted Defence Poisson GLM (`w = n_min / (n_min + 8.0)`) "
+            "blending Ridge club-rating xGC predictions toward Champion rates in log space for GKP/DEF in `GW4+`."
+        )
+        lineage_block = """BaseModel (models/base.py)
+  └── ComponentBaselineModel (models/component_baseline.py)
+        └── MetricsComponentHybridModel (models/metrics_component_hybrid.py)
+              └── ParticipationStateHybridModel (models/participation_state_hybrid.py)
+                    └── CalibratedMatchupHybridModel (models/calibrated_matchup_hybrid.py)
+                          └── HoldChaseChallengerModel (models/hold_chase_challenger.py)
+                                └── FaceValueChallengerModel (models/face_value_challenger.py)
+                                      └── MultiFeatureAssistChallengerModel (models/multi_feature_assist_challenger.py)
+                                            └── LearnedStartChallengerModel (models/learned_start_challenger.py)
+                                                  └── DefXgShrinkChallengerModel (models/def_xg_shrink_challenger.py)
+                                                        └── Bundle292MinutesGoalsModel (models/bundle_292_minutes_goals.py)
+                                                              └── Bundle310All3Model (models/bundle_310_all3.py)
+                                                                    └── GlmDefL10SupK8Model [CHAMPION] (models/glm_def_l10_sup_k8.py)"""
+        mechanisms_6_7 = """6. **OOP Defender xG + Non-Start Cameo EB + FPL Rule BPS (`bundle_310_all3`):**
+   - Retains threat-adaptive OOP DEF xG shrinkage (`k_oop=800`, `tau=15`, `gamma=0.20`), causal non-start cameo EB (`decay=0.85`, `k=2.0`), and exact 2025/26 FPL rule `xbps` weights.
+7. **Support-Weighted Schedule-Adjusted Defence GLM (`glm_def_l10_sup_k8`):**
+   - Fits causal Ridge club ratings (`l2=15.0`) + GKP/DEF Poisson GLM (`ridge_lam=10.0`) from completed pre-deadline fixtures in `GW4+` (`>=3` GWs, `>=200` rows) and blends log-rates toward Champion via `w = n_min / (n_min + 8.0)` (`GW1-3` Champion fallback)."""
+        exemplar_import = "from models.glm_def_l10_sup_k8 import GlmDefL10SupK8Model"
+        exemplar_base = "GlmDefL10SupK8Model"
     elif champ_name == "bundle_310_all3":
         champ_desc = (
             f"- **Active Model Champion**: `{champ_name}` ({champ_status}). It extends `bundle_292_minutes_goals` "
