@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-07
 **Baseline Champion:** `bundle_310_all3` (`2025-26` rolling bank in [evidence/champion/scores.csv](evidence/champion/scores.csv))
-**Verdict:** `Inconclusive` (zero `S-1` finalists; zero `K=3` or `S-2` looks spent; `glm_def_l10`, `glm_ast_l15`, `att_deb_s20` remain `open` in Candidate Ledger)
+**Verdict:** Stage 1+2 `Inconclusive` (zero `S-1` finalists; `glm_def_l10`, `glm_ast_l15`, `att_deb_s20` `open`); Follow-Up `glm_def_l10_sup_k8` **`pass`** on `S-1` Development gate (`finalist_eligible`, `p_sup=0.0396 <= 0.10`; overall qualification `inconclusive` / `open` pending zero-look-spent `S-1` `K=3` and `S-2`)
 **Artifacts:** [Stage-1 Summary](standalone_summary.csv) · [Stage-2 Bundle Summary](bundle_summary.csv) · [Stage-1 Runner](run_stage1_s1.py) · [Stage-2 Runner](run_stage2_s1.py) · [Prototype Unit Tests](../../../tests/test_schedule_glm_prototypes.py)
 
 ---
@@ -80,3 +80,20 @@ Source: [bundle_summary.csv](bundle_summary.csv) (all 4 bundles passed `15/15` g
 
 - **Do not run `S-2` (`2024-25`) on this family as-is:** None of the 13 Stage-1 variants or 4 Stage-2 bundles met the `S-1` `p_sup <= 0.10` significance gate or positive LOO bundle criteria. Spending the single-look `S-2` filter now would waste `S-2` on an uncertified candidate.
 - **Most promising follow-up if revisiting schedule-adjustment:** Focus strictly on **Defence (`glm_def_l10` family)** — it is the sole component where schedule strength causes a statistically clear causal bias (`GW6–18` diagnostic `p=0.029`) and materially improves both `cs_mse`/`gc_mse` and `S-1` decision points (`+19.685` blended / `+34.0` realized), whereas attacker `xG`/`xA` GLMs and global club multiplier overrides hurt accuracy and decisions.
+
+---
+
+## Follow-Up: Support-Weighted Defence GLM (`glm_def_l10_sup_k8`)
+
+**Artifacts:** [Follow-Up Summary](glm_def_sup_summary.csv) · [Phase Summary](glm_def_sup_phase_summary.csv) · [Follow-Up Runner](run_glm_def_sup_s1.py) · [Paired Summary](evidence/standalone/glm_def_l10_sup_k8/paired_summary.json) · [Weekly Scores](evidence/standalone/glm_def_l10_sup_k8/common_state_weekly_scores.csv) · [Projection Guards](evidence/standalone/glm_def_l10_sup_k8/projection_guards.csv) · [Decision Diffs](evidence/standalone/glm_def_l10_sup_k8/decision_diffs.csv) · [Unit Tests](../../../tests/test_schedule_glm_def_sup.py)
+
+Diagnosis of frozen `glm_def_l10` found two pre-deadline weaknesses: unseeded `GW4` cold-start (`GW4–11` regression `-2.205` blended, `-4.850` GW4 WC, `-6.655` GW11) and all-season elite-defense compression / GLM overshoot (`GW22 -6.610`). Predeclared single variant `glm_def_l10_sup_k8` blends log-rates via `w = n_min / (n_min + 8.0)` (`n_min = min(n_own, n_opp)` completed pre-deadline club fixtures) toward `bundle_310_all3` effective `per90_goals_conceded`, keeping `GW1–3` exact Champion fallback.
+
+| Variant | Blended (`blend50`) | Realized | Process | HGW Decayed | Nonzero GWs | `p_sup` | `points_mse_delta` | Gate |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `glm_def_l10` (frozen baseline) | +19.685 | +34.0 | +5.370 | +29.584 | 28 | 0.2315 | -0.004190 | `reject` (`p_sup > 0.10`) |
+| **`glm_def_l10_sup_k8`** | **+45.705** | **+65.0** | **+26.410** | **+32.710** | **24** | **0.0396** | **-0.008066** | **`finalist_eligible`** (`pass`) |
+
+- **Gate & guards ([Summary](glm_def_sup_summary.csv), [Projection Guards](evidence/standalone/glm_def_l10_sup_k8/projection_guards.csv)):** Clears all ADR 0074 `S-1` standalone criteria (`p_sup = 0.039613 <= 0.10`, `15/15` guards `PASS` with `clean_sheet_points_mse = -0.002803`, `conceded_points_mse = -0.000903`, `bonus_points_mse = -0.000056`, `14/14` prefix parity, `inert = False`, `max_playable_shift = 1.111795`).
+- **Phase comparison ([Phase Summary](glm_def_sup_phase_summary.csv), [Decision Diffs](evidence/standalone/glm_def_l10_sup_k8/decision_diffs.csv)):** Eliminated `GW4` WC loss (`-4.850 -> 0.000`), reduced `GW11` (`-6.655 -> -2.520`), flipped `GW4–11` (`-2.205 -> +11.280`), and improved `GW12–19` (`+6.730 -> +12.660`), `GW20–28` (`+5.275 -> +7.945`), and `GW29–38` (`+9.885 -> +13.820`). Overall `weekly_blend50_se` dropped `0.791073 -> 0.713680`. `GW22` TC (`-6.610`, `O'Reilly -> Romero`) unchanged.
+- **Next boundary:** `0` `S-1` `K=3` or `S-2` (`2024-25`) looks spent yet; `glm_def_l10_sup_k8` stays `open` pending `S-1` `K=3` guardrail then single untuned `S-2` look under ADR 0076.
