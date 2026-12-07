@@ -1,0 +1,203 @@
+{
+  "champion": "bundle_310_all3",
+  "evidence_sha256": {
+    "paired_summary.json": "2549fbb71327b15d93ad0c02b1ee7e2eea183bfedd54e6609c764a2f9d37bac6",
+    "s1_k3_guardrail_summary.json": "bca181685f053d8628994e35931bb7ff1be6f031089366fd5ef306ab714db62e",
+    "s1_k3_map.json": "19a8ab7e41968e501bd959f56d545249bf6597ca47418117edb5f5777e462574",
+    "summary.json": "99fc4279afb5785aa7f8dde77241577f700293612407db4aeb8ddfe3d202b581"
+  },
+  "historical_filter_looks_spent": 0,
+  "paired": {
+    "champion": "bundle_310_all3",
+    "guardrail_passed": true,
+    "hac_p_sup_blend50": 0.03961306685489395,
+    "hard_core_guards_ok": true,
+    "micro_event_tail_ok": true,
+    "model": "glm_def_l10_sup_k8",
+    "nonzero_delta_gws_blend50": 24,
+    "s1_dev_gate": {
+      "guards_passed": true,
+      "meets_mpes": true,
+      "meets_realized_noninferiority": true,
+      "meets_significance": true,
+      "meets_support": true,
+      "nonzero_delta_gws_blend50": 24,
+      "p_value_superiority_blend50": 0.03961306685489395,
+      "reasons": [],
+      "status": "finalist_eligible",
+      "sum_delta_blend50": 45.705,
+      "sum_delta_realized": 65.0
+    },
+    "s1_dev_gate_status": "finalist_eligible",
+    "season": "2025-26",
+    "sum_delta_blend50": 45.705,
+    "sum_delta_hgw_decayed_blend50": 32.70964422064477,
+    "sum_delta_hgw_decayed_process": 25.108882485365697,
+    "sum_delta_hgw_decayed_realized": 40.31040595592378,
+    "sum_delta_process": 26.409999999999947,
+    "sum_delta_realized": 65.0,
+    "tiered_projection_guards_ok": true
+  },
+  "protocol_hash": "f179dbd76395130f01e353e6027abe83cc7b300883cf0b1364d41196b9472936",
+  "registered_calendars": {
+    "early_wildcard": [
+      [
+        2,
+        "triple_captain"
+      ],
+      [
+        5,
+        "wildcard"
+      ],
+      [
+        8,
+        "bench_boost"
+      ],
+      [
+        12,
+        "free_hit"
+      ],
+      [
+        21,
+        "triple_captain"
+      ],
+      [
+        24,
+        "wildcard"
+      ],
+      [
+        28,
+        "free_hit"
+      ],
+      [
+        30,
+        "bench_boost"
+      ]
+    ],
+    "late_wildcard": [
+      [
+        4,
+        "triple_captain"
+      ],
+      [
+        10,
+        "free_hit"
+      ],
+      [
+        14,
+        "wildcard"
+      ],
+      [
+        18,
+        "bench_boost"
+      ],
+      [
+        25,
+        "triple_captain"
+      ],
+      [
+        29,
+        "free_hit"
+      ],
+      [
+        33,
+        "wildcard"
+      ],
+      [
+        37,
+        "bench_boost"
+      ]
+    ],
+    "mid_wildcard": [
+      [
+        3,
+        "triple_captain"
+      ],
+      [
+        9,
+        "wildcard"
+      ],
+      [
+        13,
+        "bench_boost"
+      ],
+      [
+        17,
+        "free_hit"
+      ],
+      [
+        23,
+        "wildcard"
+      ],
+      [
+        26,
+        "bench_boost"
+      ],
+      [
+        31,
+        "triple_captain"
+      ],
+      [
+        34,
+        "free_hit"
+      ]
+    ]
+  },
+  "rolling_guardrail": {
+    "calendar_names": [
+      "early_wildcard",
+      "mid_wildcard",
+      "late_wildcard"
+    ],
+    "calendar_net_deltas": {
+      "early_wildcard": 4.0,
+      "late_wildcard": 127.0,
+      "mid_wildcard": 55.0
+    },
+    "full_season_triggered": false,
+    "hac_result": {
+      "alpha": 0.05,
+      "df": 27.042972992973745,
+      "lrv": 45.142643551064204,
+      "lrv_bartlett": 37.623193830950065,
+      "lrv_pw": 45.142643551064204,
+      "n_eff": 28.042972992973745,
+      "one_sided_lower": -0.22479467910327733,
+      "p_value_harm": 0.9270057215922247,
+      "p_value_superiority": 0.07299427840777532,
+      "phi_hat": 0.22079033620831726,
+      "point_estimate": 1.6315789473684208,
+      "sample_size": 38,
+      "standard_error": 1.089937752339726,
+      "t_statistic": 1.4969469071660058
+    },
+    "mean_gw_delta": 1.631578947368421,
+    "mean_season_delta": 62.0,
+    "passed": true,
+    "reasons": [],
+    "se_season_hac": 41.417634588909586,
+    "season": "2025-26",
+    "segment_means": {
+      "cold_start": 0.0,
+      "early_mid": 1.088888888888889,
+      "late": 2.4035087719298245
+    },
+    "segment_thresholds": {
+      "cold_start": -8.398534428609423,
+      "early_mid": -3.469587623952418,
+      "late": -3.0828095030025757
+    },
+    "segment_triggered": {
+      "cold_start": false,
+      "early_mid": false,
+      "late": false
+    },
+    "sigma_eff": 6.718827542887539
+  },
+  "season": "2025-26",
+  "selectable": [
+    "glm_def_l10_sup_k8"
+  ],
+  "selected": "glm_def_l10_sup_k8",
+  "source_sha256": "d3e86d878e23dbfe55942c2e33ded7d8e71fb8a8ab59a0efdb785b72151483ef"
+}

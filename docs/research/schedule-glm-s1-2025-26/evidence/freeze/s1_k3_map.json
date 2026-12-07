@@ -1,0 +1,14 @@
+{
+  "early_wildcard": {
+    "candidate_dir": "/Users/jubilee/fpl-jubilee-ascent/.tmp/agent/sched-glm-def-sup-k3/s1_w_candidate_early_wildcard/guardrail_k3/early_wildcard/glm_def_l10_sup_k8-gw01-38-815b62c4-f179dbd7",
+    "champion_dir": "/Users/jubilee/fpl-jubilee-ascent/.tmp/agent/sched-glm-def-sup-k3/s1_w_champion_early_wildcard/guardrail_k3/early_wildcard/bundle_310_all3-gw01-38-fba084a4-f179dbd7"
+  },
+  "late_wildcard": {
+    "candidate_dir": "/Users/jubilee/fpl-jubilee-ascent/.tmp/agent/sched-glm-def-sup-k3/s1_w_candidate_late_wildcard/guardrail_k3/late_wildcard/glm_def_l10_sup_k8-gw01-38-815b62c4-f179dbd7",
+    "champion_dir": "/Users/jubilee/fpl-jubilee-ascent/.tmp/agent/sched-glm-def-sup-k3/s1_w_champion_late_wildcard/guardrail_k3/late_wildcard/bundle_310_all3-gw01-38-fba084a4-f179dbd7"
+  },
+  "mid_wildcard": {
+    "candidate_dir": "/Users/jubilee/fpl-jubilee-ascent/.tmp/agent/sched-glm-def-sup-k3/s1_w_candidate_mid_wildcard/guardrail_k3/mid_wildcard/glm_def_l10_sup_k8-gw01-38-815b62c4-f179dbd7",
+    "champion_dir": "/Users/jubilee/fpl-jubilee-ascent/.tmp/agent/sched-glm-def-sup-k3/s1_w_champion_mid_wildcard/guardrail_k3/mid_wildcard/bundle_310_all3-gw01-38-fba084a4-f179dbd7"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "glm_def_l10_sup_k8": {
+    "calendar_names": [
+      "early_wildcard",
+      "mid_wildcard",
+      "late_wildcard"
+    ],
+    "calendar_net_deltas": {
+      "early_wildcard": 4.0,
+      "late_wildcard": 127.0,
+      "mid_wildcard": 55.0
+    },
+    "full_season_triggered": false,
+    "hac_result": {
+      "alpha": 0.05,
+      "df": 27.042972992973745,
+      "lrv": 45.142643551064204,
+      "lrv_bartlett": 37.623193830950065,
+      "lrv_pw": 45.142643551064204,
+      "n_eff": 28.042972992973745,
+      "one_sided_lower": -0.22479467910327733,
+      "p_value_harm": 0.9270057215922247,
+      "p_value_superiority": 0.07299427840777532,
+      "phi_hat": 0.22079033620831726,
+      "point_estimate": 1.6315789473684208,
+      "sample_size": 38,
+      "standard_error": 1.089937752339726,
+      "t_statistic": 1.4969469071660058
+    },
+    "mean_gw_delta": 1.631578947368421,
+    "mean_season_delta": 62.0,
+    "passed": true,
+    "reasons": [],
+    "se_season_hac": 41.417634588909586,
+    "season": "2025-26",
+    "segment_means": {
+      "cold_start": 0.0,
+      "early_mid": 1.088888888888889,
+      "late": 2.4035087719298245
+    },
+    "segment_thresholds": {
+      "cold_start": -8.398534428609423,
+      "early_mid": -3.469587623952418,
+      "late": -3.0828095030025757
+    },
+    "segment_triggered": {
+      "cold_start": false,
+      "early_mid": false,
+      "late": false
+    },
+    "sigma_eff": 6.718827542887539
+  }
+}
