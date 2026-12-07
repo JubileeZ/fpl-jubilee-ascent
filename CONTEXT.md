@@ -268,6 +268,14 @@ _Avoid_: Official Fixture Difficulty, Dual-Vector Strength, `attack_multiplier` 
 Fixture adjustment to Event Rates based on finished this-season Official Club xG history. Attack uses Player share of Club production, and attack and goals conceded use shrunk opponent deltas. [Formulas, positional priors, and neutral peripherals](docs/adr/0040-calibrated-matchup-share-shrinkage.md) · [Club Strength and neutral fallbacks](docs/adr/0037-fdr-fallback-multiplier-neutral.md).
 _Avoid_: Dual-Vector Strength, Club Strength Vector ratios as the live in-season path, raw Modified FDR multiplier, Team Poisson λ overlay, unregularized player shares, uncalibrated raw add-ons
 
+**Schedule-Adjusted Club Rating**:
+As-of attacking and defensive strength of a Club estimated jointly from completed Club Fixtures so each Club's rating accounts for the strength and venue of opponents faced. Scoped to attacking (`xG`/`xA`) and team defensive (`GC`/`xGC`) context; peripherals (`saves`, `defensive_contribution`, cards) stay neutral per ADR 0040.
+_Avoid_: Raw rolling club averages in current Matchup Share, Club Strength Vector, Modified FDR
+
+**Schedule-Adjusted Event Rate**:
+A Player's historical per-90 Event Rate for attacking (`xG`/`xA`) or defensive (`GC`/`xGC`) scoring events adjusted for opponent quality faced across completed Club Fixtures, separating underlying Player skill from past schedule difficulty. Peripherals stay neutral per ADR 0040.
+_Avoid_: Raw Underlying Actuals, forward-looking Matchup Share adjustments, unadjusted Recency-Weighted Prior Shrinkage
+
 **Club Strength Vector**:
 Official API club fields `strength`, `strength_overall_home/away`, `strength_attack_home/away`, `strength_defence_home/away`. Cold-start / no Matchup Share path: attack/defence ratios as multipliers. Live 2026/27 often `strength` null and attack/defence 0 → neutral when Matchup Share also unavailable.
 _Avoid_: Dual-Vector Strength, FDR, Elo-style 1000-scale ratings (prior-season archive only), opponent's own home/away form
