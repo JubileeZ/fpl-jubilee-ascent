@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "champion": "bundle_292_minutes_goals",
+  "champion": "bundle_310_all3",
   "candidates": [
-    "bundle_310_all3"
+    "glm_def_l10_sup_k8"
   ],
   "promotion_status": "provisional",
-  "provisional_active": "bundle_310_all3",
+  "provisional_active": "glm_def_l10_sup_k8",
   "podium_frozen_season": "2026-27",
   "podium_sealed": true,
   "frozen_protocol_hash": "c47a59a2ad963a2ea32d13c143e8a9a9f8112ebe6b8db239e1852029e61b07e8",
