@@ -2,13 +2,13 @@
   "schema_version": 1,
   "promotion_mode": "transitional_2026_27_operator_approval",
   "season": "2026-27",
-  "slate_id": "2026-27-m1-bundle-310-all3",
-  "candidate_name": "bundle_310_all3",
-  "former_champion": "bundle_292_minutes_goals",
+  "slate_id": "2026-27-m1-glm-def-l10-sup-k8",
+  "candidate_name": "glm_def_l10_sup_k8",
+  "former_champion": "bundle_310_all3",
   "approved_by": "JubileeZ",
-  "approval_reference": "https://github.com/JubileeZ/fpl-jubilee-ascent/issues/310",
+  "approval_reference": "https://github.com/JubileeZ/fpl-jubilee-ascent/pull/323",
   "protocol_hash": "c47a59a2ad963a2ea32d13c143e8a9a9f8112ebe6b8db239e1852029e61b07e8",
   "certification_digest": "243962e549d2516b2008d96f874a569e0b208cea28b2c72912d5e4889b8cfb6a",
-  "serving_model_closure_hash": "be7d57ec92c9849821f12784deb4bb8f816abe92d9a0d203b58d663cf829bd96",
+  "serving_model_closure_hash": "dcad047b7b0cbd450b3e293c5c608db54a687ba55feca0f74df1233ef33956d4",
   "evaluator_code_hash": "6f43164d9d6d2985bed75fcb850e3e31381aa1be89e985491c43acdeca854f69"
 }
