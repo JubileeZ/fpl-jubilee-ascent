@@ -1,0 +1,39 @@
+gameweek,chip,champ_blend50,cand_blend50,delta_blend50,delta_realized,delta_process,champ_captain,cand_captain,transfers_diff,xi_added,xi_removed
+1,,51.61,51.61,0.0,0.0,0.0,M.Salah(381),M.Salah(381),,,
+2,triple_captain,36.87,36.87,0.0,0.0,0.0,Haaland(430),Haaland(430),,,
+3,,52.68000000000001,52.68000000000001,0.0,0.0,0.0,Haaland(430),Haaland(430),,,
+4,wildcard,82.14999999999999,82.14999999999999,0.0,0.0,0.0,Haaland(430),Haaland(430),,,
+5,,57.135,57.12,-0.015000000000000568,0.0,-0.030000000000001137,Haaland(430),Haaland(430),champ:[Cucurella(224)->Pedro Porro(568)] | cand:[Cucurella(224)->J.Timber(8)],J.Timber(8),Pedro Porro(568)
+6,bench_boost,77.72500000000001,77.72500000000001,0.0,0.0,0.0,Haaland(430),Haaland(430),,Chalobah(226); Henderson(253); Lacroix(257),Virgil(373); Vicario(565); Gyökeres(666)
+7,,63.66,64.74000000000001,1.0800000000000125,0.0,2.1599999999999966,Haaland(430),Haaland(430),,Garner(303),Virgil(373)
+8,,63.565000000000005,76.3,12.734999999999992,15.0,10.469999999999999,Haaland(430),Haaland(430),champ:[Chalobah(226)->Burn(476)] | cand:[Chalobah(226)->Mukiele(694)],Mukiele(694),Burn(476)
+9,,47.58,47.58,0.0,0.0,0.0,Haaland(430),Haaland(430),,,
+10,,79.635,79.635,0.0,0.0,0.0,Haaland(430),Haaland(430),,,
+11,,39.74,37.220000000000006,-2.519999999999996,-3.0,-2.039999999999992,Haaland(430),Haaland(430),champ:[Virgil(373)->Cucurella(224)] | cand:[none],Garner(303),Cucurella(224)
+12,free_hit,55.425,51.41,-4.015000000000001,-4.0,-4.030000000000001,Haaland(430),Haaland(430),champ:[Gabriel(5)->Saka(16); Foster(217)->Martinez(32); Henderson(253)->Mbeumo(119); Lacroix(257)->Thiago(136); Ndiaye(299)->Richards(261); Garner(303)->Mamardashvili(367); B.Fernandes(449)->Ballard(531); Burn(476)->Potts(623); Vicario(565)->Mukiele(694)] | cand:[Gabriel(5)->Raya(1); Foster(217)->Saka(16); Henderson(253)->Mbeumo(119); Lacroix(257)->Thiago(136); Ndiaye(299)->Bijol(344); Garner(303)->Rodon(348); B.Fernandes(449)->Dúbravka(470); Burn(476)->Ballard(531); Vicario(565)->Potts(623)],Raya(1),Martinez(32)
+13,,40.89,39.89,-1.0,-1.0,-1.0,Haaland(430),Haaland(430),,Vicario(565),Henderson(253)
+14,,59.205,59.205,0.0,0.0,0.0,Haaland(430),Haaland(430),,,
+15,,59.97,55.775,-4.195,-4.0,-4.390000000000008,Haaland(430),Haaland(430),champ:[Mateta(283)->Thiago(136); Burn(476)->Muñoz(256)] | cand:[Mateta(283)->Thiago(136); Burn(476)->Thiaw(684)],Lacroix(257); Thiaw(684),Cucurella(224); Muñoz(256)
+16,,59.275,73.02499999999999,13.749999999999993,15.0,12.5,Haaland(430),Haaland(430),champ:[Muñoz(256)->Raya(1); Garner(303)->Rice(21); Vicario(565)->Alderete(683)] | cand:[Foster(217)->Rice(21); Muñoz(256)->Chalobah(226); Ndiaye(299)->Calvert-Lewin(691)],Chalobah(226); Vicario(565); Calvert-Lewin(691),Raya(1); Lacroix(257); Ndiaye(299)
+17,,73.895,81.49,7.594999999999999,9.0,6.189999999999998,Haaland(430),Haaland(430),champ:[Rice(21)->Tavernier(84); Foster(217)->Calvert-Lewin(691)] | cand:[Foster(217)->Van Hecke(151); Cucurella(224)->Calvert-Lewin(691)],Rice(21); Van Hecke(151),Tavernier(84); Lacroix(257)
+18,,41.36000000000001,45.315000000000005,3.9549999999999983,4.0,3.9099999999999966,Haaland(430),Haaland(430),,Henderson(253),Raya(1)
+19,,42.02,38.59,-3.4299999999999997,-4.0,-2.8599999999999994,Haaland(430),Haaland(430),champ:[B.Fernandes(449)->Foden(414)] | cand:[J.Timber(8)->Foden(414); B.Fernandes(449)->Thiaw(684)],Thiaw(684),Cucurella(224)
+20,,55.025,67.46,12.434999999999995,15.0,9.870000000000005,Haaland(430),Haaland(430),champ:[Rice(21)->Tarkowski(291); Cucurella(224)->Bruno G.(488)] | cand:[Rice(21)->Bruno G.(488); Cucurella(224)->Thiaw(684)],Thiaw(684),Tarkowski(291)
+21,,67.295,66.2,-1.0949999999999989,0.0,-2.190000000000005,Haaland(430),Haaland(430),champ:[J.Timber(8)->Gabriel(5)] | cand:[J.Timber(8)->Thiaw(684)],Lacroix(257); Thiaw(684),Gabriel(5); Alderete(683)
+22,triple_captain,47.69,41.08,-6.609999999999999,-4.0,-9.219999999999999,Haaland(430),Haaland(430),champ:[none] | cand:[O'Reilly(411)->Romero(569)],Henderson(253); Romero(569),Raya(1); Tarkowski(291)
+23,,32.57,32.57,0.0,0.0,0.0,Haaland(430),Haaland(430),,,
+24,wildcard,57.54,58.44,0.8999999999999986,0.0,1.8000000000000043,Thiago(136),Thiago(136),champ:[Raya(1)->Saliba(6); Semenyo(82)->Chalobah(226); Tavernier(84)->Pickford(287); Henderson(253)->Garner(303); Lacroix(257)->Wilson(329); Tarkowski(291)->Nallo(378); O'Reilly(411)->B.Fernandes(449); Bruno G.(488)->Roefs(670); Alderete(683)->Mukiele(694)] | cand:[Raya(1)->Chalobah(226); Semenyo(82)->Pickford(287); Tavernier(84)->Garner(303); Henderson(253)->Wilson(329); Tarkowski(291)->Dorgu(441); O'Reilly(411)->B.Fernandes(449); Bruno G.(488)->Ballard(531); Alderete(683)->Roefs(670)],Ballard(531),Mukiele(694)
+25,,73.475,73.475,0.0,0.0,0.0,Haaland(430),Haaland(430),,,
+26,,52.955,57.665,4.710000000000001,6.0,3.4200000000000017,Gabriel(5),Gabriel(5),champ:[Nallo(378)->H.Bueno(633)] | cand:[Nallo(378)->H.Bueno(633); Mukiele(694)->S.Bueno(636)],S.Bueno(636),Garner(303)
+27,,37.75,36.06,-1.6899999999999977,-1.0,-2.3799999999999955,Thiago(136),Thiago(136),,Roefs(670); Mukiele(694),Saliba(6); Pickford(287)
+28,free_hit,71.935,71.23,-0.7049999999999983,0.0,-1.4100000000000108,Thiago(136),Thiago(136),champ:[Saliba(6)->Martinez(32); Chalobah(226)->Mings(40); Enzo(237)->Hill(77); Pickford(287)->Semenyo(82); Garner(303)->Scott(90); Wilson(329)->Verbruggen(139); H.Bueno(633)->Acheampong(233); Roefs(670)->Guéhi(260); Calvert-Lewin(691)->Casemiro(457); Mukiele(694)->Ekitiké(661)] | cand:[Saliba(6)->Senesi(72); Chalobah(226)->Truffert(74); Enzo(237)->Hill(77); Pickford(287)->Semenyo(82); Garner(303)->Kelleher(101); Wilson(329)->Verbruggen(139); H.Bueno(633)->Casemiro(457); Roefs(670)->Ekitiké(661); Calvert-Lewin(691)->Thiaw(684); Mukiele(694)->Dowman(700)],Senesi(72); Kelleher(101); Casemiro(457); Thiaw(684),Martinez(32); Hill(77); Scott(90); Guéhi(260)
+29,,59.11,59.11,0.0,0.0,0.0,Semenyo(82),Semenyo(82),,Chalobah(226),Saliba(6)
+30,bench_boost,63.959999999999994,69.615,5.655000000000001,6.0,5.309999999999988,Thiago(136),Thiago(136),champ:[Saliba(6)->Hill(77); H.Bueno(633)->Konaté(374)] | cand:[Saliba(6)->Senesi(72); H.Bueno(633)->Ballard(531)],Garner(303); Virgil(373); Ballard(531),Gabriel(5); Hill(77); Enzo(237)
+31,,44.97,44.97,0.0,0.0,0.0,Thiago(136),Thiago(136),,,
+32,,62.05500000000001,62.05500000000001,0.0,0.0,0.0,Thiago(136),Thiago(136),,,
+33,,74.11500000000001,74.11500000000001,0.0,0.0,0.0,Haaland(430),Haaland(430),,,
+34,,40.55,39.535,-1.0150000000000006,-1.0,-1.0300000000000011,Thiago(136),Thiago(136),,Roefs(670),Pickford(287)
+35,,53.07000000000001,54.17,1.0999999999999943,1.0,1.2000000000000028,Haaland(430),Haaland(430),,Dewsbury-Hall(242),Virgil(373)
+36,,70.7,74.43,3.730000000000004,4.0,3.4599999999999795,Haaland(430),Haaland(430),,Rice(21); Roefs(670),Pickford(287); Virgil(373)
+37,,56.7,61.005,4.305,12.0,-3.3900000000000006,Haaland(430),Haaland(430),,Virgil(373),Van Hecke(151)
+38,,31.935,31.980000000000004,0.04500000000000526,0.0,0.0899999999999963,Haaland(430),Haaland(430),,Pickford(287),Roefs(670)
