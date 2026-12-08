@@ -26,6 +26,15 @@ Transfer Plan Scenarios refine the **Strategic** arm (ADR 0061) by scaling one-o
 4. **Strategic Audit**:
    - `meta["strategic_audit"]` reports `horizon_scale`, effective hit hurdle ($4.0 + \lambda_{\text{hit}}(H)$), and the active `ft_schedule`.
 
+## Provisional live planner defaults (2026-12-08)
+
+All three arms share marginal values for FTs 2–5 of `(1.60, 0.70, 0.20, 0.00)`.
+Cumulative value for banks 1–5: `(0.00, 1.60, 2.30, 2.50, 2.50)`.
+Transfer-use penalty `0.15`, 5-FT overflow penalty `0.50`, weekly holding weight `0.0`.
+Strategic risk penalties and arm hit limits unchanged. Existing objective still discounts weekly bank-value changes.
+`LEGACY_S0` retains the 2026-12-06 Strategic settings for comparison and the existing promotion replay policy.
+Validation pending.
+
 **Status:** Accepted; Amended `2026-11-24` (`#231` under [ADR 0066 §7](0066-backtesting-and-promotion-foundation.md) & [ADR 0069](0069-annual-rolling-validation-and-dual-tier-promotion.md)); Amended `2026-12-06` (`m3c_zero_v24_u4`). Amends ADR 0061.
 
 **Considered:**

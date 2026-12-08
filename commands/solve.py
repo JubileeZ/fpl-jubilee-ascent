@@ -39,10 +39,10 @@ from solver.planning import (
 )
 from solver.utils import DEFAULT_PLANNING_HORIZON, load_settings
 from solver.solver import prep_data, solve_multi_period_fpl
+from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS, apply_live_scenario_arm
 from solver.scenarios import (
     ARM_NO_HIT,
     DEFAULT_STRATEGIC_OPTIONS,
-    apply_scenario_arm,
     normalize_arm_key,
 )
 from solver.transfer_plan import (
@@ -78,6 +78,7 @@ SUPPORTED_DYNAMIC_OVERRIDES = frozenset({
     "force_ban_gws",
     "force_keep_gws",
     "forced_chip_gws",
+    "ft_overflow_penalty",
     "ft_use_penalty",
     "ft_value",
     "ft_value_list",
@@ -401,6 +402,14 @@ def _apply_dynamic_overrides(options: dict[str, object], unknown: list[str]) -> 
                 options[key] = True
             else:
                 raise ValueError(f"Solver option '--{key}' requires a value")
+        elif key == "ft_value_list":
+            schedule = json.loads(value)
+            if not isinstance(schedule, dict) or any(
+                k not in {"0", "1", "2", "3", "4", "5"} or type(v) not in (int, float)
+                for k, v in schedule.items()
+            ):
+                raise ValueError("--ft-value-list requires a JSON object mapping FT states to numeric margins")
+            options[key] = schedule
         elif value.lower() in {"true", "false"}:
             options[key] = value.lower() == "true"
         elif value.isdigit():
@@ -723,7 +732,7 @@ def main() -> None:
         dest="spare_ft_hold_weight",
         type=float,
         default=None,
-        help="Strategic FT control: weekly unscaled spare-FT hold weight (default: 0.15)",
+        help="Strategic FT control: weekly unscaled spare-FT hold weight (default: 0.0)",
     )
     parser.add_argument("--decay_base", type=float, help="Decay multiplier for later gameweeks")
     parser.add_argument("--hit_cost", type=float, help="Points cost applied to each paid transfer")
@@ -819,10 +828,12 @@ def main() -> None:
             RECOMMENDED_MAX_HORIZON,
         )
     options["horizon"] = clamped_horizon
+    dynamic_options: dict[str, object] = {}
     try:
-        _apply_dynamic_overrides(options, unknown)
+        _apply_dynamic_overrides(dynamic_options, unknown)
     except ValueError as exc:
         parser.error(str(exc))
+    options.update(dynamic_options)
 
     if args.decay_base is not None:
         options["decay_base"] = args.decay_base
@@ -833,7 +844,12 @@ def main() -> None:
         if getattr(args, k, None) is not None
     }
     selected_arm = ARM_NO_HIT if args.no_hit else normalize_arm_key(args.arm)
-    options = apply_scenario_arm(options, selected_arm, strategic_options=strategic_cli_overrides)
+    ft_options = {key: dynamic_options[key] for key in DEFAULT_LIVE_FT_OPTIONS if key in dynamic_options}
+    if args.spare_ft_hold_weight is not None:
+        ft_options["spare_ft_hold_weight"] = args.spare_ft_hold_weight
+    options = apply_live_scenario_arm(
+        options, selected_arm, strategic_options=strategic_cli_overrides, ft_options=ft_options,
+    )
 
     # Explicit hit overrides from CLI
     if args.hit_limit is not None:
@@ -980,9 +996,11 @@ def main() -> None:
                 "on_progress": on_progress,
                 "datasource": str(options["datasource"]),
                 "xmins_override": args.xmins_override,
-                "strategic_options": options.get("strategic_options"),
+                "strategic_options": strategic_cli_overrides,
                 "preflight": preflight,
             }
+            if ft_options:
+                scenario_kwargs["ft_options"] = ft_options
             if any(booked.values()):
                 scenario_kwargs["booked_chips"] = booked
             payload = execute_transfer_plan_scenarios(**scenario_kwargs)

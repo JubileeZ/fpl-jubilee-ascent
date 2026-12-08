@@ -27,6 +27,7 @@ from commands.export_dashboard import (
 from commands.dream_team import execute_dream_team
 from dashboard.content import get_model_methodology, get_research_topic_detail, get_research_topics
 from commands.solve import execute_transfer_plan
+from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS
 from commands.transfer_plan_scenarios import (
     SCENARIOS_PATH,
     UserSquadRequired,
@@ -201,7 +202,7 @@ def run_refresh_job(
         if payload and isinstance(payload.get("meta"), dict):
             cached_digest = payload["meta"].get("data_digest")
             if cached_digest:
-                from solver.scenarios import compute_scenarios_digest
+                from solver.live_ft_policy import compute_live_scenarios_digest
                 from commands.transfer_plan_scenarios import write_scenarios_payload
                 target_gw = int(payload["meta"].get("target_gw", 1))
                 h = int(payload["meta"].get("horizon", horizon))
@@ -213,7 +214,7 @@ def run_refresh_job(
                 )
                 current_active = preflight.effective_model
                 if active_cached_model == current_active:
-                    new_digest = compute_scenarios_digest(
+                    new_digest = compute_live_scenarios_digest(
                         processed_dir=processed_dir,
                         target_gw=target_gw,
                         horizon=h,
@@ -611,6 +612,7 @@ def run_strategy_solve_job(*, options: dict[str, object], target_gw: int = 1) ->
         solution_path = PROJECT_ROOT / "data" / "strategy_solution.json"
 
         solver_opts = load_settings()
+        solver_opts.update(DEFAULT_LIVE_FT_OPTIONS)
         solver_opts.update(options)
         datasource = options.get("datasource")
         solver_opts["datasource"] = (
@@ -860,6 +862,7 @@ def run_branch_solve_job(*, options: dict[str, object], parent_node_id: str, tar
         solution_path = PROJECT_ROOT / "data" / "branch_solution.json"
 
         solver_opts = load_settings()
+        solver_opts.update(DEFAULT_LIVE_FT_OPTIONS)
         solver_opts.update(options)
 
         preset_key = str(solver_opts.get("preset", "default")).lower().replace(" ", "_").replace("-", "_")
@@ -901,12 +904,12 @@ def run_branch_solve_job(*, options: dict[str, object], parent_node_id: str, tar
                 solver_opts[key] = _resolve_player_ids(solver_opts[key], processed_dir)
 
         if options.get("solve_3_arms"):
+            from solver.live_ft_policy import apply_live_scenario_arm
             from solver.scenarios import (
                 ARM_NO_HIT,
                 ARM_STRATEGIC,
                 ARM_UNCONSTRAINED,
                 ARM_NAMES,
-                apply_scenario_arm,
             )
             try:
                 _itb, free_transfers = load_user_state(processed_dir)
@@ -929,7 +932,7 @@ def run_branch_solve_job(*, options: dict[str, object], parent_node_id: str, tar
                     detail=f"Solving arm {i+1}/3: {ARM_NAMES[arm]}…",
                 )
                 arm_opts = dict(solver_opts)
-                arm_opts = apply_scenario_arm(
+                arm_opts = apply_live_scenario_arm(
                     arm_opts,
                     arm,
                     start_gw=target_gw,

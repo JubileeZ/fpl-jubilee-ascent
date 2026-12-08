@@ -342,3 +342,21 @@ def test_execute_transfer_plan_scenarios_reuses_cache(tmp_path: Path) -> None:
         force=True,
     )
     assert call_count == 6
+
+
+
+@pytest.mark.parametrize("arm", [ARM_STRATEGIC, ARM_UNCONSTRAINED, ARM_NO_HIT])
+def test_live_ft_defaults_and_legacy_preset(arm: str) -> None:
+    from solver.live_ft_policy import LEGACY_S0, apply_live_scenario_arm
+
+    options = apply_live_scenario_arm({"horizon": 10, "ft_value": 1.5, "ft_use_penalty": 0.2}, arm)
+    assert options["ft_value"] == 0.0
+    assert options["ft_value_list"] == {"2": 1.60, "3": 0.70, "4": 0.20, "5": 0.00}
+    assert options["ft_use_penalty"] == 0.15
+    assert options["ft_overflow_penalty"] == 0.50
+    assert options["spare_ft_hold_weight"] == 0.0
+    assert options["weekly_hit_limit"] == (0 if arm == ARM_NO_HIT else 1)
+
+    legacy = apply_live_scenario_arm({"horizon": 10}, arm, ft_options=LEGACY_S0)
+    assert legacy["ft_value_list"] == {"2": 2.4, "3": 1.44, "4": 0.72, "5": 0.24}
+    assert legacy["ft_use_penalty"] == legacy["ft_overflow_penalty"] == 0.4
