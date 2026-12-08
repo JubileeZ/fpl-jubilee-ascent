@@ -19,7 +19,8 @@ from commands.solve import build_my_data_from_parent_state
 from dashboard.planner import Planner
 from dashboard.planner_service import PlannerPaths, solver_options
 from models.scoring_matrix import Position
-from solver.scenarios import ARM_STRATEGIC, apply_scenario_arm
+from solver.live_ft_policy import apply_live_scenario_arm
+from solver.scenarios import ARM_STRATEGIC
 from solver.solver import prep_data, solve_multi_period_fpl
 from solver.transfer_plan import serialize_transfer_plan
 from test_streamlit_planner import dataset
@@ -131,7 +132,7 @@ def _build_fixture(
         verbose=False,
         use_fh=list(use_fh or []),
     )
-    opts = apply_scenario_arm(opts, ARM_STRATEGIC, horizon=horizon)
+    opts = apply_live_scenario_arm(opts, ARM_STRATEGIC, horizon=horizon)
     my_data = build_my_data_from_parent_state(opts["parent_state"], processed)
     my_data["transfers"]["limit"] = ft
     my_data["transfers"]["made"] = 0
@@ -153,23 +154,23 @@ def test_optin_default_parity_and_hold_cap_state(tmp_path: Path) -> None:
         hold_opts = {**base_opts, "spare_ft_hold_weight": 0.15}
 
         sol_omitted = solve_multi_period_fpl(prep_data(my_data, dict(hold_opts)), dict(hold_opts))[0]
-        explicit_default = {**hold_opts, "spare_ft_hold_cap_state": None, "ft_overflow_penalty": 0.4}
+        explicit_default = {**hold_opts, "spare_ft_hold_cap_state": None, "ft_overflow_penalty": 0.50}
         sol_default = solve_multi_period_fpl(prep_data(my_data, explicit_default), explicit_default)[0]
         assert sol_default["score"] == pytest.approx(sol_omitted["score"], abs=1e-9)
 
         capped_opts = {**hold_opts, "spare_ft_hold_cap_state": 2}
         sol_capped = solve_multi_period_fpl(prep_data(my_data, capped_opts), capped_opts)[0]
-        # Non-FH week carries post-transfer 3 FT -> hold weight drops from 0.15*(2.4+1.44)=0.576 to 0.15*2.4=0.360
-        expected_drop = 0.15 * 1.44 * (0.85 if use_fh else 1.0)
+        # Non-FH week carries post-transfer 3 FT -> hold weight drops from 0.15*(1.60+0.70) to 0.15*1.60
+        expected_drop = 0.15 * 0.70 * (0.85 if use_fh else 1.0)
         assert sol_omitted["score"] - sol_capped["score"] == pytest.approx(expected_drop, abs=1e-6)
 
 
 def test_optin_ft_overflow_penalty_prevents_terminal_5ft_waste(tmp_path: Path) -> None:
     for use_fh in ([], [6]):
         sub = tmp_path / f"overflow_fh_{len(use_fh)}"
-        # Non-FH: GW6 ft=4 -> roll -> GW7 ft=5; small +0.2 xP upgrade available on Player 16 in GW7
-        # FH in GW6: GW6 ft=4 (preserved) -> GW7 ft=4 -> roll -> GW8 ft=5; +0.2 xP upgrade in GW8
-        extra_gws = {6: 6.0, 7: 6.2} if not use_fh else {6: 6.0, 7: 6.0, 8: 6.2}
+        # Non-FH: GW6 ft=4 -> roll -> GW7 ft=5; small +0.1 xP upgrade available on Player 16 in GW7
+        # FH in GW6: GW6 ft=4 (preserved) -> GW7 ft=4 -> roll -> GW8 ft=5; +0.1 xP upgrade in GW8
+        extra_gws = {6: 6.0, 7: 6.1} if not use_fh else {6: 6.0, 7: 6.0, 8: 6.1}
         my_data, base_opts = _build_fixture(
             sub,
             horizon=len(extra_gws),
@@ -187,7 +188,7 @@ def test_optin_ft_overflow_penalty_prevents_terminal_5ft_waste(tmp_path: Path) -
             next_gw=6,
             decay_base=0.85,
         )
-        # Without overflow penalty, terminal week rolls 5->5 to dodge ft_use_penalty=0.4
+        # Without overflow penalty, terminal week rolls 5->5 to dodge ft_use_penalty=0.15
         assert plan_base["weeks"][-1]["ft"] == 5.0
         assert plan_base["weeks"][-1]["transfer_count"] == 0.0
 

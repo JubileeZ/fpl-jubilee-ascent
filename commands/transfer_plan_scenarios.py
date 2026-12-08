@@ -18,11 +18,10 @@ from projections.expected_gw_score import _POS_ID, PlayerGw, player_gw_from_dash
 from solver.parallelism import recommended_live_solver_threads
 from solver.paths import DATA_DIR
 from solver.planning import available_chips, clamp_planning_horizon, planning_gameweeks
+from solver.live_ft_policy import apply_live_scenario_arm, compute_live_scenarios_digest
 from solver.scenarios import (
     ARM_NAMES,
     annotate_plan_with_egs,
-    apply_scenario_arm,
-    compute_scenarios_digest,
     feasible_scenario_arms,
     rank_scenarios,
 )
@@ -194,6 +193,7 @@ def execute_transfer_plan_scenarios(
     datasource: str | None = None,
     xmins_override: Path | str | None = None,
     strategic_options: Mapping[str, Any] | None = None,
+    ft_options: Mapping[str, Any] | None = None,
     preflight: Any | None = None,
 ) -> dict[str, Any]:
     owned_ids, _c, _v, _meta = load_owned_picks(processed_dir)
@@ -205,7 +205,7 @@ def execute_transfer_plan_scenarios(
     horizon = clamp_planning_horizon(horizon)
 
     active_model = datasource or get_active_transfer_plan_model_name()
-    digest = compute_scenarios_digest(
+    digest = compute_live_scenarios_digest(
         processed_dir=processed_dir,
         target_gw=target_gw,
         horizon=horizon,
@@ -215,6 +215,7 @@ def execute_transfer_plan_scenarios(
         force_keep=force_keep,
         gap=gap,
         strategic_options=strategic_options,
+        ft_options=ft_options,
         xmins_override=xmins_override,
     )
     if not force:
@@ -327,12 +328,13 @@ def execute_transfer_plan_scenarios(
     use_processes = execute_plan is execute_transfer_plan and per_arm_threads > 1
 
     def _build_arm_opts(arm: str) -> dict[str, Any]:
-        armed = apply_scenario_arm(
+        armed = apply_live_scenario_arm(
             base,
             arm,
             start_gw=target_gw,
             free_transfer_bank=free_transfers,
             strategic_options=strategic_options,
+            ft_options=ft_options,
         )
         opts = adaptive_arm_options(armed, num_arms=len(arms)) if use_processes else serial_arm_options(armed)
         if "gap" not in opts:
