@@ -23,7 +23,8 @@ from models.planner_selection import (
     sync_validation_evidence_readonly,
 )
 from models.selection import dual_tier_models, eligible_slate_models, load_model_selection
-from solver.scenarios import ARM_NAMES, apply_scenario_arm, compute_scenarios_digest
+from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS, apply_live_scenario_arm, compute_live_scenarios_digest
+from solver.scenarios import ARM_NAMES
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,7 +65,8 @@ def source_digest(paths: PlannerPaths) -> str:
         "player_performances.parquet", "gameweeks.parquet")), *model_csvs,
         solver_paths.DATA_DIR / "comprehensive_settings.json", solver_paths.DATA_DIR / "user_settings.json",
         PROJECT_ROOT / "data/raw/bootstrap_static.json", PROJECT_ROOT / "data/raw/fixtures_all.json"]
-    return digest({str(path): hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None for path in files})
+    file_hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None for path in files}
+    return digest({"files": file_hashes, "ft_policy": DEFAULT_LIVE_FT_OPTIONS})
 
 
 def make_solve_request(planner: Planner, paths: PlannerPaths) -> dict[str, Any]:
@@ -181,7 +183,7 @@ def solve_request(request: dict[str, Any], paths: PlannerPaths) -> dict[str, Any
     run_directory = paths.storage / "solutions" / request["snapshot"]
 
     def solve_arm(arm: str) -> dict[str, Any]:
-        arm_options = apply_scenario_arm(
+        arm_options = apply_live_scenario_arm(
             options,
             arm=arm,
             start_gw=planner.state["start"],
@@ -214,7 +216,7 @@ def import_cached_recommendations(planner: Planner, paths: PlannerPaths) -> bool
     if not cached_path.exists() or planner.state["recommendations"] or planner.state["edits"]:
         return False
     cached = json.loads(cached_path.read_text(encoding="utf-8"))
-    expected = compute_scenarios_digest(
+    expected = compute_live_scenarios_digest(
         processed_dir=paths.processed,
         target_gw=planner.state["start"],
         horizon=planner.state["end"] - planner.state["start"] + 1,

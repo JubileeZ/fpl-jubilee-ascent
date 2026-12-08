@@ -7,6 +7,7 @@ from unittest.mock import patch
 from commands.solve import build_my_data_from_parent_state, main
 from dashboard.planner import Planner
 from dashboard.planner_service import PlannerPaths, solver_options
+from solver.live_ft_policy import apply_live_scenario_arm
 from solver.scenarios import (
     ARM_STRATEGIC,
     DEFAULT_STRATEGIC_OPTIONS,
@@ -194,7 +195,7 @@ def test_solve_cli_arm_flags(capsys: pytest.CaptureFixture[str]) -> None:
         opts = mock_exec.call_args.args[0]
         assert opts["strategic_mode"] is True
         assert opts["weekly_hit_limit"] == 1
-        assert opts["strategic_options"] == DEFAULT_STRATEGIC_OPTIONS
+        assert opts["strategic_options"] == {**DEFAULT_STRATEGIC_OPTIONS, "ft_overflow_penalty": 0.50}
 
     # 2. Explicit arm unconstrained
     with patch("commands.solve.load_settings", return_value={"datasource": "linear_baseline", "horizon": 5}), \
@@ -577,20 +578,20 @@ def test_strategic_post_transfer_ft_valuation_and_roll_hurdle(tmp_path: Path) ->
             secs=5,
             verbose=False,
         )
-        opts = apply_scenario_arm(opts, ARM_STRATEGIC, horizon=horizon)
+        opts = apply_live_scenario_arm(opts, ARM_STRATEGIC, horizon=horizon)
         my_data = build_my_data_from_parent_state(opts["parent_state"], processed)
         sol = solve_multi_period_fpl(prep_data(my_data, opts), opts)[0]
         return serialize_transfer_plan(sol, champion="test_model", horizon=horizon, next_gw=6, decay_base=0.85)
 
-    # (a) H=1 with 1 FT: marginal +0.8 xP upgrade (6.8 vs 6.0) rolls; +3.5 xP upgrade (9.5 vs 6.0 > 2.4+0.6=3.0) is bought
+    # (a) H=1 with 1 FT: marginal +0.8 xP upgrade (6.8 vs 6.0) rolls; +3.5 xP upgrade (9.5 vs 6.0 > 1.60+0.15=1.75) is bought
     plan_h1_marginal = _solve_scenario(gw6_16=6.8, gw7_16=6.0, horizon=1, ft=1)
     assert plan_h1_marginal["weeks"][0]["transfer_count"] == 0.0
 
     plan_h1_strong = _solve_scenario(gw6_16=9.5, gw7_16=6.0, horizon=1, ft=1)
     assert plan_h1_strong["weeks"][0]["transfer_count"] == 1.0
 
-    # (b) H=2 with 1 FT (delay1 = 0.15*(2.4+0.4) = 0.42): +0.3 xP in GW6 rolls to GW7, whereas +0.8 xP buys in GW6 immediately
-    plan_h2_roll = _solve_scenario(gw6_16=6.3, gw7_16=10.0, horizon=2, ft=1)
+    # (b) H=2 with 1 FT (delay1 = 0.15*(1.60+0.15) = 0.2625): +0.2 xP in GW6 rolls to GW7, whereas +0.8 xP buys in GW6 immediately
+    plan_h2_roll = _solve_scenario(gw6_16=6.2, gw7_16=10.0, horizon=2, ft=1)
     assert plan_h2_roll["weeks"][0]["transfer_count"] == 0.0
     assert plan_h2_roll["weeks"][1]["transfer_count"] == 1.0
 
@@ -687,7 +688,11 @@ def test_strategic_chip_weeks_preserve_ft_zero_hold_credit_and_refund_fh(tmp_pat
         )
         if extra_opts:
             opts.update(extra_opts)
-        opts = apply_scenario_arm(opts, ARM_STRATEGIC, horizon=2)
+        ft_overrides = {
+            key: value for key, value in (extra_opts or {}).items()
+            if key in {"spare_ft_hold_weight", "ft_overflow_penalty"}
+        }
+        opts = apply_live_scenario_arm(opts, ARM_STRATEGIC, horizon=2, ft_options=ft_overrides)
         my_data = build_my_data_from_parent_state(opts["parent_state"], processed)
         my_data["transfers"]["limit"] = limit
         my_data["transfers"]["made"] = made
@@ -761,7 +766,7 @@ def test_strategic_chip_weeks_preserve_ft_zero_hold_credit_and_refund_fh(tmp_pat
     assert gw6_wc["ft_after"] == 2.0
     assert gw6_wc["objective"] == pytest.approx(gw6_wc["xp"], abs=0.01)
 
-    # 4. 5-FT cap-overflow hold waiver & overflow penalty: ft=5->5 (0 transfers) gets zero hold credit and pays ft_overflow_penalty=0.4, whereas ft=4->5 gets explicit 0.15 * 4.80 = 0.72
+    # 4. 5-FT cap-overflow hold waiver & overflow penalty: ft=5->5 (0 transfers) gets zero hold credit and pays ft_overflow_penalty=0.50, whereas ft=4->5 gets explicit 0.15 * 2.50
     no_tr_extra = {
         "vcap_weight": 0.0,
         "bench_weights": {"0": 0.0, "1": 0.0, "2": 0.0, "3": 0.0},
@@ -770,7 +775,7 @@ def test_strategic_chip_weeks_preserve_ft_zero_hold_credit_and_refund_fh(tmp_pat
     plan_ft4_hold = _run_chip_solve("none", extra_opts={**no_tr_extra, "spare_ft_hold_weight": 0.15}, limit=4, made=0)
     plan_ft4_zero = _run_chip_solve("none", extra_opts={**no_tr_extra, "spare_ft_hold_weight": 0.0}, limit=4, made=0)
     assert plan_ft4_hold["meta"]["solver_objective"] - plan_ft4_zero["meta"]["solver_objective"] == pytest.approx(
-        0.15 * (2.4 + 1.44 + 0.72 + 0.24),
+        0.15 * 2.50,
         abs=1e-3,
     )
 
@@ -782,7 +787,7 @@ def test_strategic_chip_weeks_preserve_ft_zero_hold_credit_and_refund_fh(tmp_pat
     )
     plan_ft5_no_ov = _run_chip_solve("none", extra_opts={**no_tr_extra, "ft_overflow_penalty": 0.0}, limit=5, made=0)
     assert plan_ft5_no_ov["meta"]["solver_objective"] - plan_ft5_zero["meta"]["solver_objective"] == pytest.approx(
-        0.4 * (1.0 + 0.85),
+        0.50 * (1.0 + 0.85),
         abs=1e-4,
     )
 
