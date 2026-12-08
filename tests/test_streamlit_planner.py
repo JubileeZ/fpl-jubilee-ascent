@@ -154,6 +154,7 @@ def test_planner_service_dual_tier_digest_request_and_switch(
 ) -> None:
     from dashboard.planner_service import PlannerPaths, make_solve_request, solver_options, source_digest
     from models.selection import ModelSelection, save_model_selection
+    from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS
 
     sel_path = tmp_path / "model_selection.json"
     save_model_selection(
@@ -193,6 +194,9 @@ def test_planner_service_dual_tier_digest_request_and_switch(
     (data_dir / "adaptive_causal_challenger.csv").write_text("a2\n", encoding="utf-8")
     d2 = source_digest(paths)
     assert d1 != d2
+    with monkeypatch.context() as policy_patch:
+        policy_patch.setitem(DEFAULT_LIVE_FT_OPTIONS, "ft_use_penalty", 0.4)
+        assert source_digest(paths) != d2
 
     planner = Planner(data)
     req_prov = make_solve_request(planner, paths)
