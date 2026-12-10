@@ -8,7 +8,7 @@
   "evaluator_code_hash": "6f43164d9d6d2985bed75fcb850e3e31381aa1be89e985491c43acdeca854f69",
   "first_blocked_gw": 1,
   "gap_status": "transient_gap",
-  "generated_at": "2026-12-09T20:29:19.505752+00:00",
+  "generated_at": "2026-12-10T09:20:37.626866+00:00",
   "model_runtime_bindings": {
     "bundle_310_all3": {
       "class_qualname": "Bundle310All3Model",
@@ -34,7 +34,7 @@
     "missing_season_admissions:2026-27"
   ],
   "schema_version": 1,
-  "scorecard_hash": "feb1c432d4afe25695e7dc4b5a8523ab972398e5bc5b6bb033e4f8d6b7d8a6cc",
+  "scorecard_hash": "51de059ed093d8ab31b2103155cce2bbec11bbbf6d89ef70b4c2cd3d585544ce",
   "season": "2026-27",
   "serving_model_closure_hash": "dcad047b7b0cbd450b3e293c5c608db54a687ba55feca0f74df1233ef33956d4",
   "settled_through_gw": 0,
