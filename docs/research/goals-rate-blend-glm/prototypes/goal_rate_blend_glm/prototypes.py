@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 import pandas as pd
 
 from models.base import BaseModel, resolve_asof_target_gw
-from models.def_xg_shrink_challenger import shrunk_xg_rates
+from models.def_xg_shrink_challenger import _RATIO_CLIP, shrunk_xg_rates
 from models.glm_def_l10_sup_k8 import GlmDefL10SupK8Model
 from models.multi_feature_assist_challenger import (
     _attach_club,
@@ -14,14 +16,12 @@ from models.multi_feature_assist_challenger import (
     _club_fixture_table,
     _poisson_ridge,
 )
-from models.native_scoring_context import native_scoring_row
 from models.participation_state_hybrid import _validate_oracle_state_columns
-from models.scoring_matrix import event_points
 
 _MODEL_NAME = "goal_rate_blend_l10"
 _HISTORY_COLUMNS = (
     "player_id", "fixture_id", "gameweek_id", "opponent_club_id", "was_home", "minutes",
-    "expected_goals", "goals_scored", "threat", "expected_assists", "creativity",
+    "expected_goals", "goals_scored", "threat",
 )
 _DECAY = 0.95
 _PSEUDO_MINUTES = 360.0
@@ -36,7 +36,6 @@ _DEFENDER = 2
 _MIDFIELDER = 3
 _OUTFIELD_POSITIONS = (2, 3, 4)
 _DEF_XG_SHRINK = {2: 2400.0}
-_PENALTY_XG_PER90 = 0.15
 _EXT38_BANDS = (0, 1, 2)
 _BAND_EDGES = (30.0, 60.0)
 
@@ -57,26 +56,44 @@ def _finishing_offsets(prior: pd.DataFrame, players: np.ndarray) -> pd.Series:
     return offsets.reindex(players).fillna(0.0)
 
 
-def _threat_rates_asof(prior: pd.DataFrame, positions: pd.Series, players: np.ndarray) -> pd.Series:
+def _xg_rates_asof(prior: pd.DataFrame, positions: pd.Series, players: np.ndarray) -> pd.Series:
+    idx = pd.Index(players, name="player_id")
     played = prior.loc[prior["minutes"].gt(0.0)].copy()
     if played.empty:
-        return pd.Series(0.0, index=pd.Index(players, name="player_id"), dtype=float)
+        return pd.Series(0.0, index=idx, dtype=float)
     played["position"] = played["player_id"].map(positions).fillna(_MIDFIELDER)
-    by_position = played.groupby("position")[["threat", "minutes"]].sum()
+    by_pos = cast(pd.DataFrame, played.groupby("position")[["expected_goals", "minutes"]].sum())
+    pos_rates = (by_pos["expected_goals"] / by_pos["minutes"].clip(lower=1.0) * 90.0).to_dict()
+    fallback = positions.reindex(idx).fillna(_MIDFIELDER).map(pos_rates).fillna(0.0)
+    shrunk = shrunk_xg_rates(played, positions, _DEF_XG_SHRINK)
+    return shrunk.reindex(idx).fillna(fallback)
+
+
+def _threat_rates_asof(prior: pd.DataFrame, positions: pd.Series, players: np.ndarray) -> pd.Series:
+    idx = pd.Index(players, name="player_id")
+    played = prior.loc[prior["minutes"].gt(0.0)].copy()
+    if played.empty:
+        return pd.Series(0.0, index=idx, dtype=float)
+    played["threat"] = played["threat"].clip(lower=0.0)
+    played["position"] = played["player_id"].map(positions).fillna(_MIDFIELDER)
+    by_position = cast(pd.DataFrame, played.groupby("position")[["threat", "minutes"]].sum())
     position_rates = (by_position["threat"] / by_position["minutes"].clip(lower=1.0) * 90.0).to_dict()
     last_gw = played.groupby("player_id")["gameweek_id"].transform("max")
-    weight = _DECAY ** (last_gw - played["gameweek_id"])
-    sums = pd.DataFrame(
-        {
-            "threat": played["threat"] * weight,
-            "minutes": played["minutes"] * weight,
-            "player_id": played["player_id"],
-        }
-    ).groupby("player_id").sum()
-    player_positions = positions.reindex(players).fillna(_MIDFIELDER)
+    weight = _DECAY ** np.maximum(0.0, last_gw - played["gameweek_id"])
+    sums = cast(
+        pd.DataFrame,
+        pd.DataFrame(
+            {
+                "threat": played["threat"] * weight,
+                "minutes": played["minutes"] * weight,
+                "player_id": played["player_id"],
+            }
+        ).groupby("player_id").sum(),
+    )
+    player_positions = positions.reindex(idx).fillna(_MIDFIELDER)
     prior_rate = player_positions.map(position_rates).fillna(0.0)
-    weighted_minutes = sums["minutes"].reindex(players).fillna(0.0)
-    weighted_threat = sums["threat"].reindex(players).fillna(0.0)
+    weighted_minutes = sums["minutes"].reindex(idx).fillna(0.0)
+    weighted_threat = sums["threat"].reindex(idx).fillna(0.0)
     return (weighted_threat + prior_rate / 90.0 * _PSEUDO_MINUTES) / (
         weighted_minutes + _PSEUDO_MINUTES
     ) * 90.0
@@ -129,26 +146,37 @@ class GoalRateBlendGLMPrototype(GlmDefL10SupK8Model):
 
     def fit(self, history_df: pd.DataFrame) -> None:
         super().fit(history_df)
-        if not set(_HISTORY_COLUMNS).issubset(history_df.columns):
+        if history_df.empty or not set(_HISTORY_COLUMNS).issubset(history_df.columns):
             self._goal_history = pd.DataFrame()
             return
         history = history_df.loc[:, list(_HISTORY_COLUMNS)].copy()
         numeric = [column for column in _HISTORY_COLUMNS if column != "was_home"]
-        history[numeric] = history[numeric].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+        history[numeric] = history[numeric].apply(pd.to_numeric, errors="coerce")
+        history = history.replace([np.inf, -np.inf], np.nan)
+        keys = ["player_id", "fixture_id", "gameweek_id", "opponent_club_id"]
+        valid = history[keys].fillna(0).gt(0).all(axis=1)
+        history = history.loc[valid].drop_duplicates(subset=["player_id", "fixture_id"], keep="last").copy()
+        for col in ("minutes", "expected_goals", "goals_scored", "threat"):
+            history[col] = history[col].fillna(0.0).clip(lower=0.0)
         history["was_home"] = history["was_home"].astype(bool)
-        self._goal_history = history
+        self._goal_history = history.reset_index(drop=True)
 
-    def _training_rows(self, features_df: pd.DataFrame, issue: int) -> pd.DataFrame:
-        hist = self._goal_history
+    def _goal_training_rows(self, features_df: pd.DataFrame, issue: int) -> pd.DataFrame:
+        if self._goal_history.empty:
+            return pd.DataFrame()
+        hist = self._goal_history.loc[self._goal_history["gameweek_id"].lt(issue)]
         if hist.empty or hist["gameweek_id"].nunique() < _MIN_TRAIN_GWS:
             return pd.DataFrame()
-        positions = features_df.drop_duplicates("player_id").set_index("player_id")["position_id"]
-        club_fx = _club_fixture_table(hist)
+        positions = cast(
+            pd.Series,
+            features_df.drop_duplicates("player_id").set_index("player_id")["position_id"],
+        )
+        club_fx = _club_fixture_table(hist.loc[hist["minutes"].gt(0.0)])
         if club_fx.empty:
             return pd.DataFrame()
-        club_of = club_fx.set_index(["fixture_id", "opp"])["club"]
+        club_of = club_fx.drop_duplicates(["fixture_id", "opp"]).set_index(["fixture_id", "opp"])["club"]
         rows: list[pd.DataFrame] = []
-        for gw in sorted(hist.loc[hist["gameweek_id"].lt(issue), "gameweek_id"].unique()):
+        for gw in sorted(hist["gameweek_id"].unique()):
             prior = hist.loc[hist["gameweek_id"].lt(gw)]
             if int(gw) < 2 or prior.empty:
                 continue
@@ -161,7 +189,7 @@ class GoalRateBlendGLMPrototype(GlmDefL10SupK8Model):
                 continue
 
             player_ids = target["player_id"].to_numpy(dtype=int)
-            xg_prior = shrunk_xg_rates(prior, positions, _DEF_XG_SHRINK).reindex(player_ids).fillna(0.0)
+            xg_prior = _xg_rates_asof(prior, positions, player_ids)
             finishing = _finishing_offsets(prior, player_ids)
             base_rate = (xg_prior.to_numpy(dtype=float) + finishing.to_numpy(dtype=float)).clip(
                 min=_RATE_FLOOR
@@ -196,12 +224,13 @@ class GoalRateBlendGLMPrototype(GlmDefL10SupK8Model):
 
     def _fit_goal_glm(self, features_df: pd.DataFrame, issue: int) -> bool:
         self._goal_beta = self._goal_mu = self._goal_sd = None
-        train = self._training_rows(features_df, issue)
+        train = self._goal_training_rows(features_df, issue)
         if train.empty or len(train) < _MIN_TRAIN_ROWS:
             return False
         design = _design(train)
         mean = design.mean(axis=0)
-        scale = design.std(axis=0) + 1e-9
+        raw_sd = design.std(axis=0)
+        scale = np.where(raw_sd > 1e-9, raw_sd, 1.0)
         exposure = train["minutes"].to_numpy(dtype=float) / 90.0
         offset = np.log(exposure.clip(min=1e-9)) + np.log(train["base_rate"].to_numpy(dtype=float))
         beta = _poisson_ridge(
@@ -210,6 +239,8 @@ class GoalRateBlendGLMPrototype(GlmDefL10SupK8Model):
             offset,
             _RIDGE_LAMBDA,
         )
+        if not np.all(np.isfinite(beta)):
+            return False
         self._goal_beta, self._goal_mu, self._goal_sd = beta, mean, scale
         return True
 
@@ -217,7 +248,7 @@ class GoalRateBlendGLMPrototype(GlmDefL10SupK8Model):
         if self._goal_beta is None or self._goal_mu is None or self._goal_sd is None:
             return {}
         hist = self._goal_history.loc[self._goal_history["gameweek_id"].lt(issue)]
-        club_fx = _club_fixture_table(hist)
+        club_fx = _club_fixture_table(hist.loc[hist["minutes"].gt(0.0)])
         if club_fx.empty:
             return {}
         clubs, league = _club_asof(club_fx, issue)
@@ -235,7 +266,9 @@ class GoalRateBlendGLMPrototype(GlmDefL10SupK8Model):
                     "fixture_id": np.tile(fx["fixture_id"].to_numpy(dtype=int), len(_EXT38_BANDS)),
                     "position": np.tile(fx["position_id"].to_numpy(dtype=int), len(_EXT38_BANDS)),
                     "threat_rate": np.tile(
-                        pd.to_numeric(fx["per90_threat"], errors="coerce").fillna(0.0).to_numpy(dtype=float),
+                        cast(pd.Series, pd.to_numeric(fx["per90_threat"], errors="coerce"))
+                        .fillna(0.0)
+                        .to_numpy(dtype=float),
                         len(_EXT38_BANDS),
                     ),
                     "duration_band": repeated["duration_band"].to_numpy(dtype=int),
@@ -262,13 +295,17 @@ class GoalRateBlendGLMPrototype(GlmDefL10SupK8Model):
     def _scale_oop_def_xg(self, features_df: pd.DataFrame, issue: int) -> pd.DataFrame:
         if not self._goal_glm_active:
             return super()._scale_oop_def_xg(features_df, issue)
-        hist = self._threat_hist.loc[self._threat_hist["gameweek_id"].lt(int(issue))]
+        xg_hist = cast(pd.DataFrame, self._xg_hist)
+        hist = xg_hist.loc[xg_hist["gameweek_id"].lt(int(issue))]
         if hist.empty or features_df.empty:
             return features_df
-        positions = features_df.drop_duplicates("player_id").set_index("player_id")["position_id"]
+        positions = cast(
+            pd.Series,
+            features_df.drop_duplicates("player_id").set_index("player_id")["position_id"],
+        )
         old_rates = shrunk_xg_rates(hist, positions, {})
         new_rates = shrunk_xg_rates(hist, positions, _DEF_XG_SHRINK)
-        ratio = (new_rates / old_rates.where(old_rates.gt(1e-9))).fillna(1.0)
+        ratio = (new_rates / old_rates.where(old_rates.gt(1e-9))).fillna(1.0).clip(*_RATIO_CLIP)
         scaled = features_df.copy()
         scaled["per90_xg"] = scaled["per90_xg"] * scaled["player_id"].map(ratio).fillna(1.0).to_numpy()
         return scaled
@@ -283,12 +320,9 @@ class GoalRateBlendGLMPrototype(GlmDefL10SupK8Model):
         if features_df.empty:
             return super().predict(features_df, horizon)
         issue = resolve_asof_target_gw(features_df, self._raw_history)
-        self._goal_glm_active = (
-            not _validate_oracle_state_columns(features_df) and self._fit_goal_glm(features_df, issue)
-        )
-        self._goal_multipliers = (
-            self._predict_goal_multipliers(features_df, issue) if self._goal_glm_active else {}
-        )
+        fitted = not _validate_oracle_state_columns(features_df) and self._fit_goal_glm(features_df, issue)
+        self._goal_multipliers = self._predict_goal_multipliers(features_df, issue) if fitted else {}
+        self._goal_glm_active = bool(self._goal_multipliers)
         try:
             return super().predict(features_df, horizon)
         finally:
@@ -316,34 +350,52 @@ class GoalRateBlendGLMPrototype(GlmDefL10SupK8Model):
         if not self._goal_glm_active or position == "GK" or fixture is None or pd.isna(fixture):
             return components
         band = _duration_band(expected_minutes)
-        multiplier = self._goal_multipliers.get((int(row["player_id"]), int(fixture), band))
+        multiplier = self._goal_multipliers.get((int(cast(int, row["player_id"])), int(cast(int, fixture)), band))
         if multiplier is None:
             return components
-        raw_xg = row.get("per90_xg", 0.0)
-        base_rate = max(0.0, float(raw_xg) + self.goal_offsets.get(int(row["player_id"]), 0.0))
-        exposure = max(0.0, min(90.0, float(expected_minutes))) / 90.0
-        if float(row.get("penalties_order", 0.0) or 0.0) == 1.0 and base_rate > _PENALTY_XG_PER90:
-            expected_goals = (
-                (base_rate - _PENALTY_XG_PER90) * multiplier + _PENALTY_XG_PER90
-            ) * exposure
-        else:
-            expected_goals = base_rate * multiplier * exposure
-        revised = event_points(
-            "goals", position, expected_goals, rules_version=native_scoring_row(row)
+        old_xp = float(components["xp_goals"])
+        row_scaled = row.copy()
+        row_scaled["attack_multiplier"] = multiplier
+        scaled = super()._project_event_components(
+            row_scaled,
+            position,
+            expected_minutes,
+            clean_sheet_minutes=clean_sheet_minutes,
+            p_sixty_mins=p_sixty_mins,
         )
-        components["projected_points"] += revised - components["xp_goals"]
-        components["xp_goals"] = revised
+        new_xp = float(scaled["xp_goals"])
+        components["projected_points"] = float(components["projected_points"]) + (new_xp - old_xp)
+        components["xp_goals"] = new_xp
         return components
 
 
 PROTOTYPES: dict[str, type[BaseModel]] = {_MODEL_NAME: GoalRateBlendGLMPrototype}
 FEATURES: dict[str, tuple[str, ...]] = {
     _MODEL_NAME: (
-        "features.player_id", "features.fixture_id", "features.gameweek_id", "features.position_id",
-        "features.club_id", "features.opponent_id", "features.is_home", "features.per90_xg",
-        "features.per90_threat", "features.penalties_order", "history.player_id", "history.fixture_id",
-        "history.gameweek_id", "history.opponent_club_id", "history.was_home", "history.minutes",
-        "history.expected_goals", "history.goals_scored", "history.threat", "history.expected_assists",
-        "history.creativity", "local.projected_points", "local.xp_goals",
+        "features.player_id",
+        "features.fixture_id",
+        "features.gameweek_id",
+        "features.position_id",
+        "features.club_id",
+        "features.opponent_id",
+        "features.is_home",
+        "features.per90_xg",
+        "features.per90_threat",
+        "features.attack_multiplier",
+        *(f"history.{col}" for col in _HISTORY_COLUMNS),
+        "local.base_rate",
+        "local.club",
+        "local.duration_band",
+        "local.home",
+        "local.opp",
+        "local.opp_def",
+        "local.position",
+        "local.residual",
+        "local.team_att",
+        "local.threat_rate",
+        "local.y",
+        "local.projected_points",
+        "local.xp_goals",
     )
 }
+COMPONENTS: dict[str, str] = {_MODEL_NAME: "xp_goals"}
