@@ -5,6 +5,7 @@
 ## Active Topics (`docs/research/`)
 
 - **Schedule-Adjusted GLMs & Support-Weighted Defence (`shipped`: `glm_def_l10_sup_k8`, ADR 0080 / PR `#326`, 2026-12-07):** [Note](schedule-glm-s1-2025-26/schedule-glm-s1-2025-26.md) · [Follow-Up Summary](schedule-glm-s1-2025-26/glm_def_sup_summary.csv) `sum_delta_blend50`
+- **Blended Goal-rate GLM (`S-1` regression, `dead` until 2027-12-12, Champion unchanged, `#336`, 2026-12-12):** [Dossier](goals-rate-blend-glm/ideas/goals-rate-blend-glm.md)
 - **Schedule-Strength Bias Diagnostic (`Advance`, 2026-12-07):** [Note](schedule-strength-bias-2025-26/schedule-strength-bias-2025-26.md) · [Summary](schedule-strength-bias-2025-26/sos_summary.json)
 - **Layer 1 Challenger Search (`#310`/`#313`/`#314`, `historically_qualified`: `bundle_310_all3`, 2026-12-06):** [Standalone Note](layer1-champion-afk-310/standalone-results.md) · [Bundle & Qualification](layer1-champion-afk-310/bundle-and-qualification.md)
 - **Future-Start + Goals (`#292`/`#294`/`#296`/`#299`, `historically_qualified`: `bundle_292_minutes_goals`, 2026-12-05):** [Comparison](non-minutes-legacy-retest/development-bundle-comparison.md) · [Follow-up](non-minutes-legacy-retest/minutes-goals-development-followup.md) · [Historical Filter](non-minutes-legacy-retest/minutes-goals-historical-filter.md)

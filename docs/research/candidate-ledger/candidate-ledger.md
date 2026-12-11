@@ -25,6 +25,6 @@ Use before proposing, revisiting, or bundling a Candidate lever and after every 
 
 ## Evidence by task
 
-- **Design or evaluate a Candidate** — [Eval canon](../INDEX.md#eval-canon-session-durable) and [ADR 0074](../../adr/0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md#decisions) for historical gates, Layer 2, and guardrails. For Complementary Bundling, follow the [exploration workflow](../../../.agents/skills/explore-candidate/SKILL.md#5-iterate-to-development-screen-win-skip-in-fixed-grid-adr-0071-pre-slate-queues).
+- **Design or evaluate a Candidate** — [Eval canon](../EVAL-CANON.md) and [ADR 0074](../../adr/0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md#decisions) for historical gates, Layer 2, and guardrails. For Complementary Bundling, follow the [exploration workflow](../../../.agents/skills/explore-candidate/SKILL.md#5-iterate-to-development-screen-win-skip-in-fixed-grid-adr-0071-pre-slate-queues).
 - **Confirm or adopt a finalist** — [Operator workflow](../../testing/operator-workflow.md) for the sealed Active Validation season and manual adoption.
 - **Interpret a legacy lock or result** — [Legacy verdict audit](../backtesting-promotion-foundation/legacy_verdicts_audit.md) and [historical tables through 2026-12-04](../../archive/2026-12-04-candidate-ledger-tables.md). Evidence through 2026-09-28 used pre-ADR-0046 features. Check the live CSV for current disposition.
