@@ -12,7 +12,7 @@
 ## Sources
 
 - **Primary (code)**: `models/metrics_component_hybrid.py` `_project_event_components` `xbps` + `_allocate_bonus`; `models/participation_state_hybrid.py` eligibility + fixture grouping; `models/calibrated_matchup_hybrid.py` duplicated `xbps`; inheritance `hold_chase_challenger` → `goals_path_challenger` → `defence_link_challenger` (CS/GC only post-link)  
-- **Primary (glossary)**: `CONTEXT.md` **BPS Bonus Model**  
+- **Primary (glossary)**: `CONTEXT-MAP.md` glossaries **BPS Bonus Model**  
 - **Primary (design)**: [ADR 0005](../../adr/0005-hybrid-metrics-component-projection-model.md) Competitor-Aware Bonus Proxy; [ADR 0007](../../adr/0007-event-level-empirical-bayes-projection-engine.md) Calibrated Bonus Tier Allocation $T=6.0$  
 - **Primary (features)**: `features/builder.py` `per90_bonus`; `features/processor.py` / `vaastav_archive.py` ingest `bonus`/`bps` (not consumed by hybrid `xbps`)  
 - **Repository data**: [component_gap_summary.csv](component_gap_summary.csv) `mse_share` / `signed_bias` / `demotion_label` for `xp_bonus`; [segment_fix_experiments_124.md](segment_fix_experiments_124.md) flat `k_bonus` disproven for `late`  
@@ -49,7 +49,7 @@ Full redo docs/research/champion-component-gap/bonus-bps-inventory-125.md
 4. List concrete non-flat lever candidates grounded in existing knobs or ADR-admitted gaps; exclude flat `k_bonus`.
 
 **Definitions and assumptions**:
-- **BPS Bonus Model** (`CONTEXT.md`): maps projected BPS totals from event components into expected bonus ∈ {0,1,2,3} (here: continuous $E[\text{bonus}]$ via softmax ranks).
+- **BPS Bonus Model** (`CONTEXT-MAP.md` glossaries): maps projected BPS totals from event components into expected bonus ∈ {0,1,2,3} (here: continuous $E[\text{bonus}]$ via softmax ranks).
 - **Flat `k_bonus`**: post-hoc `xp_bonus *= k` on ledger — **OUT** as Candidate lever ([segment_fix_experiments_124.md](segment_fix_experiments_124.md)).
 - Stack base for next Candidate: subclass `defence_link_challenger` (#122/#124).
 

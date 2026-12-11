@@ -12,7 +12,7 @@
 ## Sources
 
 - **Repository data**: `data/archive/2025-26/processed/` (`S-1` outcomes), `data/archive/2024-25/processed/` (`2024-25` seed), `config/dev_mirror_2025_26_manifest.json` (`GW1–7` admitted empirical mirrors), and `docs/research/candidate-ideation/s1_historical_fixture_sources.csv` — accessed 2026-12-03.
-- **Specifications**: [E1 #271](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/271), [ADR 0074](../../adr/0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md), [ADR 0073 §2 Q4](../../adr/0073-internal-minutes-baseline-v2-and-causal-availability-history.md), and [Eval canon](../INDEX.md#eval-canon-session-durable).
+- **Specifications**: [E1 #271](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/271), [ADR 0074](../../adr/0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md), [ADR 0073 §2 Q4](../../adr/0073-internal-minutes-baseline-v2-and-causal-availability-history.md), and [Eval canon](../EVAL-CANON.md).
 
 **Source boundary**: All outcomes derive from local deterministic archive/mirror replay execution under `ADR 0074` on `S-1` (`2025-26`). `2026-27` (`S`) remained strictly sealed.
 

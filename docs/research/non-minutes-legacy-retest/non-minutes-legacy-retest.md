@@ -4,7 +4,7 @@
 - **Data stamp** Candidate Ledger and committed research at `d59fa46e`.
 - **Season** 2025-26 Development, 2024-25 Historical Filter. 2026-27 Active Validation stays sealed.
 - **Status** Frozen shortlist exhausted. Four standalone results verified. Zero finalists and zero Historical Filter looks.
-- **Decision sources** [ADR 0074](../../adr/0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md) · [Evaluation canon](../INDEX.md#eval-canon-session-durable) · [Candidate Ledger](../candidate-ledger/candidate-ledger.md)
+- **Decision sources** [ADR 0074](../../adr/0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md) · [Evaluation canon](../EVAL-CANON.md) · [Candidate Ledger](../candidate-ledger/candidate-ledger.md)
 
 ## Frozen shortlist
 
