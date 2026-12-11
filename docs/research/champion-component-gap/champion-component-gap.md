@@ -209,4 +209,4 @@ Runner [soft_admit_130.py](soft_admit_130.py). Companions: [soft_pre_gate_130.js
 
 - Runner: [runner.py](runner.py) · Calibrate: [calibrate_goals_k.py](calibrate_goals_k.py) · [calibrate_defence_k.py](calibrate_defence_k.py) · [calibrate_bonus_arm.py](calibrate_bonus_arm.py)
 - Admission: [admission_race_119.json](admission_race_119.json) · Soft pre-gate: [soft_pre_gate_119.json](soft_pre_gate_119.json)
-- Glossary: Process Points · Poisson-xGC Twin · Extended Process Points in `CONTEXT.md`
+- Glossary: Process Points · Poisson-xGC Twin · Extended Process Points in `CONTEXT-MAP.md` glossaries

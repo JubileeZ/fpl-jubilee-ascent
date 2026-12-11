@@ -8,7 +8,7 @@ Authoritative navigation hub for durable documentation in **FPL-Jubilee-Ascent**
 
 Core data structures, official rules, and model registries.
 
-- **[Domain Vocabulary & Concepts](../CONTEXT.md)**: Authoritative glossary covering Realized Points, Process Points, Blended Eval Target, Model Champion, and Solver Scenarios.
+- **[Domain Vocabulary & Glossary Map](../CONTEXT-MAP.md)**: Authoritative glossary hub (`docs/glossary/`) covering FPL/Data, Scoring/Minutes, Solver/Dashboard, Evaluation/Research, and Retired terms.
 - **[Projection Model Catalog](model_name.md)**: Catalog of active Champion, Candidates, and historical baseline projection models.
 - **[Data Dictionary](data_dictionary.md)**: Field mappings from raw Official FPL API payloads to clean Parquet schemas (`players`, `clubs`, `fixtures`).
 - **[FPL Official Rules Registry](rules/README.md)**: Season-by-season official Premier League scoring rules and matrix definitions ([2025/26 Rules](rules/scoring-rules-2025-26.md), [2026/27 Rules](rules/scoring-rules-2026-27.md)).
@@ -17,7 +17,7 @@ Core data structures, official rules, and model registries.
 
 ## 2. Architecture Decision Records (ADRs)
 
-[ADR index](adr/README.md) groups decision records by subsystem and links amendments and superseding decisions. See the [evaluation guide](research/INDEX.md#eval-canon-session-durable) for current historical qualification and active-season confirmation rules.
+[ADR index](adr/README.md) lists governing active ADRs by subsystem (full historical ADRs in `docs/adr/`). See [Evaluation Canon](research/EVAL-CANON.md) for historical qualification and active-season confirmation rules.
 
 ---
 
@@ -39,7 +39,8 @@ User guides, operator manuals, and layout architecture for the unified Streamlit
 
 Empirical investigations, statistical promotion gates, and model exploration ledgers.
 
-- **[Research Index & Eval Canon](research/INDEX.md)**: Mandatory rules for promotion metrics (Blended Eval Target, Moving Block Bootstrap $L=5$, segment floors) and active research directory.
+- **[Evaluation Canon](research/EVAL-CANON.md)**: Mandatory rules for promotion metrics (Blended Eval Target, Common-State Paired Decision Value, Moving Block Bootstrap $L=5$, guard tiers).
+- **[Research Topic Directory](research/INDEX.md)**: Scannable index of active and archived research topics and master metric definitions.
 - **Candidate Ledger** — [Screen and record levers](research/candidate-ledger/candidate-ledger.md) · [Live registry and revisit dates](research/candidate-ledger/candidate_ledger.csv)
 - **[Candidate Ideation Queue](research/candidate-ideation/)**: Queue of candidate models evaluated against the active Champion.
 - **[Promotion Gate & Rigor Overhaul](research/backtest-gate-reform/)**: Protected empirical evidence and benchmark re-evaluations under ADR 0064.

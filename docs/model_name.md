@@ -71,4 +71,4 @@ uv run python -m commands.dashboard --model participation_state_hybrid
 4. Add the name to this catalog table.
 5. Promotion into Champion / Comparison Slate is `config/model_selection.json`, not discovery.
 
-Vocabulary: Model Champion, Model Candidate, Primary Projection Model in `CONTEXT.md`.
+Vocabulary: Model Champion, Model Candidate, Primary Projection Model in [evaluation-and-research.md](glossary/evaluation-and-research.md) (via [CONTEXT-MAP.md](../CONTEXT-MAP.md)).

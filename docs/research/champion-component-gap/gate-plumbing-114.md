@@ -13,7 +13,7 @@
 - `backtesting/promotion.py`, `backtesting/model_evaluation.py`
 - `models/selection.py`, `models/__init__.py`, `docs/model_name.md`
 - `config/model_selection.json`
-- `CONTEXT.md` (Candidate Registration / Admission / Historical Promotion Gate)
+- `CONTEXT-MAP.md` glossaries (Candidate Registration / Admission / Historical Promotion Gate)
 - `docs/research/INDEX.md` Eval canon; `docs/adr/0044-blended-eval-target-promotion-primary.md`
 - Hold-chase apply evidence: `data/reports/promotion_evidence/20260924T170031Z-hold_chase_challenger.{json,md}`
 - Prior dry-run recipe (commit `1049432` work packet): `--gw_range 1-38 --data_dir data/archive/2025-26/processed --seed_season 2024-25 --season 2025-26`
@@ -47,7 +47,7 @@ Current slate (opened this session):
 
 Hold-chase precedent: slate had one open seat; registration was append to `candidates` (commit `1049432`). Goals-path does not have that free seat.
 
-Authority: `CONTEXT.md` Candidate Registration / Admission / Comparison Slate; `models/selection.py`.
+Authority: `CONTEXT-MAP.md` glossaries Candidate Registration / Admission / Comparison Slate; `models/selection.py`.
 
 ### 3. Run Historical Promotion Gate (Blended + guardrails)
 

@@ -12,7 +12,7 @@
 ## Sources
 
 - **Repository data**: `data/archive/2025-26/processed/` (`S-1` fixture outcomes, `29,747` raw rows, `GW1–38`), `data/archive/2024-25/processed/` (`S-2` causal seed only), accessed 2026-12-04.
-- **Specifications**: [Decision #283](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/283#issuecomment-7376075349), [D2 Report](d2-component-gap.md), [Candidate Ledger](../candidate-ledger/candidate-ledger.md), and [Eval Canon](../INDEX.md#eval-canon-session-durable).
+- **Specifications**: [Decision #283](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/283#issuecomment-7376075349), [D2 Report](d2-component-gap.md), [Candidate Ledger](../candidate-ledger/candidate-ledger.md), and [Eval Canon](../EVAL-CANON.md).
 
 **Source boundary**: Zero Oracle Participation State and zero retrospective club reconstruction. All covariates, `now_cost` price tiers, and `club_id` fixture memberships come strictly from pre-deadline `features.builder.build_features` (`31,958` player-fixtures; `11,476 / 11,492 = 99.861%` played rows matched, `16 = 0.139%` unmatched from pre-deadline club transfer lag).
 

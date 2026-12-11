@@ -54,7 +54,7 @@ docs/          # Durable project documentation and decision records
 | `uv run python -m commands.produce_validation_evidence` | Collect live/batch `validation-evidence`, freeze v2 slate, replay checkpoints, bootstrap S-1 transition baseline |
 | `uv run python -m commands.manage_champion_adoption` | Enqueue adoption passes, deduplicate notices, verify/merge adoption PRs under shared reservation, run read-only production preflight |
 
-**Commit readiness:** run `bash tests/verify.sh` before proposing commits. Run focused pytest tests for changed behavior. GitHub runs the full suite on PRs to `main`. [Testing policy](docs/testing/README.md)
+**Commit readiness:** run `bash tests/verify.sh` (includes `ruff`, `tests/check_docs.py`, and parity check) before proposing commits; run `/progress-updates` when behavior, contracts, or priorities change. GitHub runs the full suite on PRs to `main`. [Testing policy](docs/testing/README.md)
 
 ---
 
@@ -71,8 +71,9 @@ docs/          # Durable project documentation and decision records
 ## Docs & Research
 
 - CLI projection model names: [docs/model_name.md](docs/model_name.md). Champion = `config/model_selection.json`.
+- Domain glossary hub: [CONTEXT-MAP.md](CONTEXT-MAP.md) (`docs/glossary/`).
 - **MUST** read [docs/testing/archive-testing.md](docs/testing/archive-testing.md) before performing backtesting or historical data exploration.
-- **MUST** read [docs/research/INDEX.md](docs/research/INDEX.md) for active research index, **Eval canon**, and layout conventions.
+- **MUST** read [docs/research/EVAL-CANON.md](docs/research/EVAL-CANON.md) before model/evaluation work; see [docs/research/INDEX.md](docs/research/INDEX.md) for active/closed research topics.
 - **Candidate Ledger:** Before proposing, revisiting, or bundling a lever, read the [ledger workflow](docs/research/candidate-ledger/candidate-ledger.md) and check the matching CSV rows. Honor Dead Lever locks and record every evaluation.
 - Candidate / Champion search: `explore-candidate` skill (`.agents/skills/explore-candidate/`; AFK `/goal`, Human Queue, harness `smoke.py`, ADR 0068 two-axis 3-subagent review engine) · Candidate ideation & frontier briefs: `ideate-candidate` skill (`.agents/skills/ideate-candidate/`).
 - **Device compute scaling:** Probe host CPU/RAM and size `serial-safe` vs `isolated-work` concurrency via [docs/agents/compute-scaling.md](docs/agents/compute-scaling.md) before multi-variant replays, sweeps, or `K=3` guardrails.

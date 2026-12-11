@@ -1,27 +1,21 @@
 ---
 name: progress-updates
-description: Record agent progress across sessions via ROADMAP / current-state / opt-in Work Packets, and compact or archive tracking docs. Use when finishing work, updating checklists, advancing a phase, trimming bloated ROADMAP/current-state/CONTEXT, or deciding what goes in docs/archive/.
+description: Close out shipped PRs/tasks, compact bloated tracking docs, or audit doc drift across ROADMAP.md, docs/agents/current-state.md, and canonical owner docs. Invoke on milestone/PR closeout, phase advance, or doc size bloat.
 ---
 
-# Progress updates
+# Progress Updates
 
-Do not use chat history as source of truth. Read and follow `docs/agents/progress.md`.
+Owner map, budgets, archive rules → [progress.md](../../../docs/agents/progress.md). Ground truth = git + disk, not chat.
 
-## When to use
+## Steps
 
-- Closing a task / checking ROADMAP boxes
-- Updating `current-state` after existence changes
-- Phase advance → Active-Phase Compaction
-- Live tracking docs bloated → compaction / archive
+1. `git diff --name-only` + `git status --short`: list every changed module, config, command, dashboard, research path.
+2. Map each behavior/contract change to its single owner doc (progress.md table); edit that doc in same commit. Pure refactor/test-only: no doc entry.
+3. Compact in place or archive to `docs/archive/` when a routing doc nears budget; leave 1-line pointer.
+4. Delete scratch (`.tmp/agent/`, finished Work Packets, `implementation_plan.md`, `walkthrough.md`); run `bash tests/verify.sh` (includes `tests/check_docs.py`).
 
-## Do
+## Done when
 
-1. Update the right layer (ROADMAP → current-state, plus opt-in Work Packet for handoffs) per the progress.md table.
-2. Apply in-place compaction rules in progress.md (ROADMAP, current-state, CONTEXT).
-3. Archive only per when-to-archive; leave a pointer in the live file.
-4. Never archive live `CONTEXT.md` / `CONTEXT-MAP.md`; never relocate ADRs from `docs/adr/`.
-
-## Don't
-
-- Always-load `progress.md` / archive at session start (lean ritual in `AGENTS.md`)
-- Bury progress in `CONTEXT.md` or `AGENTS.md`
+- Every behavior-changing diff reflected in exactly one owner doc.
+- No milestone prose duplicated across `ROADMAP.md` and `current-state.md`.
+- `bash tests/verify.sh` exits `0`.
