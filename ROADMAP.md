@@ -4,7 +4,7 @@ Active work and pending decisions. Shipped behavior and rollout gaps → [Curren
 
 ## Active work
 
-- **Second-half `2026-27` shadow capture & next-gen search vs `glm_def_l10_sup_k8` ([ADR 0078](docs/adr/0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md), [ADR 0080](docs/adr/0080-champion-glm-def-l10-sup-k8.md)).** Dynamic live `collect` captures `2026-27` shadow receipts and auto-rolls into `2027-28 GW1` strict `ADR 0070` live confirmation; follow-on Layer 1/2/3 candidate search compares against `Confirmed Champion` `glm_def_l10_sup_k8` targeting `2027-28 GW1` finalist freezing. [Current state](docs/agents/current-state.md#active-now) · [Qualification note](docs/research/schedule-glm-s1-2025-26/schedule-glm-s1-2025-26.md)
+- **Second-half `2026-27` shadow capture & next-gen search vs `glm_def_l10_sup_k8` ([ADR 0078](docs/adr/0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md), [ADR 0080](docs/adr/0080-champion-glm-def-l10-sup-k8.md)).** Dynamic live `collect` captures `2026-27` shadow receipts and auto-rolls into `2027-28 GW1` strict `ADR 0070` live confirmation; follow-on Layer 1/2/3 candidate search compares against `Confirmed Champion` `glm_def_l10_sup_k8` targeting `2027-28 GW1` finalist freezing. [[Wayfinder Map] Blended Goal-rate GLM candidate](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/336) evaluation is complete: S-1 rejected the exact mechanism (dead through `2027-12-12`), Champion unchanged ([qualification dossier](docs/research/goals-rate-blend-glm/ideas/goals-rate-blend-glm.md)). [Current state](docs/agents/current-state.md#active-now) · [Qualification note](docs/research/schedule-glm-s1-2025-26/schedule-glm-s1-2025-26.md)
 
 ## Deferred work
 
