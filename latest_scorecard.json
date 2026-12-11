@@ -2,13 +2,13 @@
   "active_exclusions": [],
   "bundle_hash": null,
   "checkpoint_action": null,
-  "checkpoint_gw": 0,
+  "checkpoint_gw": 15,
   "confirmed_champion": "bundle_310_all3",
   "cumulative_net_points": {},
   "evaluator_code_hash": "6f43164d9d6d2985bed75fcb850e3e31381aa1be89e985491c43acdeca854f69",
   "first_blocked_gw": 1,
   "gap_status": "transient_gap",
-  "generated_at": "2026-12-10T09:20:37.626866+00:00",
+  "generated_at": "2026-12-11T03:12:19.508290+00:00",
   "model_runtime_bindings": {
     "bundle_310_all3": {
       "class_qualname": "Bundle310All3Model",
@@ -31,10 +31,10 @@
   "producer_git_sha": "3d560439eea7f160435d66c02ef59261c5401b52",
   "provisional_active": "glm_def_l10_sup_k8",
   "reason_codes": [
-    "missing_season_admissions:2026-27"
+    "missing_gw:1"
   ],
   "schema_version": 1,
-  "scorecard_hash": "51de059ed093d8ab31b2103155cce2bbec11bbbf6d89ef70b4c2cd3d585544ce",
+  "scorecard_hash": "1f0dea826c11e9281e5e435a19e562fa671398590384d293ed5399fb204bb2d1",
   "season": "2026-27",
   "serving_model_closure_hash": "dcad047b7b0cbd450b3e293c5c608db54a687ba55feca0f74df1233ef33956d4",
   "settled_through_gw": 0,
