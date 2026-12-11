@@ -1,6 +1,6 @@
 """FPL scoring matrix: maps Event Components x Position to fantasy points.
 
-Pure stdlib, no I/O. See ADR-0003 and CONTEXT.md for vocabulary and intent.
+Pure stdlib, no I/O. See ADR-0003 and CONTEXT-MAP.md for vocabulary and intent.
 """
 
 import math

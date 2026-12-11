@@ -322,12 +322,14 @@ def test_generate_prompt_tracks_solver_options_and_sealed_holdout(monkeypatch: p
     assert "2026-27 GW6+ is sealed" not in md
 
 
-def test_context_md_defines_candidate_ledger_and_dead_lever_terms() -> None:
-    context_text = (REPO_ROOT / "CONTEXT.md").read_text(encoding="utf-8")
-    assert "**Candidate Ledger**:" in context_text
-    assert "**Dead Lever**:" in context_text
-    assert "**Revisit Period**:" in context_text
-    assert "**Ledger Screen**:" in context_text
+def test_glossary_defines_candidate_ledger_and_dead_lever_terms() -> None:
+    context_map = (REPO_ROOT / "CONTEXT-MAP.md").read_text(encoding="utf-8")
+    assert "docs/glossary/evaluation-and-research.md" in context_map
+    glossary_text = (REPO_ROOT / "docs" / "glossary" / "evaluation-and-research.md").read_text(encoding="utf-8")
+    assert "**Candidate Ledger**:" in glossary_text
+    assert "**Dead Lever**:" in glossary_text
+    assert "**Revisit Period**:" in glossary_text
+    assert "**Ledger Screen**:" in glossary_text
 
 
 

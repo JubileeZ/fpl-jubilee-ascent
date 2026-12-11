@@ -29,6 +29,6 @@ def test_live_research_root_has_no_loose_notes() -> None:
     loose = [
         child.name
         for child in live.iterdir()
-        if child.is_file() and child.name != "INDEX.md" and not child.name.startswith(".")
+        if child.is_file() and child.name not in {"INDEX.md", "EVAL-CANON.md"} and not child.name.startswith(".")
     ]
     assert loose == [], f"live notes belong in docs/research/<topic-slug>/; loose files: {loose}"
