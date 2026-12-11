@@ -1,0 +1,163 @@
+{
+  "artifacts_sha256": {
+    "candidate_paired_scores.csv": "b84a22c5e53f650bacc4b10a4e3dccbadfc0dc47ad3acc02a8687ee5c44954db",
+    "champion_rolling_scores.csv": "caca030f09041e67f22730e9f19f87b32e1a3e231bae7b554b2ee2ff0ed093df",
+    "common_state_weekly_scores.csv": "7d3825c7ead4eea97198b79ac519532f6ab0d90a913ec440e7aaecefb3b8a8ea",
+    "guard_margins.json": "7fd7447836230a07a1e8d5910b3354a65b814745f01a70c9c12a2c4f1ca0d9b6",
+    "paired_summary.json": "eeb194c53dea61cd06551eacd4f21d92a33f33a8effb35a5fdcb06523195cd20",
+    "prefix_parity.csv": "85d4999fb2b50fe263502feba8f9256ce4661490147bfd34d5e2955ba09dede0",
+    "projection_effects.json": "cbca2d5e8fc33f939b843f3ae58e7a6221c59b080dc6ae102d35590742102a92",
+    "projection_guards.csv": "b086ce58ff21a6b9b11894b5cb41ca541bd2c62550a6e71fa9e1fde3cad11992",
+    "summary.json": "52ee362ab23f03d2548be15d667c71fb720a25916cfbd9241cd4825bf2be0c7d"
+  },
+  "commands": [
+    "historical_replay_inputs.stage_s1_inputs(work) \u2014 staged 38 pinned origins and SHA-verified all fixture snapshots",
+    "python docs/research/candidate-ideation/run_s1_replay.py --work .tmp/agent/explore-candidate/goal_rate_blend_glm/s1 --mode rolling",
+    "python docs/research/candidate-ideation/run_s1_replay.py --work .tmp/agent/explore-candidate/goal_rate_blend_glm/s1 --prototype docs/research/goals-rate-blend-glm/prototypes/goal_rate_blend_glm/prototypes.py --variant goal_rate_blend_l10 --reviewed-sha256 512d314026bace17639d0a1c1981d88cef47526b0e776c9e9627b22c74b05ae3 --mode paired --champion-dir .tmp/agent/explore-candidate/goal_rate_blend_glm/s1/replays/glm_def_l10_sup_k8-gw01-38-5f659252-f179dbd7",
+    "python docs/research/candidate-ideation/audit_historical_prefix.py --champion <Champion replay> --candidate <paired replay> --prototype <frozen prototype> --reviewed-sha256 512d314026bace17639d0a1c1981d88cef47526b0e776c9e9627b22c74b05ae3 --out evidence/s1/prefix_parity.csv",
+    "python docs/research/layer1-champion-afk-310/audit_projection_effects.py --champion <Champion replay> --candidate <paired replay> --variant goal_rate_blend_l10 --out evidence/s1/projection_effects.json",
+    "python docs/research/candidate-ideation/compare_historical_replays.py --champion <Champion replay> --paired-candidate <paired replay> --out evidence/s1 --season 2025-26",
+    "python docs/research/non-minutes-legacy-retest/export_development_weekly_scores.py --champion <Champion replay> --candidate <paired replay> --out evidence/s1/common_state_weekly_scores.csv",
+    "backtesting.evidence_statistics.run_kendall_pw_hac_test(weekly.candidate_blend50 - weekly.champion_blend50) \u2014 lower-tail harm p-value"
+  ],
+  "compute": {
+    "available_ram_estimate": "~5.2 GiB via vm_stat free+inactive pages; sysctl hw.memsize denied",
+    "max_concurrent_runs": 1,
+    "mode": "serial-safe",
+    "physical_cores": 8,
+    "solver": {
+      "target_gap": 0.0,
+      "threads": 1,
+      "time_limit_seconds": 600
+    },
+    "swap_ins": 0,
+    "swap_outs": 0
+  },
+  "data_quality": {
+    "blank_chip_cells_mean_no_chip": true,
+    "paired_duplicate_gameweeks": 0,
+    "paired_null_cells": 0,
+    "paired_scores_gameweeks": [
+      1,
+      38
+    ],
+    "paired_scores_rows": 38,
+    "prefix_duplicate_rows": 0,
+    "prefix_hash_and_outcome_passes": 14,
+    "prefix_null_cells": 0,
+    "prefix_rows": 14,
+    "weekly_duplicate_gameweeks": 0,
+    "weekly_null_columns": {
+      "chip": 30
+    },
+    "weekly_score_rows": 38
+  },
+  "evidence_date": "2026-12-12",
+  "gates": {
+    "active_season_2026_27": {
+      "status": "sealed",
+      "used": false
+    },
+    "prefix_parity": {
+      "rows_passed": 14,
+      "rows_total": 14,
+      "status": "PASS"
+    },
+    "projection_guards": {
+      "hard_core_pass": 10,
+      "hard_core_total": 10,
+      "micro_event_tail_pass": 5,
+      "micro_event_tail_total": 5,
+      "status": "PASS",
+      "total": 15,
+      "total_pass": 15
+    },
+    "s1_dev": {
+      "meets_mpes": false,
+      "meets_realized_noninferiority": false,
+      "meets_significance": false,
+      "meets_support": true,
+      "reasons": [
+        "blend50 -50.165 < +10.0 MPES",
+        "realized -57.0 < 0.0",
+        "p_sup 0.995965 > 0.10"
+      ],
+      "status": "reject",
+      "support": "22 nonzero delta GWs; required >=6"
+    },
+    "s1_k3": {
+      "reason": "Candidate failed the primary S-1 finalist gate; K=3 applies to eligible finalists.",
+      "status": "not_run"
+    },
+    "s2_historical_filter": {
+      "looks": 0,
+      "reason": "S-1 candidate gate rejected.",
+      "status": "unspent"
+    }
+  },
+  "identity": {
+    "archive_processed_sha256": {
+      "2024-25": {
+        "clubs.parquet": "47025183c50b5a2df7b524b13fea9e06d4e8e6fdb16c54a99e787984a4058b14",
+        "fixtures.parquet": "2341493d57b899c3a32467093745322cb8bffd08b8fc9234bb707fd3b28567c0",
+        "gameweeks.parquet": "00b82d0fbb11a1d545558ac494b2dd2a8b7d7963c91643baab4befa47ab36880",
+        "player_performances.parquet": "ceed6b878a19227aca61379691eb40e891667d91bd4b92e26c9e71eaf54da977",
+        "players.parquet": "76ff58f701b8085b705fe1984567eb76a66128962035ea0de3a29fa3f5dbca6c"
+      },
+      "2025-26": {
+        "clubs.parquet": "e8c2070ee29e1c66571298624c2103ce600478a45472c0d2ce10555eec615b29",
+        "fixtures.parquet": "9821829c8ea43d0e47a926a7d6b5105ef68c18e06b6ebe21a86d457ca8a72d92",
+        "gameweeks.parquet": "289bc77ae1515ea318b64f732305246cbc436972180117e75449efc6d92689d7",
+        "player_performances.parquet": "64db5dc13408f9a315e3e3941b2c7ea08a4aeb60f1d69295a0eb0303e4b72741",
+        "players.parquet": "6f4e1cd553f8cade33411c44cf81f86d53feb616db4293fd7f226ee07ad6bb11"
+      }
+    },
+    "candidate_model_version_hash": "24c9fbc1ba314be14998c30fe922d783d9cb7fdbe6b033037d54fef59ff63c4b",
+    "candidate_source_sha256": "512d314026bace17639d0a1c1981d88cef47526b0e776c9e9627b22c74b05ae3",
+    "champion_model_version_hash": "5f6592529190fb39cadc565c541196cf51644c44071bae348c7d64c09106ae68",
+    "champion_source_sha256": "3e191e2735b56f2981023284d2189e3c3391b99c1add32eec1e3c44abdd753dc",
+    "core_closure_hash": "45deafa86f13828f2fb356d9360996254043e0b5ffefc0a66c5bff613e1269cb",
+    "git_head": "e63f4d026522177d71a0b8165b3f780621a0944b",
+    "protocol_hash": "f179dbd76395130f01e353e6027abe83cc7b300883cf0b1364d41196b9472936",
+    "sha256": {
+      "config/dev_mirror_2025_26_manifest.json": "3c82ff34ba345c0ebf15e10e751dfc8c9b32b4dfeda82df803f2317ab5091f6b",
+      "config/model_selection.json": "f246934ebc54ca0afe3b29880aefc99b087dad5fc44162b758e80e080fffbe71",
+      "config/season_lifecycle.json": "3906eaafaaac412536447b4957c02a4a71dba180cc57c4aae5e861920bb309f5",
+      "docs/research/candidate-ideation/audit_historical_prefix.py": "a0fbffdbc6a4e5fea151bb5c97a0b15def0d2dfd5755a1868dd7302fa940867b",
+      "docs/research/candidate-ideation/compare_historical_replays.py": "59928368ec3e16150cc6f57beb7ef8453ab20430d70985ec0306555aaf85d439",
+      "docs/research/candidate-ideation/run_s1_replay.py": "3a52bb97190bc25e75777b293b6eb140718c3b62bccfc14f5f0379fcf11d9c21",
+      "docs/research/candidate-ideation/s1_historical_fixture_sources.csv": "1c37cb02115aac62cca67cff4d520aed4b24cae4f5e0540a5305a2eba41a60e6",
+      "docs/research/goals-rate-blend-glm/prototypes/goal_rate_blend_glm/prototypes.py": "512d314026bace17639d0a1c1981d88cef47526b0e776c9e9627b22c74b05ae3",
+      "docs/research/layer1-champion-afk-310/audit_projection_effects.py": "dee93934eef57329d56f458467fd8b9ac2b979fe4146d2f2f0725e354e851cfe",
+      "docs/research/non-minutes-legacy-retest/export_development_weekly_scores.py": "194c9392c282b0e1f919b6717092a70340e897d4e22ce9295b9461e4f710f576",
+      "models/glm_def_l10_sup_k8.py": "3e191e2735b56f2981023284d2189e3c3391b99c1add32eec1e3c44abdd753dc",
+      "uv.lock": "aaf0f9b50574ffe6d933c7ec2a8ce695defb62fe8af3d138796d928b064f4808"
+    }
+  },
+  "ledger_status": "dead",
+  "metrics": {
+    "hac_df": 37.0,
+    "hac_mean_weekly_delta_blend50": -1.3201315789473687,
+    "hac_one_sided_lower_95": -2.115484234553592,
+    "hac_p_harm_blend50": 0.00403471672097379,
+    "hac_p_sup_blend50": 0.9959652832790262,
+    "hac_standard_error": 0.4714336219210871,
+    "hac_t_statistic": -2.800249107324688,
+    "nonzero_delta_gws_blend50": 22,
+    "sum_delta_blend50": -50.165,
+    "sum_delta_hgw_decayed_blend50": -33.8799101473515,
+    "sum_delta_process": -43.33,
+    "sum_delta_realized": -57.0
+  },
+  "revisit_after": "2027-12-12",
+  "schema_version": 1,
+  "scope": {
+    "candidate": "goal_rate_blend_l10",
+    "champion": "glm_def_l10_sup_k8",
+    "estimand": "1-GW Common-State Paired Decision Value; weekly 50/50 Blend50 primary, Realized co-check",
+    "gameweeks": "GW1-38",
+    "season": "2025-26",
+    "season_role": "S-1 development"
+  },
+  "verdict": "fail"
+}
