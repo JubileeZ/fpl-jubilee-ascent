@@ -11,6 +11,7 @@ Shipped behavior, active constraints, and open gaps. Next work → [Roadmap](../
 
 ## Open gaps
 
+- **Blended Goal-rate GLM candidate.** Handoff map #336; prototype task #337 is open after an incomplete draft failed static audit. Qualification task #338 is conditional on prototype review. No historical evaluation has run. [Research dossier](../research/goals-rate-blend-glm/ideas/goals-rate-blend-glm.md)
 - **Checkpoint replay evidence (`2026-27` vs `2027-28`).** `2026-27` lacks authentic `GW1–10` v2 receipts (`#191`) and froze `79c76678` `traces: {}`; second-half live captures support shadow diagnostics only, while `bootstrap-s1-baseline` unlocks full `2027-28 GW1 -> GW15` strict confirmation. [Operator workflow](../testing/operator-workflow.md) · [Issue #191](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/191)
 - **Checkpoint scheduling.** Collector supports scheduled collection when enabled. Replay and adoption requests remain manual. [Collector workflow](../../.github/workflows/validation-collector.yml) · [Request workflow](../../.github/workflows/champion-adoption-request.yml)
 - **Rollover.** GW38 carryover rule for an ahead but unconfirmed finalist undecided. 2027-28 native SeasonRules alignment and protocol hash pending official rules. [Season rollover decision](../adr/0069-annual-rolling-validation-and-dual-tier-promotion.md)
