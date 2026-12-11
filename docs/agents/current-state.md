@@ -11,7 +11,6 @@ Shipped behavior, active constraints, and open gaps. Next work → [Roadmap](../
 
 ## Open gaps
 
-- **Blended Goal-rate GLM candidate.** Handoff map #336; prototype task #337 closed (`goal_rate_blend_l10` SHA-256 `512d314026bace17639d0a1c1981d88cef47526b0e776c9e9627b22c74b05ae3`, `AUDIT PASS`, `10/10` seam tests, dual Round-1 reviews `PASS`). Qualification task #338 is unblocked; no historical evaluation has run. [Research dossier](../research/goals-rate-blend-glm/ideas/goals-rate-blend-glm.md)
 - **Checkpoint replay evidence (`2026-27` vs `2027-28`).** `2026-27` lacks authentic `GW1–10` v2 receipts (`#191`) and froze `79c76678` `traces: {}`; second-half live captures support shadow diagnostics only, while `bootstrap-s1-baseline` unlocks full `2027-28 GW1 -> GW15` strict confirmation. [Operator workflow](../testing/operator-workflow.md) · [Issue #191](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/191)
 - **Checkpoint scheduling.** Collector supports scheduled collection when enabled. Replay and adoption requests remain manual. [Collector workflow](../../.github/workflows/validation-collector.yml) · [Request workflow](../../.github/workflows/champion-adoption-request.yml)
 - **Rollover.** GW38 carryover rule for an ahead but unconfirmed finalist undecided. 2027-28 native SeasonRules alignment and protocol hash pending official rules. [Season rollover decision](../adr/0069-annual-rolling-validation-and-dual-tier-promotion.md)
@@ -31,6 +30,7 @@ Shipped behavior, active constraints, and open gaps. Next work → [Roadmap](../
 
 - **Completed work** — [Roadmap evidence](../../ROADMAP.md#completed-milestones-and-evidence) · [Historical session logs](../archive/2026-11-18-session-history.md)
 - **Candidate outcomes** — [Current ledger dispositions](../research/candidate-ledger/candidate_ledger.csv) · [Pre-slate search](../research/candidate-ideation/pre-slate-search-2026-11-21.md) · [Learned score](../research/candidate-ideation/component-score-head.md) · [Static attack](../research/candidate-ideation/static-attack-qualification.md) · [EXT-38](../research/candidate-ideation/ext38-deadline-backtest.md) · [EXT-39](../research/candidate-ideation/ideas/EXT-39-lagged-bps-and-ict-signal-check.md) · [Schedule bias diagnostic](../research/schedule-strength-bias-2025-26/schedule-strength-bias-2025-26.md) · [Schedule GLM/Option B S-1](../research/schedule-glm-s1-2025-26/schedule-glm-s1-2025-26.md)
+- **Blended Goal-rate GLM outcome.** S-1 2025-26 demonstrated regression (`Δ_blend50 -50.165`, HAC `p_harm=0.0040`); exact mechanism dead until 2027-12-12; S-2 unspent; Champion unchanged. [Dossier and evidence](../research/goals-rate-blend-glm/ideas/goals-rate-blend-glm.md)
 - **Commands and verification** — [README](../../README.md) · [Agent commands](../../AGENTS.md) · [Testing guide](../testing/README.md) · [Model catalog](../model_name.md) · [Documentation map](../README.md)
 
 Windows stdout — use `configure_utf8_stdio()` for non-ASCII CLI text. Test subprocesses — use `sys.executable`; preserve pytest `pythonpath = ["."]`.
