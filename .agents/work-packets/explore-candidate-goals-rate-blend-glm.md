@@ -1,17 +1,17 @@
 # Active Task: Goals blended-rate GLM candidate
 
-- **Status:** Paused for handoff
+- **Status:** In progress — prototype frozen/reviewed (`#337` closed); ready for `#338` `S-1` qualification
 - **Objective:** Finish, independently review, and qualify the frozen blended Goal-rate GLM candidate; record pass/no-win without changing Champion.
 - **Acceptance:** Prototype audit and both reviews pass; current S-1 evaluation and applicable K=3/guards complete; any S-2 look is single and untuned; ledger/evidence recorded.
-- **Issue/Ticket:** [Wayfinder Map #336](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/336); [prototype task #337](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/337); [qualification task #338](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/338)
+- **Issue/Ticket:** [Wayfinder Map #336](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/336); [prototype task #337](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/337) (`closed`); [qualification task #338](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/338) (`open`)
 
 ## Work Packet (SFDBN)
 
-- **Status:** Paused for handoff; isolated prototype is incomplete and unreviewed
-- **Files:** `docs/research/goals-rate-blend-glm/ideas/goals-rate-blend-glm.md`; `docs/research/goals-rate-blend-glm/prototypes/goal_rate_blend_glm/prototypes.py`; `docs/research/goals-rate-blend-glm/wayfinder-tickets.json`
-- **Decisions:** One fixed lambda-10 pooled Ridge Poisson quasi-GLM; 50/50 realized Goals + official xG target; retain shrunk xG and finishing priors; position-by-threat and position-by-minute-band effects; average across existing minute states; replace OOP threat uplift and EXT38 correction; update Goals through Assist-equivalent projection seam and rebuild BPS/bonus.
-- **Blocked:** Static audit fails because the prototype reads terminal `penalties_order` and omits declared inputs from `FEATURES`. Unused imports found by the first delivery-gate run were removed; no focused test, review, or historical evaluation has run. Pre-existing Season Archive edits and untracked `docs/issues/` are user data and must remain untouched/uncommitted.
-- **Next:** Resume ticket #337. Resolve penalty isolation without silently changing the frozen design; complete the feature manifest and Ruff cleanup; add focused seam checks; pass audit; obtain Spec/Math and Standards/Architecture reviews. Only then start ticket #338 and S-1 qualification.
+- **Status:** In progress — prototype frozen/reviewed; ready for `#338` `S-1` qualification
+- **Files:** `docs/research/goals-rate-blend-glm/ideas/goals-rate-blend-glm.md`; `docs/research/goals-rate-blend-glm/prototypes/goal_rate_blend_glm/prototypes.py`; `tests/test_goal_rate_blend_glm_prototype.py`; `docs/research/goals-rate-blend-glm/wayfinder-tickets.json`
+- **Decisions:** Fixed lambda-10 pooled Ridge Poisson quasi-GLM; 50/50 realized Goals + official xG target; retain shrunk xG and finishing priors; position-by-threat and position-by-minute-band effects; average across existing minute states; replace OOP threat uplift and EXT38 correction; preserve 0.15 xG/90 penalty isolation without reading terminal `penalties_order` by delegating through `super()._project_event_components` via `row_scaled["attack_multiplier"]`; frozen prototype SHA-256 `512d314026bace17639d0a1c1981d88cef47526b0e776c9e9627b22c74b05ae3`.
+- **Blocked:** None. Pre-existing Season Archive edits (`data/archive/2026-27/`) and untracked `docs/issues/` are user data and remain untouched/uncommitted.
+- **Next:** Start Ticket `#338`: run ADR 0074 `S-1` paired evaluation on `2025-26` vs `glm_def_l10_sup_k8` (prefix/parity, 10/5 guards, `K=3`; `serial-safe` single replay).
 
 ## Human Queue
 
@@ -21,8 +21,8 @@
 
 - [x] Ground: confirm Champion, seasons, repository state, and prior ledger rows
 - [x] Freeze one candidate specification
-- [ ] Complete prototype with TDD at the agreed public seam (draft exists; audit currently fails)
-- [ ] Obtain both independent review passes; remediate findings
+- [x] Complete prototype with TDD at the agreed public seam (`10/10` seam tests, `AUDIT PASS`, Ruff/Pyright clean)
+- [x] Obtain both independent review passes; remediate findings (Round-1 `PASS` on both Spec/Math and Standards/Arch)
 - [ ] Run static audit and ADR 0074 S-1/K=3 qualification; record exact verdict
 - [ ] If S-1 qualifies, register and execute one untuned S-2 filter look
 - [ ] Record evidence, update candidate ledger, and complete or pause at Human Queue
@@ -33,6 +33,5 @@
 - `S-1` development: `2025-26`; `S-2` historical filter: `2024-25`; `S` active validation `2026-27` remains sealed.
 - Legacy `smoke.py` result has diagnostic-only authority.
 - Host probe: 8 physical cores; estimated available memory ~5.2 GiB from 16-KiB `vm_stat` pages; `serial-safe`, one concurrent replay. `psutil` unavailable in the local uv env; `sysctl hw.memsize` denied. Swap-ins/outs were zero.
-- Static audit command: `PYTHONPATH=. UV_CACHE_DIR=/private/tmp/uv-cache-goal-rate uv run --offline python .agents/skills/explore-candidate/smoke.py docs/research/goals-rate-blend-glm/prototypes/goal_rate_blend_glm/prototypes.py --audit_only`. Failing findings: `penalties_order` is terminal; manifest omits `base_rate`, `club`, `duration_band`, `home`, `opp_def`, `position`, `residual`, `team_att`, `threat_rate`, and `y`.
-- First delivery-gate run stopped at Ruff for unused `math` and `cast` imports. After removing them, `bash tests/verify.sh` passed (30 checks; includes Ruff and near-term projection parity).
-- **Next:** Complete and review the prototype before any S-1 work; keep production model files untouched until the candidate clears the required development path.
+- Prototype review (`#337`): `smoke.py --audit_only` `AUDIT PASS`; `pytest tests/test_goal_rate_blend_glm_prototype.py` `10/10 PASS`; `ruff check .` clean; `pyright` `0` errors; frozen SHA-256 `512d314026bace17639d0a1c1981d88cef47526b0e776c9e9627b22c74b05ae3`; Spec/Math + Standards/Arch Round-1 `PASS`.
+- **Next:** Start Ticket `#338` (`S-1` qualification); keep production model files untouched until candidate clears required development path.
