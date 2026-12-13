@@ -244,7 +244,13 @@ def test_native_and_live_solver_interior_ramp_objective_parity(tmp_path: Path) -
         secs=5,
         verbose=False,
     )
-    live_opts = apply_scenario_arm(live_opts, ARM_STRATEGIC, horizon=1)
+    replay_equiv = {
+        "starter_xmins_penalty": 10.0,
+        "bench_cover_min": 12,
+        "bench_cover_mode": "legacy_15",
+        "include_gk_starter_risk": False,
+    }
+    live_opts = apply_scenario_arm(live_opts, ARM_STRATEGIC, horizon=1, strategic_options=replay_equiv)
     my_data = build_my_data_from_parent_state(live_opts["parent_state"], processed)
     live_sol = solve_multi_period_fpl(prep_data(my_data, live_opts), live_opts)[0]
 
@@ -254,7 +260,12 @@ def test_native_and_live_solver_interior_ramp_objective_parity(tmp_path: Path) -
     # Native objective = total_xp (plus bench weights + spare FT delta - penalty), verify penalty offset vs ramp_width=0.0 matches live
     nat_bin_opts = {**nat_opts, "xmins_ramp_width": 0.0}
     _, nat_bin_cert = native_strategic_solve(state, 1, forecasts, nat_bin_opts)
-    live_bin_opts = apply_scenario_arm(live_opts, ARM_STRATEGIC, horizon=1, strategic_options={"xmins_ramp_width": 0.0})
+    live_bin_opts = apply_scenario_arm(
+        live_opts,
+        ARM_STRATEGIC,
+        horizon=1,
+        strategic_options={**replay_equiv, "xmins_ramp_width": 0.0},
+    )
     live_bin_sol = solve_multi_period_fpl(prep_data(my_data, live_bin_opts), live_bin_opts)[0]
     assert (nat_cert.objective - nat_bin_cert.objective) == pytest.approx(
         live_sol["score"] - live_bin_sol["score"], abs=1e-4

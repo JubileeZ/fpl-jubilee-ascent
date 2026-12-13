@@ -155,6 +155,7 @@ def test_planner_service_dual_tier_digest_request_and_switch(
     from dashboard.planner_service import PlannerPaths, make_solve_request, solver_options, source_digest
     from models.selection import ModelSelection, save_model_selection
     from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS
+    from solver.scenarios import DEFAULT_STRATEGIC_OPTIONS
 
     sel_path = tmp_path / "model_selection.json"
     save_model_selection(
@@ -196,6 +197,9 @@ def test_planner_service_dual_tier_digest_request_and_switch(
     assert d1 != d2
     with monkeypatch.context() as policy_patch:
         policy_patch.setitem(DEFAULT_LIVE_FT_OPTIONS, "ft_use_penalty", 0.4)
+        assert source_digest(paths) != d2
+    with monkeypatch.context() as strat_patch:
+        strat_patch.setitem(DEFAULT_STRATEGIC_OPTIONS, "starter_xmins_penalty", 10.0)
         assert source_digest(paths) != d2
 
     planner = Planner(data)

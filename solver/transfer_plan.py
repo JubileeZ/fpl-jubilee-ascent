@@ -170,6 +170,7 @@ def format_strategic_audit_lines(audit: Mapping[str, Any] | None) -> list[str]:
     sub_floor = audit.get("sub_floor_starters") or []
     floor_val = float(params.get("starter_xmins_floor", 65.0))
     ramp_w = float(params.get("xmins_ramp_width", 0.0) or 0.0)
+    gk_risk_note = "; incl. starting GK" if params.get("include_gk_starter_risk") else ""
     if sub_floor:
         details = ", ".join(
             f"GW{e.get('gw')} {e.get('name', 'Player')} ({e.get('xmins', 0):.0f}m"
@@ -181,42 +182,64 @@ def format_strategic_audit_lines(audit: Mapping[str, Any] | None) -> list[str]:
     elif ramp_w > 0.0:
         lines.append(
             f"• Starter xMins Floor: Passed (all starters ≥ {floor_val:.0f}m; "
-            f"[{max(0.0, floor_val - ramp_w):.0f}m, {floor_val:.0f}m] ramp)"
+            f"[{max(0.0, floor_val - ramp_w):.0f}m, {floor_val:.0f}m] ramp{gk_risk_note})"
         )
     else:
-        lines.append(f"• Starter xMins Floor: Passed (all starters ≥ {floor_val:.0f}m)")
+        lines.append(f"• Starter xMins Floor: Passed (all starters ≥ {floor_val:.0f}m{gk_risk_note})")
 
     bench_short = audit.get("bench_cover_shortfalls") or []
+    bcover_mode = str(params.get("bench_cover_mode") or "legacy_15")
+    default_target = 12 if bcover_mode == "legacy_15" else 11
+    bcover_target = int(params.get("bench_cover_min", default_target))
     bcover_xmins = float(params.get("bench_cover_xmins", 65.0))
     if bench_short:
-        details = ", ".join(
-            f"GW{e.get('gw')} ({e.get('nailed_count', 0)}/{e.get('target', 12)}"
-            + (f", eff {float(e['effective_cover']):.2f}/{e.get('target', 12)}" if e.get("effective_cover") is not None else "")
-            + ")"
-            for e in bench_short
-        )
-        lines.append(f"• First-Bench Cover: Shortfall incurred ({details})")
+        details_parts = []
+        for e in bench_short:
+            target = e.get("target", bcover_target)
+            part = f"GW{e.get('gw')} ({e.get('nailed_count', 0)}/{target}"
+            if e.get("effective_cover") is not None:
+                part += f", eff {float(e['effective_cover']):.2f}/{target}"
+            pos_gaps = e.get("pos_shortfalls")
+            if isinstance(pos_gaps, dict) and pos_gaps:
+                gap_str = ", ".join(f"{k} -{float(v):.2f}" for k, v in pos_gaps.items())
+                part += f"; {gap_str}"
+            part += ")"
+            details_parts.append(part)
+        lines.append(f"• First-Bench Cover: Shortfall incurred ({', '.join(details_parts)})")
+    elif bcover_mode == "outfield_unified":
+        if ramp_w > 0.0:
+            lines.append(
+                f"• First-Bench Cover: Met (≥{bcover_target} outfield effective cover & DEF≥4/MID≥3/FWD≥2 on "
+                f"[{max(0.0, bcover_xmins - ramp_w):.0f}m, {bcover_xmins:.0f}m] ramp; GKP excluded)"
+            )
+        else:
+            lines.append(
+                f"• First-Bench Cover: Met (≥{bcover_target} outfield players projected ≥{bcover_xmins:.0f}m & "
+                "DEF≥4/MID≥3/FWD≥2; GKP excluded)"
+            )
     elif ramp_w > 0.0:
         lines.append(
-            f"• First-Bench Cover: Met (≥{params.get('bench_cover_min', 12)} effective cover on "
+            f"• First-Bench Cover: Met (≥{bcover_target} effective cover on "
             f"[{max(0.0, bcover_xmins - ramp_w):.0f}m, {bcover_xmins:.0f}m] ramp)"
         )
     else:
-        lines.append(f"• First-Bench Cover: Met (≥{params.get('bench_cover_min', 12)} players projected ≥{bcover_xmins:.0f}m)")
+        lines.append(f"• First-Bench Cover: Met (≥{bcover_target} players projected ≥{bcover_xmins:.0f}m)")
 
     def_stacks = audit.get("def_stack_breaches") or []
     if def_stacks:
         details = ", ".join(f"GW{e.get('gw')} {e.get('club', 'Club')} ({e.get('count', 0)}>{e.get('cap', 2)})" for e in def_stacks)
         lines.append(f"• Defensive Stack Cap: Stack breach incurred ({details})")
     else:
-        lines.append(f"• Defensive Stack Cap: Met (max {params.get('def_stack_cap', 2)} DEF/GKP starters per Club)")
+        fh_note = "; waived on FH" if params.get("fh_waive_def_stack") else ""
+        lines.append(f"• Defensive Stack Cap: Met (max {params.get('def_stack_cap', 2)} DEF/GKP starters per Club{fh_note})")
 
     gk_tr = audit.get("gk_transfers_penalized") or []
     if gk_tr:
         details = ", ".join(f"GW{e.get('gw')} {e.get('name', 'GK')}" for e in gk_tr)
         lines.append(f"• GK Transfer Friction: GK transfers penalized ({details})")
     else:
-        lines.append("• GK Transfer Friction: Met (0 lateral GK transfers penalized)")
+        waive_note = "; waived on next GW: owned GK < floor" if params.get("gk_waived_next_gw") else ""
+        lines.append(f"• GK Transfer Friction: Met (0 lateral GK transfers penalized{waive_note})")
 
     total_slack = float(audit.get("total_slack_penalty") or 0.0)
     lines.append(f"• Net Strategic Variance Slack Penalties: {total_slack:.2f} pts")

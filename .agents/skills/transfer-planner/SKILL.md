@@ -179,13 +179,13 @@ Resolve default parameters:
 - **Target Gameweek**: First open deadline GW (`deadline_time > now_utc`, e.g. GW12).
 - **Default Planning Horizon**: 10 Gameweeks (recommended: ≤ 12 Gameweeks; hard cap: 19 Gameweeks).
   - *Long-horizon warning*: If `horizon > 12`, advise user that solving beyond 12 GWs up to the 19-GW half-season hard cap should use `--gap 0.002` (0.2%) to prevent prolonged branch-and-bound runtimes on large formulations.
-- **Solver Mode**: Strategic (`--arm strategic`, default).
-  - *Strategic Variance Controls* (display **effective horizon-scaled** values for the selected `horizon` and `decay_base=0.85` per ADR 0065, where `scale = sum(0.85^k, k=0..H-1) / sum(0.85^k, k=0..4)`, e.g. `1.4437x` at `H=10`):
-    - Effective paid hit hurdle: `4.0 + 1.8 * scale` net xP over free transfer (`6.60 xP` at `H=10`; base `1.8 pt` at `H=5`).
-    - Starter xMins floor: `65.0` mins (infeasibility-guarded `−10.0 pt`/starter penalty).
-    - 1st bench cover: `65.0` xMins floor (`min 12` Players with `>= 65` xMins, `−1.5 pt` penalty).
-    - Defensive stack cap: Max `2` starting DEF + GK from same Club (`−1.2 pt` penalty).
-    - Effective GK transfer friction: `1.5 * scale` pt penalty (`2.17 pt` at `H=10`; waived on WC and FH).
+- **Solver Mode**: Strategic (`--arm strategic`, default, `weekly_hit_limit=2`).
+  - *Strategic Variance Controls* (ADR 0081 `F3` defaults; display **effective horizon-scaled** values for the selected `horizon` and `decay_base=0.85` per ADR 0065, where `scale = sum(0.85^k, k=0..H-1) / sum(0.85^k, k=0..4)`, e.g. `1.4437x` at `H=10`):
+    - Effective paid hit hurdle: `4.0 + 1.8 * scale` net xP over free transfer (`6.60 xP` at `H=10`; base `1.8 pt` at `H=5`, max `2` hits/GW on Strategic).
+    - Starter xMins risk ramp: `65.0` floor (`[35m, 65m]` ramp, `−4.0 pt`/starter incl. starting GK).
+    - Injury / bench cover (`outfield_unified`): `>= 11` outfield effective cover (`>= 65` xMins) + `DEF>=4, MID>=3, FWD>=2` (`−1.5 pt` unified slack; GKP excluded; waived on BB; `light_outfield` `0.5 pt` on FH).
+    - Defensive stack cap: Max `2` starting DEF + GK from same Club (`−1.2 pt` penalty; waived on FH).
+    - Effective GK transfer friction: `1.5 * scale` pt penalty (`2.17 pt` at `H=10`; waived on WC, FH, and `next_gw` when max owned GK `< 65m`).
 - **Default Solver Gap**: 0.0 (exact mathematical optimum).
 - **Booked Chips**: Note any specified chips (e.g. Free Hit on GW14).
 
@@ -195,8 +195,8 @@ Present consolidated preflight card to user:
 📋 **Transfer Solver Preflight**:
 • Target Gameweek: GW{target_gw} (First Open Deadline: {deadline})
 • Horizon: {horizon} Gameweeks (GW{target_gw}–GW{target_gw + horizon - 1})
-• Solver Mode: Strategic (`--arm strategic`, default) | Unconstrained | No Hit | 3-Arm Scenarios
-• Effective Strategic Controls (H={horizon}, scale {scale:.2f}x): {effective_hit_hurdle:.1f} xP hit hurdle · 65m starter floor · 65m bench cover · max 2 DEF/GK per Club · {effective_gk_friction:.2f} pt GK friction
+• Solver Mode: Strategic (`--arm strategic`, default, hit limit 2) | Unconstrained | No Hit | 3-Arm Scenarios
+• Effective Strategic Controls (H={horizon}, scale {scale:.2f}x): {effective_hit_hurdle:.1f} xP hit hurdle · 65m starter ramp (4.0 pt incl. GK) · outfield >=11 & DEF>=4/MID>=3/FWD>=2 cover · max 2 DEF/GK per Club (FH waived) · {effective_gk_friction:.2f} pt GK friction (injured-GK waived)
 • Minutes Stack: Layer 1 (Weekly Preflight: {effective_model} · {selection_reason} · {freshness_status}) + Layer 2 ({External CSV | None}) + Layer 3 (Broad Pool Shield, Squad Minutes Audit & Confirmed Curves)
 • Market review: {Confirmed Champion scouting model} · {GKP/DEF/MID/FWD counts} · {current → proposed xMins, fixture, source} · {material unresolved roles}
 • Settled Prefix: Local GW{latest_settled_gw} · Verified Scorecard GW1..GW{verified_prefix_end_gw} · Scores: {comparable_scores}

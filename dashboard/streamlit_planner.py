@@ -15,7 +15,12 @@ from dashboard.planner_service import (PlannerPaths, import_cached_recommendatio
                                        make_solve_request, player_history, refresh_request,
                                        solve_request, source_digest)
 from models.planner_selection import STALE_CHECKOUT_MESSAGE
-from solver.scenarios import ARM_NAMES, DEFAULT_STRATEGIC_OPTIONS
+from solver.scenarios import (
+    ARM_NAMES,
+    BENCH_COVER_MODES,
+    DEFAULT_STRATEGIC_OPTIONS,
+    FH_BENCH_COVER_MODES,
+)
 from solver.transfer_plan import format_strategic_audit_lines
 from dashboard.presentation import availability, data_age, fixture, utc_time
 
@@ -346,18 +351,25 @@ _STRAT_WIDGET_KEYS = (
     "strat-starter-floor",
     "strat-starter-pen",
     "strat-xmins-ramp-width",
+    "strat-include-gk-risk",
+    "strat-bench-mode",
     "strat-bench-min",
     "strat-bench-xmins",
     "strat-bench-pen",
     "strat-stack-cap",
     "strat-stack-pen",
     "strat-gk-friction",
+    "strat-gk-waive-injured",
+    "strat-bb-waive-cover",
+    "strat-fh-cover-mode",
+    "strat-fh-cover-pen",
+    "strat-fh-waive-stack",
 )
 
 
 def strategic_options_panel(planner: Planner, store: PlanStore | None = None) -> None:
     with st.expander("Strategic Solver Options", key="strategic-options", expanded=False):
-        st.caption("Quantitative variance constraints applied to the Strategic arm.")
+        st.caption("Quantitative variance constraints applied to the Strategic arm (ADR 0081 F3 defaults).")
         strat = dict(DEFAULT_STRATEGIC_OPTIONS)
         strat.update(planner.state.get("strategic_options") or {})
         col1, col2, col3 = st.columns(3)
@@ -381,37 +393,46 @@ def strategic_options_panel(planner: Planner, store: PlanStore | None = None) ->
             "Starter xMins penalty (pts/starter)",
             min_value=0.0,
             max_value=50.0,
-            value=float(strat.get("starter_xmins_penalty", 10.0)),
-            step=1.0,
+            value=float(strat.get("starter_xmins_penalty", 4.0)),
+            step=0.5,
             key="strat-starter-pen",
         )
         col4, col5, col6 = st.columns(3)
-        new_bench_min = col4.number_input(
-            "First-bench cover count (players)",
+        bench_modes = list(BENCH_COVER_MODES)
+        curr_bench_mode = str(strat.get("bench_cover_mode", "outfield_unified")).strip().lower()
+        new_bench_mode = col4.selectbox(
+            "Bench cover mode",
+            options=bench_modes,
+            index=bench_modes.index(curr_bench_mode) if curr_bench_mode in bench_modes else 0,
+            key="strat-bench-mode",
+            help="outfield_unified enforces >=11 outfield & DEF>=4/MID>=3/FWD>=2 (excludes GKPs).",
+        )
+        new_bench_min = col5.number_input(
+            "Outfield / squad cover target (players)",
             min_value=0,
             max_value=15,
-            value=int(strat.get("bench_cover_min", 12)),
+            value=int(strat.get("bench_cover_min", 11)),
             step=1,
             key="strat-bench-min",
         )
-        new_bench_xmins = col5.number_input(
-            "First-bench cover xMins",
+        new_bench_xmins = col6.number_input(
+            "Injury cover xMins threshold",
             min_value=0.0,
             max_value=90.0,
             value=float(strat.get("bench_cover_xmins", 65.0)),
             step=5.0,
             key="strat-bench-xmins",
         )
-        new_bench_pen = col6.number_input(
-            "First-bench cover penalty (pts)",
+        col7, col8, col9 = st.columns(3)
+        new_bench_pen = col7.number_input(
+            "Injury cover penalty (pts)",
             min_value=0.0,
             max_value=10.0,
             value=float(strat.get("bench_cover_penalty", 1.5)),
             step=0.5,
             key="strat-bench-pen",
         )
-        col7, col8, col9 = st.columns(3)
-        new_stack_cap = col7.number_input(
+        new_stack_cap = col8.number_input(
             "Defensive club stack cap",
             min_value=1,
             max_value=5,
@@ -419,7 +440,7 @@ def strategic_options_panel(planner: Planner, store: PlanStore | None = None) ->
             step=1,
             key="strat-stack-cap",
         )
-        new_stack_pen = col8.number_input(
+        new_stack_pen = col9.number_input(
             "Defensive stack penalty (pts)",
             min_value=0.0,
             max_value=10.0,
@@ -427,7 +448,8 @@ def strategic_options_panel(planner: Planner, store: PlanStore | None = None) ->
             step=0.2,
             key="strat-stack-pen",
         )
-        new_gk_friction = col9.number_input(
+        col10, col11, col12 = st.columns(3)
+        new_gk_friction = col10.number_input(
             "GK transfer friction (pts)",
             min_value=0.0,
             max_value=10.0,
@@ -435,8 +457,7 @@ def strategic_options_panel(planner: Planner, store: PlanStore | None = None) ->
             step=0.5,
             key="strat-gk-friction",
         )
-        col10, _, _ = st.columns(3)
-        new_ramp_width = col10.number_input(
+        new_ramp_width = col11.number_input(
             "xMins risk ramp width (m)",
             min_value=0.0,
             max_value=90.0,
@@ -445,17 +466,61 @@ def strategic_options_panel(planner: Planner, store: PlanStore | None = None) ->
             key="strat-xmins-ramp-width",
             help="Linear ramp width below floor (default 30m = [35m, 65m]; 0m = legacy binary step).",
         )
+        fh_modes = list(FH_BENCH_COVER_MODES)
+        curr_fh_mode = str(strat.get("fh_bench_cover_mode", "light_outfield")).strip().lower()
+        new_fh_cover_mode = col12.selectbox(
+            "Free Hit bench cover mode",
+            options=fh_modes,
+            index=fh_modes.index(curr_fh_mode) if curr_fh_mode in fh_modes else 0,
+            key="strat-fh-cover-mode",
+        )
+        col13, col14, col15 = st.columns(3)
+        new_fh_cover_pen = col13.number_input(
+            "Free Hit cover penalty (pts)",
+            min_value=0.0,
+            max_value=10.0,
+            value=float(strat.get("fh_bench_cover_penalty", 0.5)),
+            step=0.1,
+            key="strat-fh-cover-pen",
+        )
+        new_include_gk_risk = col14.checkbox(
+            "Include GK starter risk",
+            value=bool(strat.get("include_gk_starter_risk", True)),
+            key="strat-include-gk-risk",
+        )
+        new_gk_waive_injured = col14.checkbox(
+            "Waive GK friction if injured",
+            value=bool(strat.get("gk_waive_if_injured", True)),
+            key="strat-gk-waive-injured",
+        )
+        new_bb_waive_cover = col15.checkbox(
+            "Waive cover on Bench Boost",
+            value=bool(strat.get("bb_waive_bench_cover", True)),
+            key="strat-bb-waive-cover",
+        )
+        new_fh_waive_stack = col15.checkbox(
+            "Waive defensive stack on Free Hit",
+            value=bool(strat.get("fh_waive_def_stack", True)),
+            key="strat-fh-waive-stack",
+        )
         updated_strat = {
             "hit_friction": float(new_hit_friction),
             "starter_xmins_floor": float(new_starter_floor),
             "starter_xmins_penalty": float(new_starter_pen),
             "xmins_ramp_width": float(new_ramp_width),
+            "include_gk_starter_risk": bool(new_include_gk_risk),
+            "bench_cover_mode": str(new_bench_mode),
             "bench_cover_min": int(new_bench_min),
             "bench_cover_xmins": float(new_bench_xmins),
             "bench_cover_penalty": float(new_bench_pen),
             "def_stack_cap": int(new_stack_cap),
             "def_stack_penalty": float(new_stack_pen),
             "gk_transfer_friction": float(new_gk_friction),
+            "gk_waive_if_injured": bool(new_gk_waive_injured),
+            "bb_waive_bench_cover": bool(new_bb_waive_cover),
+            "fh_bench_cover_mode": str(new_fh_cover_mode),
+            "fh_bench_cover_penalty": float(new_fh_cover_pen),
+            "fh_waive_def_stack": bool(new_fh_waive_stack),
         }
         btn_cols = st.columns(2)
         if btn_cols[0].button("Apply strategic options", key="strat-apply-btn"):
