@@ -37,3 +37,180 @@ async def test_get_jwt_token_fallback_to_playwright(mock_dependencies):
         token = await get_jwt_token()
         assert token == "playwright_token"
         mock_login.assert_called_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("raw_token", ["valid_env_token", "Bearer valid_env_token", "bearer valid_env_token"])
+async def test_get_jwt_token_from_fpl_token_env(mock_dependencies, raw_token: str) -> None:
+    mock_login = AsyncMock(return_value="playwright_token")
+    with patch.dict("os.environ", {"FPL_TOKEN": raw_token}, clear=True), \
+         patch("clients.fpl_auth.async_login", mock_login):
+        from clients.fpl_auth import get_jwt_token
+        token = await get_jwt_token()
+        assert token == "valid_env_token"
+        mock_login.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_get_jwt_token_expired_fpl_token_falls_back_to_cache_and_force_refresh(mock_dependencies) -> None:
+    cache_path = mock_dependencies
+    cache_path.write_text(json.dumps({"token": "valid_cached_token", "cached_at": 100}))
+    mock_login = AsyncMock(return_value="fresh_playwright_token")
+
+    with patch.dict(
+        "os.environ",
+        {"FPL_TOKEN": "expired_token", "FPL_EMAIL": "test@test.com", "FPL_PASSWORD": "pass"},
+        clear=True,
+    ), patch("clients.fpl_auth.async_login", mock_login):
+        from clients.fpl_auth import get_jwt_token
+        assert await get_jwt_token() == "valid_cached_token"
+        mock_login.assert_not_called()
+
+        assert await get_jwt_token(force_refresh=True) == "fresh_playwright_token"
+        mock_login.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_get_jwt_token_whitespace_credentials_raise(mock_dependencies) -> None:
+    with patch.dict("os.environ", {"FPL_EMAIL": "   ", "FPL_PASSWORD": "   "}, clear=True):
+        from clients.fpl_auth import get_jwt_token
+        with pytest.raises(ValueError, match="FPL authentication missing"):
+            await get_jwt_token()
+
+
+@pytest.mark.asyncio
+async def test_launch_chromium_uses_explicit_executable_path(tmp_path) -> None:
+    from clients.fpl_auth import _launch_chromium
+
+    browser_bin = tmp_path / "chrome"
+    browser_bin.write_text("", encoding="utf-8")
+
+    class FakeChromium:
+        def __init__(self) -> None:
+            self.calls: list[dict[str, object]] = []
+
+        async def launch(self, **kwargs: object) -> str:
+            self.calls.append(kwargs)
+            return "explicit-browser"
+
+    class FakePlaywright:
+        def __init__(self) -> None:
+            self.chromium = FakeChromium()
+
+    pw = FakePlaywright()
+    with patch.dict("os.environ", {"PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": str(browser_bin)}, clear=True):
+        result = await _launch_chromium(pw)
+    assert result == "explicit-browser"
+    assert pw.chromium.calls == [{"headless": True, "executable_path": str(browser_bin)}]
+
+
+@pytest.mark.asyncio
+async def test_launch_chromium_missing_explicit_executable_path_raises(tmp_path) -> None:
+    from clients.fpl_auth import _launch_chromium
+
+    missing_bin = tmp_path / "missing-chrome"
+    with patch.dict("os.environ", {"PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": str(missing_bin)}, clear=True):
+        with pytest.raises(FileNotFoundError, match="PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"):
+            await _launch_chromium(object())
+
+
+@pytest.mark.asyncio
+async def test_launch_chromium_falls_back_through_env_which_playwright_and_channel(tmp_path) -> None:
+    from clients.fpl_auth import _launch_chromium
+
+    env_chrome = tmp_path / "env-chrome"
+    which_chrome = tmp_path / "which-chrome"
+    old_shell = tmp_path / "pw" / "chromium_headless_shell-1228" / "chrome-headless-shell-linux64" / "chrome-headless-shell"
+    new_shell = tmp_path / "pw" / "chromium_headless_shell-1255" / "chrome-headless-shell-linux64" / "chrome-headless-shell"
+    for p in (env_chrome, which_chrome, old_shell, new_shell):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("", encoding="utf-8")
+
+    class FakeChromium:
+        def __init__(self, succeed_on: str | None = None) -> None:
+            self.calls: list[dict[str, object]] = []
+            self.succeed_on = succeed_on
+
+        async def launch(self, **kwargs: object) -> str:
+            self.calls.append(kwargs)
+            if "executable_path" not in kwargs and "channel" not in kwargs:
+                raise RuntimeError("BrowserType.launch: Executable doesn't exist at /missing/chrome\nPlease run playwright install")
+            target = kwargs.get("executable_path") or kwargs.get("channel")
+            if target == self.succeed_on:
+                return f"browser:{target}"
+            raise RuntimeError(f"failed:{target}")
+
+    class FakePlaywright:
+        def __init__(self, succeed_on: str | None = None) -> None:
+            self.chromium = FakeChromium(succeed_on=succeed_on)
+
+    # 1) Succeeds via CHROME_EXECUTABLE
+    pw_env = FakePlaywright(succeed_on=str(env_chrome))
+    with patch.dict(
+        "os.environ",
+        {"CHROME_EXECUTABLE": str(env_chrome), "PLAYWRIGHT_BROWSERS_PATH": str(tmp_path / "pw")},
+        clear=True,
+    ), patch("clients.fpl_auth.shutil.which", return_value=None):
+        assert await _launch_chromium(pw_env) == f"browser:{env_chrome}"
+    assert pw_env.chromium.calls == [
+        {"headless": True},
+        {"headless": True, "executable_path": str(env_chrome)},
+    ]
+
+    # 2) Fails CHROME_EXECUTABLE, falls through which -> newest Playwright revision (1255 before 1228)
+    pw_new = FakePlaywright(succeed_on=str(new_shell))
+    with patch.dict(
+        "os.environ",
+        {"CHROME_EXECUTABLE": str(env_chrome), "PLAYWRIGHT_BROWSERS_PATH": str(tmp_path / "pw")},
+        clear=True,
+    ), patch(
+        "clients.fpl_auth.shutil.which",
+        side_effect=lambda name: str(which_chrome) if name == "google-chrome" else None,
+    ):
+        assert await _launch_chromium(pw_new) == f"browser:{new_shell}"
+    assert pw_new.chromium.calls == [
+        {"headless": True},
+        {"headless": True, "executable_path": str(env_chrome)},
+        {"headless": True, "executable_path": str(which_chrome)},
+        {"headless": True, "executable_path": str(new_shell)},
+    ]
+
+    # 3) All executable_path fallbacks fail, succeeds on channel="chrome"
+    pw_chan = FakePlaywright(succeed_on="chrome")
+    with patch.dict("os.environ", {"PLAYWRIGHT_BROWSERS_PATH": str(tmp_path / "pw")}, clear=True), \
+         patch("clients.fpl_auth.shutil.which", return_value=None):
+        assert await _launch_chromium(pw_chan) == "browser:chrome"
+    assert pw_chan.chromium.calls[-1] == {"headless": True, "channel": "chrome"}
+
+    # 4) Everything fails -> re-raises primary missing-browser error
+    pw_fail = FakePlaywright(succeed_on=None)
+    with patch.dict("os.environ", {"PLAYWRIGHT_BROWSERS_PATH": str(tmp_path / "pw")}, clear=True), \
+         patch("clients.fpl_auth.shutil.which", return_value=None):
+        with pytest.raises(RuntimeError, match="Executable doesn't exist"):
+            await _launch_chromium(pw_fail)
+
+
+@pytest.mark.asyncio
+async def test_launch_chromium_reraises_non_missing_browser_error(tmp_path) -> None:
+    from clients.fpl_auth import _launch_chromium
+
+    env_chrome = tmp_path / "env-chrome"
+    env_chrome.write_text("", encoding="utf-8")
+
+    class FakeChromium:
+        def __init__(self) -> None:
+            self.calls: list[dict[str, object]] = []
+
+        async def launch(self, **kwargs: object) -> str:
+            self.calls.append(kwargs)
+            raise RuntimeError("Unexpected sandbox failure")
+
+    class FakePlaywright:
+        def __init__(self) -> None:
+            self.chromium = FakeChromium()
+
+    pw = FakePlaywright()
+    with patch.dict("os.environ", {"CHROME_EXECUTABLE": str(env_chrome)}, clear=True):
+        with pytest.raises(RuntimeError, match="Unexpected sandbox failure"):
+            await _launch_chromium(pw)
+    assert pw.chromium.calls == [{"headless": True}]
