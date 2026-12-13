@@ -460,7 +460,45 @@ def test_direct_data_without_ft_base_preserves_bank_on_gw1_wc(tmp_path: Path) ->
     opts["use_wc"] = [1]
     sol = solve_multi_period_fpl(d_no_base, opts)[0]
     assert round(sol["statistics"][1]["ft"]) == 4
-    assert round(sol["statistics"][1]["ft_after"]) == 4
+    d_leg_no_base = dict(d)
+    d_leg_no_base.pop("ft_base", None)
+    opts_leg = dict(opts)
+    opts_leg["ft_objective_mode"] = "legacy_diff"
+    sol_leg = solve_multi_period_fpl(d_leg_no_base, opts_leg)[0]
+    assert round(sol_leg["statistics"][1]["ft"]) == 1
+
+
+def test_legacy_diff_gw2_paid_hit_discounts_and_stacks_c_use(tmp_path: Path) -> None:
+    extra = [
+        {"id": 101, "name": "MID_ALT", "pos": "M", "pos_id": 3, "team_id": 5, "price": 6.0, "base_pts": 4.0, "xmins": 90.0},
+        {"id": 102, "name": "FWD_ALT", "pos": "F", "pos_id": 4, "team_id": 5, "price": 7.0, "base_pts": 4.0, "xmins": 90.0},
+        {"id": 103, "name": "DEF_ALT", "pos": "D", "pos_id": 2, "team_id": 5, "price": 5.0, "base_pts": 4.0, "xmins": 90.0},
+    ]
+    booked = [
+        {"gw": 2, "transfer_out": 11, "transfer_in": 101},
+        {"gw": 2, "transfer_out": 14, "transfer_in": 102},
+        {"gw": 2, "transfer_out": 6, "transfer_in": 103},
+    ]
+    gamma = 0.85
+
+    d_leg, o_leg = _build_audit_fixture(tmp_path / "gw2_leg", next_gw=1, horizon=2, ft=1, extra_players=extra)
+    o_leg["ft_objective_mode"] = "legacy_diff"
+    o_leg["booked_transfers"] = booked
+    sol_leg = solve_multi_period_fpl(d_leg, o_leg)[0]
+    # GW1 rolls 1->2 (+1.60); GW2 uses 3 transfers (2 FT + 1 hit -4.0) -> 2->1 (-1.60), c_use stacked 3*0.15=0.45, all discounted by gamma^1
+    exp_leg = 60.0 + 1.60 + gamma * (60.0 - 4.0 - 1.60 - 0.45)
+    assert sol_leg["score"] == pytest.approx(exp_leg, abs=1e-6)
+    assert sol_leg["ft_objective_audit"]["c_use_total_raw"] == pytest.approx(0.45, abs=1e-6)
+    assert sol_leg["ft_objective_audit"]["c_use_total_weighted"] == pytest.approx(gamma * 0.45, abs=1e-6)
+
+    d_v2, o_v2 = _build_audit_fixture(tmp_path / "gw2_v2", next_gw=1, horizon=2, ft=1, extra_players=extra)
+    o_v2["ft_objective_mode"] = "terminal_v2"
+    o_v2["booked_transfers"] = booked
+    sol_v2 = solve_multi_period_fpl(d_v2, o_v2)[0]
+    # terminal_v2: V(b_3)=V(1)=0, c_use undiscounted on 2 FTs only = 0.30
+    exp_v2 = 60.0 + gamma * (60.0 - 4.0) - 0.30
+    assert sol_v2["score"] == pytest.approx(exp_v2, abs=1e-6)
+    assert sol_v2["ft_objective_audit"]["c_use_total_weighted"] == pytest.approx(0.30, abs=1e-6)
 
 
 def test_fifty_percent_sell_on_haircut_constrains_budget_independently_of_c_use(tmp_path: Path) -> None:
@@ -498,6 +536,33 @@ def test_fifty_percent_sell_on_haircut_constrains_budget_independently_of_c_use(
     assert sol["ft_objective_audit"]["c_use_total_raw"] == pytest.approx(0.15, abs=1e-6)
 
 
+def test_fh_sell_on_haircut_uses_fh_sell_price(tmp_path: Path) -> None:
+    extra = [
+        {"id": 101, "name": "MID_TOO_PRICY", "pos": "M", "pos_id": 3, "team_id": 5, "price": 5.3, "base_pts": 12.0, "xmins": 90.0},
+        {"id": 102, "name": "MID_AFFORDABLE", "pos": "M", "pos_id": 3, "team_id": 5, "price": 5.2, "base_pts": 8.0, "xmins": 90.0},
+    ]
+    d, opts = _build_audit_fixture(
+        tmp_path,
+        next_gw=1,
+        horizon=1,
+        ft=1,
+        itb_tenths=0,
+        extra_players=extra,
+        price_overrides={8: (45, 45, 45), 9: (45, 45, 45), 10: (45, 45, 45), 11: (50, 52, 55), 12: (45, 45, 45)},
+    )
+    opts["ft_objective_mode"] = "terminal_v2"
+    opts["chip_limits"] = {"fh": 1}
+    opts["use_fh"] = [1]
+    sol = solve_multi_period_fpl(d, opts)[0]
+
+    picks = sol["picks"]
+    fh_ids = set(picks[(picks["week"] == 1) & (picks["squad"] == 1)]["id"].tolist())
+    assert 102 in fh_ids
+    assert 101 not in fh_ids
+    # FH preserves ft=1 -> b_2=1 (V(1)=0.0), so score is exact FH lineup xPts 64.0
+    assert sol["score"] == pytest.approx(64.0, abs=1e-6)
+
+
 def test_solver_exposes_incumbent_best_bound_abs_gap_and_certification(tmp_path: Path) -> None:
     from solver.solver import build_solver_certification_metadata
     from solver.transfer_plan import serialize_transfer_plan
@@ -519,13 +584,15 @@ def test_solver_exposes_incumbent_best_bound_abs_gap_and_certification(tmp_path:
     assert plan["meta"]["solver_certified"] is True
     assert plan["meta"]["solver_certification_label"] == "certified"
     assert plan["meta"]["solver_actual_abs_gap"] <= 0.01 + 1e-9
+    assert plan["meta"]["solver_rel_gap"] == pytest.approx(0.0, abs=1e-9)
     assert plan["meta"]["solver_incumbent"] == pytest.approx(sol["score"], abs=1e-4)
 
     minimal_plan = serialize_transfer_plan({"score": 50.0, "total_xp": 50.0}, champion="glm_def_l10_sup_k8", horizon=1, next_gw=1, decay_base=0.85)
     assert "solver_certified" not in minimal_plan["meta"]
     assert "solver_incumbent" not in minimal_plan["meta"]
+    assert "solver_rel_gap" not in minimal_plan["meta"]
 
-    # Non-certified labels: time-capped and gap-exceeded
+    # Non-certified labels: time-capped, rel_gap > 0, and abs_gap > 0.01 even when target > 0.01
     time_capped = build_solver_certification_metadata(
         model_status="Time limit reached",
         incumbent=100.0,
@@ -550,5 +617,29 @@ def test_solver_exposes_incumbent_best_bound_abs_gap_and_certification(tmp_path:
     )
     assert opt_wide["solver_certified"] is False
     assert opt_wide["solver_certification_label"] == "uncertified:Optimal"
+
+    opt_rel_nonzero = build_solver_certification_metadata(
+        model_status="Optimal",
+        incumbent=1000.0,
+        best_bound=1000.005,
+        rel_gap=0.000005,
+        gap_target=0.0,
+        abs_gap_target=0.01,
+        time_limit_secs=60,
+    )
+    assert opt_rel_nonzero["solver_certified"] is False
+    assert opt_rel_nonzero["solver_certification_label"] == "uncertified:Optimal"
+
+    opt_loose_target = build_solver_certification_metadata(
+        model_status="Optimal",
+        incumbent=100.0,
+        best_bound=100.4,
+        rel_gap=0.0,
+        gap_target=0.0,
+        abs_gap_target=0.5,
+        time_limit_secs=60,
+    )
+    assert opt_loose_target["solver_certified"] is False
+    assert opt_loose_target["solver_certification_label"] == "uncertified:Optimal"
 
 

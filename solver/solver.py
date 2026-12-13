@@ -113,7 +113,7 @@ def _resolve_strategic_param(
 FT_OBJECTIVE_MODES: tuple[str, ...] = ("legacy_diff", "terminal_v2")
 
 
-def _normalize_terminal_ft_values(
+def _cumulative_terminal_ft_values(
     ft_value_list: Mapping[str, Any],
     ft_value: float,
     ft_states: list[int],
@@ -140,10 +140,13 @@ def build_solver_certification_metadata(
     """Build incumbent/bound gap certification metadata for a MILP solve."""
     inc_f = float(incumbent)
     bnd_f = float(best_bound)
+    rel_f = float(rel_gap)
     actual_abs_gap = max(0.0, bnd_f - inc_f) if (math.isfinite(inc_f) and math.isfinite(bnd_f)) else float("inf")
-    cert_abs_tol = float(abs_gap_target) if abs_gap_target is not None else 0.01
+    cert_abs_tol = min(0.01, float(abs_gap_target)) if abs_gap_target is not None else 0.01
     certified = (
         str(model_status) == "Optimal"
+        and math.isfinite(rel_f)
+        and rel_f <= 1e-9
         and math.isfinite(actual_abs_gap)
         and actual_abs_gap <= cert_abs_tol + 1e-9
     )
@@ -155,7 +158,7 @@ def build_solver_certification_metadata(
         cert_label = f"uncertified:{model_status}"
     return {
         "solver_model_status": str(model_status),
-        "solver_rel_gap": float(rel_gap),
+        "solver_rel_gap": rel_f,
         "solver_gap_target": float(gap_target),
         "solver_abs_gap_target": None if abs_gap_target is None else float(abs_gap_target),
         "solver_time_limit_secs": int(time_limit_secs),
@@ -164,6 +167,58 @@ def build_solver_certification_metadata(
         "solver_actual_abs_gap": actual_abs_gap,
         "solver_certified": certified,
         "solver_certification_label": cert_label,
+    }
+
+
+def _build_ft_objective_audit(
+    *,
+    ft_objective_mode: str,
+    eff_gamma: float,
+    gws: list[int],
+    next_gw: int,
+    last_gw: int,
+    terminal_ft_state: int,
+    terminal_ft_raw_val: float,
+    terminal_ft_weight: float,
+    terminal_ft_contribution: float,
+    ft_use_penalty: float | None,
+    ft_overflow_penalty: float,
+    free_used_map: dict[int, int],
+    hits_map: dict[int, int],
+    overflow_map: dict[int, int],
+    tr_map: dict[int, int],
+) -> dict[str, Any]:
+    """Summarize FT objective terms and boundary values for a solved plan."""
+    use_rate = float(ft_use_penalty or 0.0)
+    is_v2 = ft_objective_mode == "terminal_v2"
+    if is_v2:
+        c_use_raw = use_rate * sum(free_used_map.values())
+        c_use_weighted = c_use_raw
+    else:
+        c_use_raw = use_rate * sum(tr_map.values())
+        c_use_weighted = use_rate * sum(cnt * pow(eff_gamma, w - next_gw) for w, cnt in tr_map.items())
+    active_overflow = {w: cnt for w, cnt in overflow_map.items() if (not is_v2 or w < MAX_GAMEWEEK)}
+    c_waste_raw = float(ft_overflow_penalty) * sum(active_overflow.values())
+    c_waste_weighted = float(ft_overflow_penalty) * sum(
+        cnt * pow(eff_gamma, w - next_gw) for w, cnt in active_overflow.items()
+    )
+    return {
+        "ft_objective_mode": ft_objective_mode,
+        "decay_base": eff_gamma,
+        "horizon": len(gws),
+        "next_gw": int(next_gw),
+        "last_gw": int(last_gw),
+        "terminal_ft_state": terminal_ft_state,
+        "terminal_ft_raw_value": round(terminal_ft_raw_val, 6),
+        "terminal_ft_weight": round(float(terminal_ft_weight), 9),
+        "terminal_ft_contribution": round(float(terminal_ft_contribution), 6),
+        "c_use_total_raw": round(c_use_raw, 6),
+        "c_use_total_weighted": round(c_use_weighted, 6),
+        "c_waste_total_raw": round(c_waste_raw, 6),
+        "c_waste_total_weighted": round(c_waste_weighted, 6),
+        "free_transfers_used_by_gw": free_used_map,
+        "hits_by_gw": hits_map,
+        "overflow_by_gw": overflow_map,
     }
 
 
@@ -668,7 +723,8 @@ def solve_multi_period_fpl(data, options):
     itb_value = options.get("itb_value", 0.08)
     initial_ft = max(0, data.get("ft", 1))
     raw_ft_base = data.get("ft_base")
-    ft_base = max(1, initial_ft) if raw_ft_base is None else int(raw_ft_base)
+    default_ft_base = max(1, initial_ft) if ft_objective_mode == "terminal_v2" else 1
+    ft_base = default_ft_base if raw_ft_base is None else int(raw_ft_base)
     chip_limits = dict(options.get("chip_limits", {}) or {})
     allowed_chip_gws = options.get("allowed_chip_gws", {})
     forced_chip_gws = options.get("forced_chip_gws", {})
@@ -885,7 +941,7 @@ def solve_multi_period_fpl(data, options):
     ft_state_value = {}
     for s in ft_states:
         ft_state_value[s] = ft_state_value.get(s - 1, 0) + ft_value_list.get(str(s), ft_value)
-    term_ft_state_value = _normalize_terminal_ft_values(ft_value_list, float(ft_value), ft_states)
+    term_ft_state_value = _cumulative_terminal_ft_values(ft_value_list, float(ft_value), ft_states)
     print(f"Using FT values of {ft_value_list}")
     raw_hold_w = options.get("spare_ft_hold_weight")
     if raw_hold_w is None:
@@ -1610,28 +1666,22 @@ def solve_multi_period_fpl(data, options):
         for w in gws
     }
 
-    if objective == "regular":
-        objective_expr = sum_(gw_total[w] for w in gws) + terminal_ft_expr - undiscounted_ft_use_pen
-    else:
-        objective_expr = (
-            sum_(gw_total[w] * pow(decay_base, w - next_gw) for w in gws)
-            + terminal_ft_expr
-            - undiscounted_ft_use_pen
+    def _objective_sum(gamma_val: float) -> Any:
+        weekly = (
+            sum_(gw_total[w] for w in gws)
+            if abs(gamma_val - 1.0) < 1e-12
+            else sum_(gw_total[w] * pow(gamma_val, w - next_gw) for w in gws)
         )
+        if ft_objective_mode != "terminal_v2":
+            return weekly
+        term = pow(gamma_val, len(gws)) * terminal_ft_raw_expr if last_gw < MAX_GAMEWEEK else 0
+        return weekly + term - undiscounted_ft_use_pen
+
+    objective_expr = _objective_sum(1.0 if objective == "regular" else float(decay_base))
     m.setObjective(objective_expr, sense=highspy.ObjSense.kMaximize)
 
     report_decay_base = options.get("report_decay_base", [])
-    if ft_objective_mode == "terminal_v2":
-        decay_metrics = {
-            i: (
-                sum_(gw_total[w] * pow(i, w - next_gw) for w in gws)
-                + (pow(i, len(gws)) * terminal_ft_raw_expr if last_gw < MAX_GAMEWEEK else 0)
-                - undiscounted_ft_use_pen
-            )
-            for i in report_decay_base
-        }
-    else:
-        decay_metrics = {i: sum_(gw_total[w] * pow(i, w - next_gw) for w in gws) for i in report_decay_base}
+    decay_metrics = {i: _objective_sum(float(i)) for i in report_decay_base}
 
     num_iterations = options.get("num_iterations", 1)
     iteration_criteria = options.get("iteration_criteria", "this_gw_transfer_in")
@@ -2074,45 +2124,23 @@ def solve_multi_period_fpl(data, options):
             terminal_ft_raw_val = 0.0 if last_gw >= MAX_GAMEWEEK else float(term_ft_state_value[terminal_ft_state])
         else:
             terminal_ft_raw_val = float(ft_state_value[terminal_ft_state])
-        free_used_map = {int(w): int(round(val(free_transfers_used[w]))) for w in gws}
-        hits_map = {int(w): int(round(val(penalized_transfers[w]))) for w in gws}
-        overflow_map = {int(w): int(round(val(gw_ft_overflow_flag[w]))) for w in gws}
-        use_rate = float(ft_use_penalty or 0.0)
-        if ft_objective_mode == "terminal_v2":
-            c_use_raw = use_rate * sum(free_used_map.values())
-            c_use_weighted = c_use_raw
-            c_waste_raw = float(ft_overflow_penalty) * sum(
-                cnt for w, cnt in overflow_map.items() if w < MAX_GAMEWEEK
-            )
-            c_waste_weighted = float(ft_overflow_penalty) * sum(
-                cnt * pow(eff_gamma, w - next_gw) for w, cnt in overflow_map.items() if w < MAX_GAMEWEEK
-            )
-        else:
-            tr_map = {int(w): int(round(val(transfer_count[w]))) for w in gws}
-            c_use_raw = use_rate * sum(tr_map.values())
-            c_use_weighted = use_rate * sum(cnt * pow(eff_gamma, w - next_gw) for w, cnt in tr_map.items())
-            c_waste_raw = float(ft_overflow_penalty) * sum(overflow_map.values())
-            c_waste_weighted = float(ft_overflow_penalty) * sum(
-                cnt * pow(eff_gamma, w - next_gw) for w, cnt in overflow_map.items()
-            )
-        ft_objective_audit = {
-            "ft_objective_mode": ft_objective_mode,
-            "decay_base": eff_gamma,
-            "horizon": len(gws),
-            "next_gw": int(next_gw),
-            "last_gw": int(last_gw),
-            "terminal_ft_state": terminal_ft_state,
-            "terminal_ft_raw_value": round(terminal_ft_raw_val, 6),
-            "terminal_ft_weight": round(float(terminal_ft_weight), 9),
-            "terminal_ft_contribution": round(float(val(terminal_ft_expr)), 6),
-            "c_use_total_raw": round(c_use_raw, 6),
-            "c_use_total_weighted": round(c_use_weighted, 6),
-            "c_waste_total_raw": round(c_waste_raw, 6),
-            "c_waste_total_weighted": round(c_waste_weighted, 6),
-            "free_transfers_used_by_gw": free_used_map,
-            "hits_by_gw": hits_map,
-            "overflow_by_gw": overflow_map,
-        }
+        ft_objective_audit = _build_ft_objective_audit(
+            ft_objective_mode=ft_objective_mode,
+            eff_gamma=eff_gamma,
+            gws=gws,
+            next_gw=next_gw,
+            last_gw=last_gw,
+            terminal_ft_state=terminal_ft_state,
+            terminal_ft_raw_val=terminal_ft_raw_val,
+            terminal_ft_weight=float(terminal_ft_weight),
+            terminal_ft_contribution=float(val(terminal_ft_expr)),
+            ft_use_penalty=ft_use_penalty,
+            ft_overflow_penalty=float(ft_overflow_penalty),
+            free_used_map={int(w): int(round(val(free_transfers_used[w]))) for w in gws},
+            hits_map={int(w): int(round(val(penalized_transfers[w]))) for w in gws},
+            overflow_map={int(w): int(round(val(gw_ft_overflow_flag[w]))) for w in gws},
+            tr_map={int(w): int(round(val(transfer_count[w]))) for w in gws},
+        )
 
         solutions.append(
             {

@@ -132,6 +132,7 @@ def serialize_transfer_plan(
         "solver_incumbent",
         "solver_best_bound",
         "solver_actual_abs_gap",
+        "solver_rel_gap",
         "solver_certified",
         "solver_certification_label",
     ):
