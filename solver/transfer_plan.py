@@ -128,6 +128,21 @@ def serialize_transfer_plan(
         meta["target_gw_deadline"] = str(target_gw_deadline)
     if solution.get("strategic_audit"):
         meta["strategic_audit"] = solution["strategic_audit"]
+    for cert_key in (
+        "solver_incumbent",
+        "solver_best_bound",
+        "solver_actual_abs_gap",
+        "solver_certified",
+        "solver_certification_label",
+    ):
+        if cert_key in solution:
+            raw_cert = solution[cert_key]
+            if isinstance(raw_cert, float) and not math.isfinite(raw_cert):
+                meta[cert_key] = None
+            elif isinstance(raw_cert, (bool, str)) or raw_cert is None:
+                meta[cert_key] = raw_cert
+            else:
+                meta[cert_key] = _json_value(raw_cert)
     note = solver_objective_stop_note(
         solution.get("solver_rel_gap"),
         target_gap=float(solution.get("solver_gap_target") or 0),

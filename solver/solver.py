@@ -5,6 +5,7 @@ Commit: 2ff829fff2a4740e71e637f2c5823dbb2fb0a93d
 License: Apache-2.0
 """
 
+import math
 import os
 import shlex
 import subprocess
@@ -107,6 +108,63 @@ def _resolve_strategic_param(
     if isinstance(default, int):
         return int(val)
     return float(val)
+
+
+FT_OBJECTIVE_MODES: tuple[str, ...] = ("legacy_diff", "terminal_v2")
+
+
+def _normalize_terminal_ft_values(
+    ft_value_list: Mapping[str, Any],
+    ft_value: float,
+    ft_states: list[int],
+) -> dict[int, float]:
+    """Cumulative bank value V(b) anchored at V(0)=V(1)=0.0 for terminal_v2."""
+    values: dict[int, float] = {0: 0.0, 1: 0.0}
+    for s in ft_states:
+        if s >= 2:
+            marginal = float(ft_value_list.get(str(s), 0.0)) if ft_value_list else float(ft_value)
+            values[s] = values[s - 1] + marginal
+    return values
+
+
+def build_solver_certification_metadata(
+    *,
+    model_status: str,
+    incumbent: float,
+    best_bound: float,
+    rel_gap: float,
+    gap_target: float,
+    abs_gap_target: float | None,
+    time_limit_secs: int,
+) -> dict[str, Any]:
+    """Build incumbent/bound gap certification metadata for a MILP solve."""
+    inc_f = float(incumbent)
+    bnd_f = float(best_bound)
+    actual_abs_gap = max(0.0, bnd_f - inc_f) if (math.isfinite(inc_f) and math.isfinite(bnd_f)) else float("inf")
+    cert_abs_tol = float(abs_gap_target) if abs_gap_target is not None else 0.01
+    certified = (
+        str(model_status) == "Optimal"
+        and math.isfinite(actual_abs_gap)
+        and actual_abs_gap <= cert_abs_tol + 1e-9
+    )
+    if certified:
+        cert_label = "certified"
+    elif str(model_status) == "Time limit reached":
+        cert_label = "time_capped_uncertified"
+    else:
+        cert_label = f"uncertified:{model_status}"
+    return {
+        "solver_model_status": str(model_status),
+        "solver_rel_gap": float(rel_gap),
+        "solver_gap_target": float(gap_target),
+        "solver_abs_gap_target": None if abs_gap_target is None else float(abs_gap_target),
+        "solver_time_limit_secs": int(time_limit_secs),
+        "solver_incumbent": inc_f,
+        "solver_best_bound": bnd_f,
+        "solver_actual_abs_gap": actual_abs_gap,
+        "solver_certified": certified,
+        "solver_certification_label": cert_label,
+    }
 
 
 def _validate_bench_cover_modes(bench_cover_mode: str, fh_bench_cover_mode: str) -> None:
@@ -604,9 +662,13 @@ def solve_multi_period_fpl(data, options):
     ft_value = options.get("ft_value", 1.5)
     ft_value_list = options.get("ft_value_list") or {}
     ft_use_penalty = options.get("ft_use_penalty", None)
+    ft_objective_mode = str(options.get("ft_objective_mode") or "legacy_diff").strip().lower()
+    if ft_objective_mode not in FT_OBJECTIVE_MODES:
+        raise ValueError(f"Invalid ft_objective_mode {ft_objective_mode!r}; expected one of {FT_OBJECTIVE_MODES}")
     itb_value = options.get("itb_value", 0.08)
     initial_ft = max(0, data.get("ft", 1))
-    ft_base = data.get("ft_base", 1)
+    raw_ft_base = data.get("ft_base")
+    ft_base = max(1, initial_ft) if raw_ft_base is None else int(raw_ft_base)
     chip_limits = dict(options.get("chip_limits", {}) or {})
     allowed_chip_gws = options.get("allowed_chip_gws", {})
     forced_chip_gws = options.get("forced_chip_gws", {})
@@ -823,6 +885,7 @@ def solve_multi_period_fpl(data, options):
     ft_state_value = {}
     for s in ft_states:
         ft_state_value[s] = ft_state_value.get(s - 1, 0) + ft_value_list.get(str(s), ft_value)
+    term_ft_state_value = _normalize_terminal_ft_values(ft_value_list, float(ft_value), ft_states)
     print(f"Using FT values of {ft_value_list}")
     raw_hold_w = options.get("spare_ft_hold_weight")
     if raw_hold_w is None:
@@ -916,17 +979,22 @@ def solve_multi_period_fpl(data, options):
                     gw_ft_hold[w] = 0
         else:
             gw_ft_hold = dict.fromkeys(gws, 0)
+        gw_ft_overflow_flag = {}
+        for w in gws:
+            overflow_terms = [
+                v
+                for (fp, np_, ch), v in joints_w[w].items()
+                if ch == 0 and (fp - np_ + 1) > 5
+            ]
+            gw_ft_overflow_flag[w] = sum_(overflow_terms) if overflow_terms else 0
         if ft_overflow_penalty > 0.0:
-            gw_ft_overflow_pen = {}
-            for w in gws:
-                overflow_terms = [
-                    ft_overflow_penalty * v
-                    for (fp, np_, ch), v in joints_w[w].items()
-                    if ch == 0 and (fp - np_ + 1) > 5
-                ]
-                gw_ft_overflow_pen[w] = sum_(overflow_terms) if overflow_terms else 0
+            gw_ft_overflow_pen = {w: ft_overflow_penalty * gw_ft_overflow_flag[w] for w in gws}
         else:
             gw_ft_overflow_pen = dict.fromkeys(gws, 0)
+        free_transfers_used = {
+            w: sum_(min(n, f) * v for (f, n, ch), v in joints_w[w].items() if ch == 0)
+            for w in gws
+        }
         gw_ft_gain = {
             w: gw_ft_value[w + 1] - gw_ft_value[w] + gw_ft_hold[w] - gw_ft_overflow_pen[w]
             for w in gws
@@ -966,6 +1034,16 @@ def solve_multi_period_fpl(data, options):
             gw_ft_hold = {w: (ft_hold_credit[w] if w < last_gw else 0) for w in gws}
         else:
             gw_ft_hold = dict.fromkeys(gws, 0)
+        gw_ft_overflow_flag = {w: ft_above_ub[w] for w in gws}
+        if ft_objective_mode == "terminal_v2":
+            free_transfers_used = int_vars(gws, name="ft_used", lb=0, ub=5)
+            for w in gws:
+                m.addConstr(free_transfers_used[w] <= transfer_count[w])
+                m.addConstr(free_transfers_used[w] <= fts[w])
+                m.addConstr(free_transfers_used[w] >= transfer_count[w] - SQUAD_SIZE * ft_below_lb[w])
+                m.addConstr(free_transfers_used[w] >= fts[w] - 5 * (1 - ft_below_lb[w]))
+        else:
+            free_transfers_used = {w: transfer_count[w] - penalized_transfers[w] for w in gws}
         gw_ft_gain = {
             w: (
                 gw_ft_value[w + 1]
@@ -1500,6 +1578,25 @@ def solve_multi_period_fpl(data, options):
         for w in gws
     }
 
+    eff_gamma = 1.0 if objective == "regular" else float(decay_base)
+    if ft_objective_mode == "terminal_v2":
+        terminal_ft_weight = 0.0 if last_gw >= MAX_GAMEWEEK else pow(eff_gamma, len(gws))
+        terminal_ft_raw_expr = sum_(term_ft_state_value[s] * fts_state[last_gw + 1, s] for s in ft_states)
+        terminal_ft_expr = terminal_ft_weight * terminal_ft_raw_expr if terminal_ft_weight > 0.0 else 0
+        gw_ft_gain = {
+            w: (-(ft_overflow_penalty * gw_ft_overflow_flag[w]) if (ft_overflow_penalty > 0.0 and w < MAX_GAMEWEEK) else 0)
+            for w in gws
+        }
+        ft_penalty = dict.fromkeys(gws, 0)
+        undiscounted_ft_use_pen = (
+            sum_(float(ft_use_penalty) * free_transfers_used[w] for w in gws) if ft_use_penalty is not None else 0
+        )
+    else:
+        terminal_ft_weight = 0.0
+        terminal_ft_raw_expr = 0
+        terminal_ft_expr = 0
+        undiscounted_ft_use_pen = 0
+
     gw_total = {
         w: (
             gw_xp[w]
@@ -1514,13 +1611,27 @@ def solve_multi_period_fpl(data, options):
     }
 
     if objective == "regular":
-        objective_expr = sum_(gw_total[w] for w in gws)
+        objective_expr = sum_(gw_total[w] for w in gws) + terminal_ft_expr - undiscounted_ft_use_pen
     else:
-        objective_expr = sum_(gw_total[w] * pow(decay_base, w - next_gw) for w in gws)
+        objective_expr = (
+            sum_(gw_total[w] * pow(decay_base, w - next_gw) for w in gws)
+            + terminal_ft_expr
+            - undiscounted_ft_use_pen
+        )
     m.setObjective(objective_expr, sense=highspy.ObjSense.kMaximize)
 
     report_decay_base = options.get("report_decay_base", [])
-    decay_metrics = {i: sum_(gw_total[w] * pow(i, w - next_gw) for w in gws) for i in report_decay_base}
+    if ft_objective_mode == "terminal_v2":
+        decay_metrics = {
+            i: (
+                sum_(gw_total[w] * pow(i, w - next_gw) for w in gws)
+                + (pow(i, len(gws)) * terminal_ft_raw_expr if last_gw < MAX_GAMEWEEK else 0)
+                - undiscounted_ft_use_pen
+            )
+            for i in report_decay_base
+        }
+    else:
+        decay_metrics = {i: sum_(gw_total[w] * pow(i, w - next_gw) for w in gws) for i in report_decay_base}
 
     num_iterations = options.get("num_iterations", 1)
     iteration_criteria = options.get("iteration_criteria", "this_gw_transfer_in")
@@ -1554,6 +1665,9 @@ def solve_multi_period_fpl(data, options):
     m.setOptionValue("presolve", presolve)
     m.setOptionValue("time_limit", secs)
     m.setOptionValue("mip_rel_gap", gap)
+    mip_abs_gap = options.get("mip_abs_gap", None)
+    if mip_abs_gap is not None:
+        m.setOptionValue("mip_abs_gap", float(mip_abs_gap))
     m.setOptionValue("log_to_console", verbose)
 
     if solver == "gurobi":
@@ -1572,10 +1686,17 @@ def solve_multi_period_fpl(data, options):
     def run_solve(iteration):
         if solver != "gurobi":
             m.run()
-            solver_stop["solver_model_status"] = m.modelStatusToString(m.getModelStatus())
-            solver_stop["solver_rel_gap"] = float(m.getInfo().mip_gap)
-            solver_stop["solver_gap_target"] = float(options.get("gap", 0) or 0)
-            solver_stop["solver_time_limit_secs"] = int(secs)
+            info = m.getInfo()
+            cert_meta = build_solver_certification_metadata(
+                model_status=m.modelStatusToString(m.getModelStatus()),
+                incumbent=float(info.objective_function_value),
+                best_bound=float(info.mip_dual_bound),
+                rel_gap=float(info.mip_gap),
+                gap_target=float(options.get("gap", 0) or 0),
+                abs_gap_target=float(mip_abs_gap) if mip_abs_gap is not None else None,
+                time_limit_secs=int(secs),
+            )
+            solver_stop.update(cert_meta)
             # read the solution vector once - m.val re-copies it out of HiGHS on every single call
             return make_val(list(m.getSolution().col_value))
 
@@ -1948,6 +2069,51 @@ def solve_multi_period_fpl(data, options):
         else:
             strategic_audit = {"enabled": False}
 
+        terminal_ft_state = int(round(val(fts[last_gw + 1])))
+        if ft_objective_mode == "terminal_v2":
+            terminal_ft_raw_val = 0.0 if last_gw >= MAX_GAMEWEEK else float(term_ft_state_value[terminal_ft_state])
+        else:
+            terminal_ft_raw_val = float(ft_state_value[terminal_ft_state])
+        free_used_map = {int(w): int(round(val(free_transfers_used[w]))) for w in gws}
+        hits_map = {int(w): int(round(val(penalized_transfers[w]))) for w in gws}
+        overflow_map = {int(w): int(round(val(gw_ft_overflow_flag[w]))) for w in gws}
+        use_rate = float(ft_use_penalty or 0.0)
+        if ft_objective_mode == "terminal_v2":
+            c_use_raw = use_rate * sum(free_used_map.values())
+            c_use_weighted = c_use_raw
+            c_waste_raw = float(ft_overflow_penalty) * sum(
+                cnt for w, cnt in overflow_map.items() if w < MAX_GAMEWEEK
+            )
+            c_waste_weighted = float(ft_overflow_penalty) * sum(
+                cnt * pow(eff_gamma, w - next_gw) for w, cnt in overflow_map.items() if w < MAX_GAMEWEEK
+            )
+        else:
+            tr_map = {int(w): int(round(val(transfer_count[w]))) for w in gws}
+            c_use_raw = use_rate * sum(tr_map.values())
+            c_use_weighted = use_rate * sum(cnt * pow(eff_gamma, w - next_gw) for w, cnt in tr_map.items())
+            c_waste_raw = float(ft_overflow_penalty) * sum(overflow_map.values())
+            c_waste_weighted = float(ft_overflow_penalty) * sum(
+                cnt * pow(eff_gamma, w - next_gw) for w, cnt in overflow_map.items()
+            )
+        ft_objective_audit = {
+            "ft_objective_mode": ft_objective_mode,
+            "decay_base": eff_gamma,
+            "horizon": len(gws),
+            "next_gw": int(next_gw),
+            "last_gw": int(last_gw),
+            "terminal_ft_state": terminal_ft_state,
+            "terminal_ft_raw_value": round(terminal_ft_raw_val, 6),
+            "terminal_ft_weight": round(float(terminal_ft_weight), 9),
+            "terminal_ft_contribution": round(float(val(terminal_ft_expr)), 6),
+            "c_use_total_raw": round(c_use_raw, 6),
+            "c_use_total_weighted": round(c_use_weighted, 6),
+            "c_waste_total_raw": round(c_waste_raw, 6),
+            "c_waste_total_weighted": round(c_waste_weighted, 6),
+            "free_transfers_used_by_gw": free_used_map,
+            "hits_by_gw": hits_map,
+            "overflow_by_gw": overflow_map,
+        }
+
         solutions.append(
             {
                 "iter": iteration,
@@ -1961,6 +2127,7 @@ def solve_multi_period_fpl(data, options):
                 "score": val(objective_expr),
                 "decay_metrics": {key: val(value) for key, value in decay_metrics.items()},
                 "strategic_audit": strategic_audit,
+                "ft_objective_audit": ft_objective_audit,
                 **solver_stop,
             }
         )
