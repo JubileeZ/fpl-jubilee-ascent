@@ -50,7 +50,7 @@ def test_strategic_applies_variance_defaults_and_hit_hurdle() -> None:
     overrides = scenario_arm_overrides(ARM_STRATEGIC, start_gw=5, free_transfer_bank=2, horizon=5)
     assert "num_transfers" not in overrides
     assert "no_transfer_gws" not in overrides
-    assert overrides["weekly_hit_limit"] == 1
+    assert overrides["weekly_hit_limit"] == 2
     assert overrides["hit_cost"] == 4.0
     assert overrides["ft_use_penalty"] == 0.4
     assert overrides["spare_ft_hold_weight"] == 0.0
@@ -67,12 +67,19 @@ def test_strategic_applies_variance_defaults_and_hit_hurdle() -> None:
     assert overrides_h10["spare_ft_hold_weight"] == 0.0
     assert overrides_h10["ft_overflow_penalty"] == 0.4
 
-    # Weekly penalties should remain unscaled
+    # Weekly penalties & F3 modes remain unscaled
     assert overrides_h10["starter_xmins_floor"] == 65.0
-    assert overrides_h10["starter_xmins_penalty"] == 10.0
+    assert overrides_h10["starter_xmins_penalty"] == 4.0
     assert overrides_h10["xmins_ramp_width"] == 30.0
-    assert overrides_h10["bench_cover_min"] == 12
+    assert overrides_h10["include_gk_starter_risk"] is True
+    assert overrides_h10["bench_cover_mode"] == "outfield_unified"
+    assert overrides_h10["bench_cover_min"] == 11
     assert overrides_h10["def_stack_cap"] == 2
+    assert overrides_h10["gk_waive_if_injured"] is True
+    assert overrides_h10["bb_waive_bench_cover"] is True
+    assert overrides_h10["fh_bench_cover_mode"] == "light_outfield"
+    assert overrides_h10["fh_bench_cover_penalty"] == 0.5
+    assert overrides_h10["fh_waive_def_stack"] is True
 
     base = {"weekly_hit_limit": 0}
     applied = apply_scenario_arm(
@@ -83,11 +90,13 @@ def test_strategic_applies_variance_defaults_and_hit_hurdle() -> None:
         horizon=5,
         strategic_options={"hit_friction": 3.0},
     )
-    assert applied["weekly_hit_limit"] == 1
+    assert applied["weekly_hit_limit"] == 2
     assert applied["strategic_options"]["hit_friction"] == 3.0
     assert applied["strategic_options"]["starter_xmins_floor"] == 65.0
+    assert applied["strategic_options"]["starter_xmins_penalty"] == 4.0
     assert applied["strategic_options"]["xmins_ramp_width"] == 30.0
     assert DEFAULT_STRATEGIC_OPTIONS["xmins_ramp_width"] == 30.0
+    assert DEFAULT_STRATEGIC_OPTIONS["bench_cover_mode"] == "outfield_unified"
 
 
 def test_both_arms_always_feasible() -> None:
@@ -270,6 +279,12 @@ def test_compute_scenarios_digest_sensitivity(tmp_path: Path) -> None:
     # normalize_strategic_options clamps negative xmins_ramp_width to 0.0, supports alias, and invalidates digest
     assert normalize_strategic_options({"xmins_ramp_width": -5.0})["xmins_ramp_width"] == 0.0
     assert normalize_strategic_options({"strategic_xmins_ramp_width": 15.0})["xmins_ramp_width"] == 15.0
+    assert normalize_strategic_options({"include_gk_starter_risk": "false"})["include_gk_starter_risk"] is False
+    assert normalize_strategic_options({"bench_cover_mode": "LEGACY_15"})["bench_cover_mode"] == "legacy_15"
+    with pytest.raises(ValueError, match="bench_cover_mode"):
+        normalize_strategic_options({"bench_cover_mode": "invalid_mode"})
+    with pytest.raises(ValueError, match="boolean"):
+        normalize_strategic_options({"include_gk_starter_risk": "maybe"})
     d6 = compute_scenarios_digest(
         processed_dir=p_dir,
         target_gw=5,
@@ -280,6 +295,16 @@ def test_compute_scenarios_digest_sensitivity(tmp_path: Path) -> None:
         strategic_options={"spare_ft_hold_weight": 0.15, "xmins_ramp_width": 0.0},
     )
     assert d5 != d6
+    d7 = compute_scenarios_digest(
+        processed_dir=p_dir,
+        target_gw=5,
+        horizon=6,
+        champion="linear_baseline",
+        booked_chips={"use_wc": [6]},
+        gap=0.01,
+        strategic_options={"spare_ft_hold_weight": 0.15, "xmins_ramp_width": 0.0, "bench_cover_mode": "legacy_15"},
+    )
+    assert d6 != d7
 
 
 def test_execute_transfer_plan_scenarios_reuses_cache(tmp_path: Path) -> None:
@@ -355,7 +380,7 @@ def test_live_ft_defaults_and_legacy_preset(arm: str) -> None:
     assert options["ft_use_penalty"] == 0.15
     assert options["ft_overflow_penalty"] == 0.50
     assert options["spare_ft_hold_weight"] == 0.0
-    assert options["weekly_hit_limit"] == (0 if arm == ARM_NO_HIT else 1)
+    assert options["weekly_hit_limit"] == (0 if arm == ARM_NO_HIT else (2 if arm == ARM_STRATEGIC else 1))
 
     legacy = apply_live_scenario_arm({"horizon": 10}, arm, ft_options=LEGACY_S0)
     assert legacy["ft_value_list"] == {"2": 2.4, "3": 1.44, "4": 0.72, "5": 0.24}

@@ -24,7 +24,7 @@ from models.planner_selection import (
 )
 from models.selection import dual_tier_models, eligible_slate_models, load_model_selection
 from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS, apply_live_scenario_arm, compute_live_scenarios_digest
-from solver.scenarios import ARM_NAMES
+from solver.scenarios import ARM_NAMES, DEFAULT_STRATEGIC_OPTIONS, STRATEGIC_WEEKLY_HIT_LIMIT
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,7 +66,11 @@ def source_digest(paths: PlannerPaths) -> str:
         solver_paths.DATA_DIR / "comprehensive_settings.json", solver_paths.DATA_DIR / "user_settings.json",
         PROJECT_ROOT / "data/raw/bootstrap_static.json", PROJECT_ROOT / "data/raw/fixtures_all.json"]
     file_hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None for path in files}
-    return digest({"files": file_hashes, "ft_policy": DEFAULT_LIVE_FT_OPTIONS})
+    return digest({
+        "files": file_hashes,
+        "ft_policy": DEFAULT_LIVE_FT_OPTIONS,
+        "strategic_policy": {"weekly_hit_limit": STRATEGIC_WEEKLY_HIT_LIMIT, "defaults": DEFAULT_STRATEGIC_OPTIONS},
+    })
 
 
 def make_solve_request(planner: Planner, paths: PlannerPaths) -> dict[str, Any]:

@@ -95,6 +95,26 @@ def test_format_strategic_audit_lines_clean_and_slacked() -> None:
     assert "GW6 Player 7 (50m, -5.00 pts)" in ramped_slacked_joined
     assert "GW6 (10/12, eff 11.33/12)" in ramped_slacked_joined
 
+    # 4. F3 outfield_unified formatting (GKP excluded, positional min+1, injured-GK waiver)
+    f3_clean = {
+        **clean_audit,
+        "parameters": {
+            **clean_audit["parameters"],
+            "starter_xmins_penalty": 4.0,
+            "xmins_ramp_width": 30.0,
+            "bench_cover_mode": "outfield_unified",
+            "bench_cover_min": 11,
+            "include_gk_starter_risk": True,
+            "gk_waived_next_gw": True,
+            "fh_waive_def_stack": True,
+        },
+    }
+    f3_clean_joined = "\n".join(format_strategic_audit_lines(f3_clean))
+    assert "incl. starting GK" in f3_clean_joined
+    assert "DEF≥4/MID≥3/FWD≥2" in f3_clean_joined
+    assert "GKP excluded" in f3_clean_joined
+    assert "waived on next GW" in f3_clean_joined
+
 
 def test_real_milp_strategic_audit_generated(tmp_path: Path) -> None:
     data = dataset()
@@ -181,8 +201,11 @@ def test_solve_cli_arm_flags(capsys: pytest.CaptureFixture[str]) -> None:
         main()
         opts = mock_exec.call_args.args[0]
         assert opts["strategic_mode"] is True
-        assert opts["weekly_hit_limit"] == 1
+        assert opts["weekly_hit_limit"] == 2
         assert opts["strategic_options"]["starter_xmins_floor"] == 65.0
+        assert opts["strategic_options"]["starter_xmins_penalty"] == 4.0
+        assert opts["strategic_options"]["bench_cover_mode"] == "outfield_unified"
+        assert opts["strategic_options"]["bench_cover_min"] == 11
         assert opts["strategic_options"]["def_stack_cap"] == 2
         assert opts["horizon_scale"] == pytest.approx(1.4437, rel=1e-3)
         assert "2" in opts["ft_value_list"]
@@ -194,7 +217,7 @@ def test_solve_cli_arm_flags(capsys: pytest.CaptureFixture[str]) -> None:
         main()
         opts = mock_exec.call_args.args[0]
         assert opts["strategic_mode"] is True
-        assert opts["weekly_hit_limit"] == 1
+        assert opts["weekly_hit_limit"] == 2
         assert opts["strategic_options"] == {**DEFAULT_STRATEGIC_OPTIONS, "ft_overflow_penalty": 0.50}
 
     # 2. Explicit arm unconstrained
@@ -207,7 +230,7 @@ def test_solve_cli_arm_flags(capsys: pytest.CaptureFixture[str]) -> None:
         assert opts["weekly_hit_limit"] == 1
         assert opts.get("strategic_options") is None
 
-    # 3. Custom strategic parameter flags (both canonical and --strategic-* aliases, plus --arm no-hit)
+    # 3. Custom strategic parameter flags (both canonical and --strategic-* aliases, F3 flags, plus --arm no-hit)
     with patch("commands.solve.load_settings", return_value={"datasource": "linear_baseline", "horizon": 5}), \
          patch("commands.solve.execute_transfer_plan", return_value=plan) as mock_exec, \
          patch(
@@ -219,6 +242,14 @@ def test_solve_cli_arm_flags(capsys: pytest.CaptureFixture[str]) -> None:
                  "--bench-cover-penalty", "2.0",
                  "--def-stack-penalty", "1.8",
                  "--xmins-ramp-width", "0.0",
+                 "--bench-cover-mode", "legacy_15",
+                 "--no-include-gk-starter-risk",
+                 "--no-gk-waive-if-injured",
+                 "--no-bb-waive-bench-cover",
+                 "--fh-bench-cover-mode", "off",
+                 "--fh-bench-cover-penalty", "0.2",
+                 "--no-fh-waive-def-stack",
+                 "--allow-hits",
                  "--horizon", "5",
                  "--target_gw", "6",
              ],
@@ -226,11 +257,19 @@ def test_solve_cli_arm_flags(capsys: pytest.CaptureFixture[str]) -> None:
         main()
         opts = mock_exec.call_args.args[0]
         assert opts["strategic_mode"] is True
+        assert opts["weekly_hit_limit"] == 2
         assert opts["strategic_options"]["hit_friction"] == 3.5
         assert opts["strategic_options"]["def_stack_cap"] == 1
         assert opts["strategic_options"]["bench_cover_penalty"] == 2.0
         assert opts["strategic_options"]["def_stack_penalty"] == 1.8
         assert opts["strategic_options"]["xmins_ramp_width"] == 0.0
+        assert opts["strategic_options"]["bench_cover_mode"] == "legacy_15"
+        assert opts["strategic_options"]["include_gk_starter_risk"] is False
+        assert opts["strategic_options"]["gk_waive_if_injured"] is False
+        assert opts["strategic_options"]["bb_waive_bench_cover"] is False
+        assert opts["strategic_options"]["fh_bench_cover_mode"] == "off"
+        assert opts["strategic_options"]["fh_bench_cover_penalty"] == 0.2
+        assert opts["strategic_options"]["fh_waive_def_stack"] is False
 
     with patch("commands.solve.load_settings", return_value={"datasource": "linear_baseline", "horizon": 5}), \
          patch("commands.solve.execute_transfer_plan", return_value=plan) as mock_exec, \
@@ -1029,30 +1068,534 @@ def test_live_milp_capped_xmins_risk_ramp_and_binary_fallback(tmp_path: Path) ->
     )
     my_data = build_my_data_from_parent_state(base_options["parent_state"], processed)
 
-    # 1. Default [35m, 65m] ramp (xmins_ramp_width=30.0)
+    # 1. Default F3 [35m, 65m] ramp (starter_xmins_penalty=4.0, outfield_unified min=11)
     ramp_opts = apply_scenario_arm(base_options, ARM_STRATEGIC)
     ramp_sol = solve_multi_period_fpl(prep_data(my_data, ramp_opts), ramp_opts)[0]
     audit = ramp_sol["strategic_audit"]
     assert audit["parameters"]["xmins_ramp_width"] == 30.0
+    assert audit["parameters"]["starter_xmins_penalty"] == 4.0
+    assert audit["parameters"]["bench_cover_mode"] == "outfield_unified"
+    assert audit["parameters"]["bench_cover_min"] == 11
     pen_by_id = {e["player_id"]: e["penalty"] for e in audit["sub_floor_starters"]}
-    assert pen_by_id[5] == pytest.approx(5.0, abs=1e-2)
-    assert pen_by_id[8] == pytest.approx(10.0 / 6.0, abs=1e-2)
-    # 7 nailed (1..4, 13..15) + 3*(0.5) + 5*(5/6) = 7 + 1.5 + 4.1667 = 12.6667 >= 12 -> 0 bench cover shortfall!
-    assert audit["bench_cover_shortfalls"] == []
-    assert audit["weeks"][6]["bench_cover_nailed"] == 7
-    assert audit["weeks"][6]["bench_cover_effective"] == pytest.approx(7 + 1.5 + 25.0 / 6.0, abs=1e-2)
+    assert pen_by_id[5] == pytest.approx(2.0, abs=1e-2)
+    assert pen_by_id[8] == pytest.approx(4.0 / 6.0, abs=1e-2)
+    # Outfield only (excludes GKs 1, 2): 5 nailed (3,4,13,14,15) + 3*(0.5) + 5*(5/6) = 10.6667; DEF = 3.5 (<4 -> 0.5)
+    # Unified slack = max(11 - 10.6667, 0.5) = 0.5 -> penalty 0.75
+    assert len(audit["bench_cover_shortfalls"]) == 1
+    assert audit["bench_cover_shortfalls"][0]["penalty"] == pytest.approx(0.75, abs=1e-2)
+    assert audit["weeks"][6]["bench_cover_nailed"] == 5
+    assert audit["weeks"][6]["bench_cover_effective"] == pytest.approx(5 + 1.5 + 25.0 / 6.0, abs=1e-2)
 
-    # 2. Legacy binary step (xmins_ramp_width=0.0)
+    # 2. F3 binary step (xmins_ramp_width=0.0)
     bin_opts = apply_scenario_arm(base_options, ARM_STRATEGIC, strategic_options={"xmins_ramp_width": 0.0})
     bin_sol = solve_multi_period_fpl(prep_data(my_data, bin_opts), bin_opts)[0]
     bin_audit = bin_sol["strategic_audit"]
     assert bin_audit["parameters"]["xmins_ramp_width"] == 0.0
     bin_pen_by_id = {e["player_id"]: e["penalty"] for e in bin_audit["sub_floor_starters"]}
-    assert bin_pen_by_id[5] == pytest.approx(10.0, abs=1e-2)
-    assert bin_pen_by_id[8] == pytest.approx(10.0, abs=1e-2)
-    # Binary: 7 nailed -> shortfall = 5 -> penalty 7.5
+    assert bin_pen_by_id[5] == pytest.approx(4.0, abs=1e-2)
+    assert bin_pen_by_id[8] == pytest.approx(4.0, abs=1e-2)
+    # Outfield nailed: 5/11 (gap 6) and DEF 2/4 (-2) + MID 0/3 (-3) + FWD 3/2 (0) = 5 -> unified slack 6, penalty 9.0
     assert len(bin_audit["bench_cover_shortfalls"]) == 1
-    assert bin_audit["bench_cover_shortfalls"][0]["nailed_count"] == 7
-    assert bin_audit["bench_cover_shortfalls"][0]["effective_cover"] == pytest.approx(7.0, abs=1e-2)
-    assert bin_audit["bench_cover_shortfalls"][0]["penalty"] == pytest.approx(7.5, abs=1e-2)
+    assert bin_audit["bench_cover_shortfalls"][0]["nailed_count"] == 5
+    assert bin_audit["bench_cover_shortfalls"][0]["effective_cover"] == pytest.approx(5.0, abs=1e-2)
+    assert bin_audit["bench_cover_shortfalls"][0]["penalty"] == pytest.approx(9.0, abs=1e-2)
+    assert bin_audit["bench_cover_shortfalls"][0]["pos_shortfalls"] == {"DEF": 2.0, "MID": 3.0}
+
+    # 3. Legacy 15-player cover mode + 10.0 penalty backward compatibility
+    legacy_opts = apply_scenario_arm(
+        base_options,
+        ARM_STRATEGIC,
+        strategic_options={"starter_xmins_penalty": 10.0, "bench_cover_mode": "legacy_15", "bench_cover_min": 12},
+    )
+    legacy_sol = solve_multi_period_fpl(prep_data(my_data, legacy_opts), legacy_opts)[0]
+    legacy_audit = legacy_sol["strategic_audit"]
+    assert legacy_audit["bench_cover_shortfalls"] == []
+    assert legacy_audit["weeks"][6]["bench_cover_nailed"] == 7
+    assert legacy_audit["weeks"][6]["bench_cover_effective"] == pytest.approx(7 + 1.5 + 25.0 / 6.0, abs=1e-2)
+
+
+def _solve_f3_synthetic(
+    tmp_path: Path,
+    *,
+    xmins_by_id: dict[int, float] | None = None,
+    pts_by_id: dict[int, float] | None = None,
+    extra_players: list[dict[str, Any]] | None = None,
+    extra_opts: dict[str, Any] | None = None,
+    strategic_overrides: dict[str, Any] | None = None,
+    horizon: int = 1,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    data = dataset()
+    if extra_players:
+        data["players"].extend(extra_players)
+    planner = Planner(data)
+    planner.change_horizon(6, 6 + horizon - 1)
+    processed = tmp_path / "processed"
+    processed.mkdir(parents=True, exist_ok=True)
+    players = [{"id": row["id"], "position_id": row["pos_id"], "now_cost": 50} for row in data["players"]]
+    pd.DataFrame(players).to_parquet(processed / "players.parquet")
+    paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
+    base_options = solver_options(planner, paths)
+
+    gws = list(range(6, 6 + horizon))
+    proj_rows = []
+    for row in data["players"]:
+        pid = int(row["id"])
+        rec: dict[str, Any] = {
+            "ID": pid,
+            "Name": row["name"],
+            "Pos": row["pos"],
+            "Price": row["price"],
+            "Team": f"Club{row['team_id']}",
+        }
+        for gw in gws:
+            default_pts = float(row.get("projections", {}).get(f"gw{gw}", {}).get("total_xp", float(pid)))
+            rec[f"{gw}_Pts"] = float((pts_by_id or {}).get(pid, default_pts))
+            rec[f"{gw}_xMins"] = float((xmins_by_id or {}).get(pid, 90.0))
+        proj_rows.append(rec)
+    proj_path = tmp_path / "proj_f3.csv"
+    pd.DataFrame(proj_rows).to_csv(proj_path, index=False)
+
+    bootstrap: dict[str, Any] = {
+        "elements": [
+            {
+                "id": row["id"],
+                "web_name": row["name"],
+                "team": row["team_id"],
+                "element_type": row["pos_id"],
+                "now_cost": 50,
+            }
+            for row in data["players"]
+        ],
+        "teams": [{"id": club, "name": f"Club{club}", "short_name": f"C{club}"} for club in range(5)],
+        "events": [{"id": gw, "is_next": gw == 6, "finished": False} for gw in gws],
+        "element_types": [
+            {"id": pos, "singular_name_short": label, "squad_min_play": low, "squad_max_play": high, "squad_select": count}
+            for pos, label, low, high, count in [(1, "GKP", 1, 1, 2), (2, "DEF", 3, 5, 5), (3, "MID", 2, 5, 5), (4, "FWD", 1, 3, 3)]
+        ],
+    }
+    base_options.update(
+        fpl_bootstrap=bootstrap,
+        fpl_fixtures=[],
+        projections_path=str(proj_path),
+        override_next_gw=6,
+        horizon=horizon,
+        xmin_lb=0,
+        keep_top_ev_percent=100,
+        secs=10,
+        verbose=False,
+        **(extra_opts or {}),
+    )
+    opts = apply_scenario_arm(base_options, ARM_STRATEGIC, horizon=horizon, strategic_options=strategic_overrides)
+    if extra_opts and "num_transfers" in extra_opts:
+        opts["num_transfers"] = extra_opts["num_transfers"]
+    my_data = build_my_data_from_parent_state(opts["parent_state"], processed)
+    sol = solve_multi_period_fpl(prep_data(my_data, opts), opts)[0]
+    return sol, opts
+
+
+def test_f3_outfield_unified_cover_excludes_gk_and_enforces_positional_min_plus_1(tmp_path: Path) -> None:
+    # Case A: 1+1 GKP strategy (1 nailed GK + 1 non-playing £4.0m GK) + 11 nailed outfield (4D/4M/3F) -> 0 penalty!
+    case_a_xmins = {1: 90.0, 2: 0.0, 7: 0.0, 12: 0.0}
+    sol_a, _ = _solve_f3_synthetic(
+        tmp_path / "case_a",
+        xmins_by_id=case_a_xmins,
+        extra_opts={"num_transfers": 0},
+    )
+    audit_a = sol_a["strategic_audit"]
+    assert audit_a["bench_cover_shortfalls"] == []
+    assert audit_a["sub_floor_starters"] == []
+    assert audit_a["total_slack_penalty"] == pytest.approx(0.0, abs=1e-6)
+    assert audit_a["weeks"][6]["bench_cover_nailed"] == 11
+
+    # Case B: #345 GKP loophole closed — 2 nailed GKs + 10 nailed outfield (3D, 4M, 3F) -> unified slack 1.0, penalty 1.5!
+    case_b_xmins = {1: 90.0, 2: 90.0, 6: 0.0, 7: 0.0, 12: 0.0}
+    case_b_pts = {1: 10.0, 2: 2.0, 3: 10.0, 4: 10.0, 5: 10.0, 6: 0.0, 7: 0.0, 8: 10.0, 9: 10.0, 10: 10.0, 11: 10.0, 12: 0.0, 13: 10.0, 14: 10.0, 15: 10.0}
+    sol_b, _ = _solve_f3_synthetic(
+        tmp_path / "case_b",
+        xmins_by_id=case_b_xmins,
+        pts_by_id=case_b_pts,
+        extra_opts={"num_transfers": 0},
+    )
+    audit_b = sol_b["strategic_audit"]
+    assert len(audit_b["bench_cover_shortfalls"]) == 1
+    assert audit_b["bench_cover_shortfalls"][0]["nailed_count"] == 10
+    assert audit_b["bench_cover_shortfalls"][0]["penalty"] == pytest.approx(1.5, abs=1e-2)
+    assert audit_b["bench_cover_shortfalls"][0]["pos_shortfalls"] == {"DEF": 1.0}
+    # Not double-counted (outfield gap=1, DEF gap=1 -> max(1, 1)=1, NOT 2)
+    assert audit_b["weeks"][6]["bench_cover_slack"] == pytest.approx(1.0, abs=1e-2)
+
+    # Case C: 11 nailed outfield but unbalanced (5D, 5M, 1F) -> FWD pos_shortfall=1.0 -> penalty 1.5!
+    case_c_xmins = {1: 90.0, 2: 0.0, 14: 0.0, 15: 0.0}
+    case_c_pts = {**{i: 10.0 for i in range(1, 14)}, 2: 0.0, 14: 0.0, 15: 0.0}
+    sol_c, _ = _solve_f3_synthetic(
+        tmp_path / "case_c",
+        xmins_by_id=case_c_xmins,
+        pts_by_id=case_c_pts,
+        extra_opts={"num_transfers": 0},
+    )
+    audit_c = sol_c["strategic_audit"]
+    assert len(audit_c["bench_cover_shortfalls"]) == 1
+    assert audit_c["bench_cover_shortfalls"][0]["nailed_count"] == 11
+    assert audit_c["bench_cover_shortfalls"][0]["penalty"] == pytest.approx(1.5, abs=1e-2)
+    assert audit_c["bench_cover_shortfalls"][0]["pos_shortfalls"] == {"FWD": 1.0}
+
+
+def test_f3_gk_starter_risk_and_injured_gk_friction_waiver(tmp_path: Path) -> None:
+    # 1. Starting GK at 50m incurs 2.0 penalty while 0m bench GK incurs 0.0 on normal week
+    sol_norm, _ = _solve_f3_synthetic(
+        tmp_path / "gk_norm",
+        xmins_by_id={1: 50.0, 2: 0.0},
+        pts_by_id={1: 20.0, 2: 0.0},
+        extra_opts={"num_transfers": 0},
+    )
+    sub_norm = {e["player_id"]: e["penalty"] for e in sol_norm["strategic_audit"]["sub_floor_starters"]}
+    assert sub_norm == {1: pytest.approx(2.0, abs=1e-2)}
+
+    # 2. On Bench Boost, both GKs score and bench 0m GK DOES incur 4.0 starter risk penalty
+    sol_bb_gk, _ = _solve_f3_synthetic(
+        tmp_path / "gk_bb",
+        xmins_by_id={1: 50.0, 2: 0.0},
+        pts_by_id={1: 20.0, 2: 0.0},
+        extra_opts={"num_transfers": 0, "use_bb": [6]},
+    )
+    sub_bb = {e["player_id"]: e["penalty"] for e in sol_bb_gk["strategic_audit"]["sub_floor_starters"]}
+    assert sub_bb == {1: pytest.approx(2.0, abs=1e-2), 2: pytest.approx(4.0, abs=1e-2)}
+
+    # 3. Injured-GK friction waiver: both owned GKs < 65m -> buying GK 17 incurs 0 friction; healthy backup GK -> penalized
+    extra_gk = {
+        "id": 17,
+        "name": "Player 17",
+        "pos_id": 1,
+        "pos": "G",
+        "team_id": 1,
+        "price": 5.0,
+        "selling_price": 4.5,
+        "projections": {"gw6": {"total_xp": 8.0, "xmins": 90.0, "p_appear": 1.0}},
+    }
+    sol_waived, _ = _solve_f3_synthetic(
+        tmp_path / "gk_waived",
+        xmins_by_id={1: 0.0, 2: 0.0},
+        pts_by_id={1: 0.0, 2: 0.0, 17: 8.0},
+        extra_players=[extra_gk],
+        extra_opts={"booked_transfers": [{"gw": 6, "transfer_in": 17, "transfer_out": 1}]},
+    )
+    assert sol_waived["strategic_audit"]["parameters"]["gk_waived_next_gw"] is True
+    assert sol_waived["strategic_audit"]["gk_transfers_penalized"] == []
+
+    sol_penalized, _ = _solve_f3_synthetic(
+        tmp_path / "gk_penalized",
+        xmins_by_id={1: 0.0, 2: 90.0},
+        pts_by_id={1: 0.0, 2: 5.0, 17: 8.0},
+        extra_players=[extra_gk],
+        extra_opts={"booked_transfers": [{"gw": 6, "transfer_in": 17, "transfer_out": 1}]},
+    )
+    assert sol_penalized["strategic_audit"]["parameters"]["gk_waived_next_gw"] is False
+    assert len(sol_penalized["strategic_audit"]["gk_transfers_penalized"]) == 1
+
+
+def test_f3_chip_waivers_bb_and_fh_fixed_and_variable_windows(tmp_path: Path) -> None:
+    # 1. BB waives bench cover (10 nailed outfield -> 0 bench shortfall), keeps starter risk active (pid 5 @ 50m -> 2.0)
+    sol_bb, _ = _solve_f3_synthetic(
+        tmp_path / "bb",
+        xmins_by_id={2: 90.0, 5: 50.0, 6: 0.0, 7: 0.0, 12: 0.0},
+        pts_by_id={5: 20.0, 6: 0.0, 7: 0.0, 12: 0.0},
+        extra_opts={"num_transfers": 0, "use_bb": [6]},
+    )
+    audit_bb = sol_bb["strategic_audit"]
+    assert audit_bb["weeks"][6]["bb_cover_waived"] is True
+    assert audit_bb["bench_cover_shortfalls"] == []
+    assert any(e["player_id"] == 5 and e["penalty"] == pytest.approx(2.0, abs=1e-2) for e in audit_bb["sub_floor_starters"])
+
+    # 2. FH (fixed use_fh=[6] AND variable enabled_chip_windows) waives def stack & applies 0.5 light_outfield cover
+    fh_extras = [
+        {
+            "id": 17,
+            "name": "Player 17",
+            "pos_id": 2,
+            "pos": "D",
+            "team_id": 0,
+            "price": 5.0,
+            "selling_price": 5.0,
+            "projections": {"gw6": {"total_xp": 25.0, "xmins": 90.0}, "gw7": {"total_xp": 2.0, "xmins": 90.0}},
+        },
+        {
+            "id": 18,
+            "name": "Player 18",
+            "pos_id": 2,
+            "pos": "D",
+            "team_id": 0,
+            "price": 5.0,
+            "selling_price": 5.0,
+            "projections": {"gw6": {"total_xp": 25.0, "xmins": 90.0}, "gw7": {"total_xp": 2.0, "xmins": 90.0}},
+        },
+    ]
+    # 3 Club0 DEFs (5, 17, 18) all start on FH with high xP; MID 12 & FWDs 14, 15 have 0m & 0 xP -> max 10 outfield nailed < 11
+    fh_xmins = {12: 0.0, 14: 0.0, 15: 0.0}
+    fh_pts = {5: 25.0, 17: 25.0, 18: 25.0, 12: 0.0, 14: 0.0, 15: 0.0}
+    for case_name, horizon, chip_opts in (
+        ("fh_fixed", 1, {"use_fh": [6]}),
+        ("fh_window", 2, {"use_fh": [], "enabled_chip_windows": [{"chip": "fh", "chip_set": 1, "gws": [6, 7]}]}),
+    ):
+        sol_fh, _ = _solve_f3_synthetic(
+            tmp_path / case_name,
+            xmins_by_id=fh_xmins,
+            pts_by_id=fh_pts,
+            extra_players=fh_extras,
+            extra_opts=chip_opts,
+            horizon=horizon,
+        )
+        audit_fh = sol_fh["strategic_audit"]
+        assert sol_fh["statistics"][6]["chip"] == "FH"
+        assert audit_fh["weeks"][6]["fh_cover_mode"] == "light_outfield"
+        assert audit_fh["def_stack_breaches"] == []
+        gw6_cover = [e for e in audit_fh["bench_cover_shortfalls"] if e["gw"] == 6]
+        assert len(gw6_cover) == 1
+        assert gw6_cover[0]["mode"] == "light_outfield"
+        assert gw6_cover[0]["penalty"] == pytest.approx(0.5, abs=1e-2)
+
+
+def test_f3_planner_accepts_two_hit_strategic_recommendation() -> None:
+    data = dataset()
+    for extra_id, pos_id, pos_code, team_id in ((17, 2, "D", 2), (18, 3, "M", 0)):
+        data["players"].append(
+            {
+                "id": extra_id,
+                "name": f"Player {extra_id}",
+                "pos_id": pos_id,
+                "pos": pos_code,
+                "team_id": team_id,
+                "price": 5.0,
+                "selling_price": 5.0,
+                "projections": {f"gw{gw}": {"total_xp": 8.0, "xmins": 90.0, "p_appear": 1.0} for gw in range(6, 12)},
+            }
+        )
+    planner = Planner(data)
+    planner.change_horizon(6, 6)
+    snap = planner.snapshot()
+    # 3 transfers with 1 FT = 2 paid hits in GW6; sell Club0 (5) + Club2 (7, 12), buy Club2 (16, 17) + Club0 (18)
+    two_hit_plan = {
+        "meta": {"next_gw": 6, "horizon": 1},
+        "weeks": [
+            {
+                "gw": 6,
+                "buy": [{"id": 16}, {"id": 17}, {"id": 18}],
+                "sell": [{"id": 5}, {"id": 7}, {"id": 12}],
+            }
+        ],
+    }
+    assert planner.accept_recommendations(
+        {"strategic": two_hit_plan, "unconstrained": two_hit_plan, "no_hit": two_hit_plan},
+        snap,
+        planner.data_digest,
+    )
+    w6_strat = planner.week(6)
+    assert w6_strat["hits"] == 2
+    assert w6_strat["complete"] is True
+    assert w6_strat["conflicts"] == []
+
+    planner.reset("unconstrained")
+    assert any("Unconstrained" in c for c in planner.week(6)["conflicts"])
+    planner.reset("no_hit")
+    assert any("No Hit" in c for c in planner.week(6)["conflicts"])
+
+
+def test_f3_promotion_replay_firewall_untouched() -> None:
+    from backtesting.rolling_replay import get_strategic_replay_options
+    from solver.xmins_risk import DEFAULT_BENCH_COVER_MIN, DEFAULT_STARTER_XMINS_PENALTY
+
+    assert DEFAULT_STARTER_XMINS_PENALTY == 10.0
+    assert DEFAULT_BENCH_COVER_MIN == 12
+    replay_opts = get_strategic_replay_options(6, rules_version="2025-26")
+    assert replay_opts["starter_xmins_penalty"] == 10.0
+    assert replay_opts["bench_cover_min"] == 12
+    assert replay_opts["weekly_hit_limit"] == 1
+    for live_only_key in (
+        "bench_cover_mode",
+        "include_gk_starter_risk",
+        "gk_waive_if_injured",
+        "bb_waive_bench_cover",
+        "fh_bench_cover_mode",
+        "fh_waive_def_stack",
+    ):
+        assert live_only_key not in replay_opts
+
+
+def test_f3_legacy_planner_state_auto_upgrades_and_preserves_custom_overrides() -> None:
+    from dashboard.planner import digest
+    from solver.scenarios import normalize_strategic_options
+
+    # Explicit normalize_strategic_options continues honoring legacy values verbatim
+    explicit_norm = normalize_strategic_options({"starter_xmins_penalty": 10.0, "bench_cover_min": 12})
+    assert explicit_norm["starter_xmins_penalty"] == 10.0
+    assert explicit_norm["bench_cover_min"] == 12
+
+    data = dataset()
+    base = Planner(data)
+    legacy_defaults = {
+        "hit_friction": 1.8,
+        "starter_xmins_floor": 65.0,
+        "starter_xmins_penalty": 10.0,
+        "xmins_ramp_width": 30.0,
+        "bench_cover_min": 12,
+        "bench_cover_xmins": 65.0,
+        "bench_cover_penalty": 1.5,
+        "def_stack_cap": 2,
+        "def_stack_penalty": 1.2,
+        "gk_transfer_friction": 1.5,
+    }
+    # 1. Pre-F3 persisted state with old defaults auto-upgrades and invalidates cached pre-F3 recs
+    state_v0 = {
+        **base.state,
+        "strategic_options": dict(legacy_defaults),
+        "recommendations": {
+            "strategic": {
+                "plan": {"weeks": [{"gw": gw} for gw in range(6, 12)]},
+                "data_digest": base.data_digest,
+                "start": base.state["start"],
+                "end": base.state["end"],
+                "applicable": True,
+                "strategic_digest": digest(DEFAULT_STRATEGIC_OPTIONS),
+                "model": base.state.get("model"),
+            }
+        },
+    }
+    upgraded = Planner(data, state_v0)
+    assert upgraded.state["strategic_options"] == DEFAULT_STRATEGIC_OPTIONS
+    assert upgraded.recommendation_valid() is False
+
+    # 2. Pre-F3 state with custom tweaks preserves custom values while upgrading untouched old defaults
+    state_custom = {
+        **base.state,
+        "strategic_options": {
+            "hit_buffer": 2.5,
+            "starter_xmins_penalty": 10.0,
+            "bench_cover_min": 12,
+            "def_stack_cap": 1,
+        },
+    }
+    custom_planner = Planner(data, state_custom)
+    assert custom_planner.state["strategic_options"]["hit_friction"] == 2.5
+    assert custom_planner.state["strategic_options"]["def_stack_cap"] == 1
+    assert custom_planner.state["strategic_options"]["starter_xmins_penalty"] == 4.0
+    assert custom_planner.state["strategic_options"]["bench_cover_min"] == 11
+    assert custom_planner.state["strategic_options"]["bench_cover_mode"] == "outfield_unified"
+    assert custom_planner.state["strategic_options"]["include_gk_starter_risk"] is True
+    assert custom_planner.state["strategic_options"]["bb_waive_bench_cover"] is True
+    assert custom_planner.state["strategic_options"]["fh_bench_cover_mode"] == "light_outfield"
+    assert custom_planner.state["strategic_options"]["fh_waive_def_stack"] is True
+
+    # Non-default pre-F3 starter penalty / bench cover values stay preserved too
+    state_custom_pen = {
+        **base.state,
+        "strategic_options": {"starter_xmins_penalty": 8.0, "bench_cover_min": 13},
+    }
+    custom_pen_planner = Planner(data, state_custom_pen)
+    assert custom_pen_planner.state["strategic_options"]["starter_xmins_penalty"] == 8.0
+    assert custom_pen_planner.state["strategic_options"]["bench_cover_min"] == 13
+
+    # 3. F3-aware state opting into legacy_15 + 10.0 + 12 stays untouched
+    state_f3_legacy_mode = {
+        **base.state,
+        "strategic_options": {
+            "bench_cover_mode": "legacy_15",
+            "bench_cover_min": 12,
+            "starter_xmins_penalty": 10.0,
+        },
+    }
+    explicit_planner = Planner(data, state_f3_legacy_mode)
+    assert explicit_planner.state["strategic_options"]["bench_cover_mode"] == "legacy_15"
+    assert explicit_planner.state["strategic_options"]["bench_cover_min"] == 12
+    assert explicit_planner.state["strategic_options"]["starter_xmins_penalty"] == 10.0
+
+
+def test_f3_cli_underscore_and_legacy_aliases_preserve_existing_live_settings() -> None:
+    from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS
+
+    live_settings = {
+        "datasource": "glm_def_l10_sup_k8",
+        "horizon": 10,
+        "decay_base": 0.85,
+        "vcap_weight": 0.1,
+        "bench_weights": {"0": 0.03, "1": 0.21, "2": 0.06, "3": 0.002},
+        "itb_value": 0.08,
+        "itb_loss_per_transfer": 0.05,
+        "weekly_hit_limit": 1,
+        "banned": [],
+        "locked": [],
+        "use_wc": [],
+        "use_bb": [],
+        "use_fh": [],
+        "use_tc": [],
+    }
+    plan = {"meta": {"solver_objective": 15.0}, "summary": "Live Plan"}
+
+    # 1. Single-arm CLI with underscore/legacy flags preserves all live settings and forwards F3 overrides
+    with patch("commands.solve.load_settings", return_value=dict(live_settings)), \
+         patch("commands.solve.execute_transfer_plan", return_value=plan) as mock_exec, \
+         patch(
+             "sys.argv",
+             [
+                 "commands.solve",
+                 "--target_gw", "6",
+                 "--starter_xmins_penalty", "8.0",
+                 "--bench_cover_min", "13",
+                 "--strategic_hit_buffer", "2.5",
+                 "--strategic_gk_friction_penalty", "2.0",
+                 "--use_bb", "8",
+                 "--locked", "101",
+             ],
+         ):
+        main()
+        opts = mock_exec.call_args.args[0]
+        assert opts["strategic_mode"] is True
+        assert opts["weekly_hit_limit"] == 2
+        assert opts["decay_base"] == 0.85
+        assert opts["bench_weights"] == {"0": 0.03, "1": 0.21, "2": 0.06, "3": 0.002}
+        assert opts["vcap_weight"] == 0.1
+        assert opts["itb_value"] == 0.08
+        assert opts["itb_loss_per_transfer"] == 0.05
+        assert opts["ft_value_list"] == DEFAULT_LIVE_FT_OPTIONS["ft_value_list"]
+        assert opts["ft_use_penalty"] == DEFAULT_LIVE_FT_OPTIONS["ft_use_penalty"]
+        assert opts["ft_overflow_penalty"] == DEFAULT_LIVE_FT_OPTIONS["ft_overflow_penalty"]
+        assert opts["use_bb"] == [8]
+        assert opts["locked"] == [101]
+        assert opts["horizon_scale"] == pytest.approx(1.4437, rel=1e-3)
+        assert opts["strategic_options"]["starter_xmins_penalty"] == 8.0
+        assert opts["strategic_options"]["bench_cover_min"] == 13
+        assert opts["strategic_options"]["hit_friction"] == pytest.approx(2.5 * opts["horizon_scale"], rel=1e-3)
+        assert opts["strategic_options"]["gk_transfer_friction"] == pytest.approx(2.0 * opts["horizon_scale"], rel=1e-3)
+
+    # 2. --scenarios CLI forwards underscore/legacy overrides + chips intact
+    scenarios_payload = {
+        "scenarios": [
+            {
+                "name": "Strategic",
+                "rank": 1,
+                "horizon_egs": 100.0,
+                "plan": {"meta": {"solver_objective": 10.0}, "weeks": [], "summary": "S"},
+            }
+        ]
+    }
+    with patch("commands.solve.load_settings", return_value=dict(live_settings)), \
+         patch("commands.transfer_plan_scenarios.execute_transfer_plan_scenarios", return_value=scenarios_payload) as mock_scen, \
+         patch(
+             "sys.argv",
+             [
+                 "commands.solve",
+                 "--scenarios",
+                 "--target_gw", "6",
+                 "--starter_xmins_penalty", "8.0",
+                 "--bench_cover_min", "13",
+                 "--hit_buffer", "2.5",
+                 "--use_fh", "10",
+             ],
+         ):
+        main()
+        scen_kwargs = mock_scen.call_args.kwargs
+        assert scen_kwargs["booked_chips"]["use_fh"] == [10]
+        assert scen_kwargs["strategic_options"]["starter_xmins_penalty"] == 8.0
+        assert scen_kwargs["strategic_options"]["bench_cover_min"] == 13
+        assert scen_kwargs["strategic_options"]["hit_friction"] == 2.5
+
+
 
