@@ -94,7 +94,7 @@ docs/          # Durable project documentation and decision records
 - Doc edits telegraphic: no articles, no filler, concise fragments.
 - ponytail: Python 3.14 and uv pre-approved stack requirements.
 - ponytail: Prefer single line expressions when possible; avoid unnecessary abstractions.
-- User Squad ingestion: Read `.env` credentials (`FPL_EMAIL` and `FPL_PASSWORD`) via `uv run python -m commands.refresh_data` to execute Playwright login via password Enter key, cache `data/session_token.json`, and populate `data/processed/user_picks.parquet`. If `.env` credentials are missing or auth fails, never silently guess Entry ID from git/tests; ask user to confirm saved Entry ID, provide Entry ID (`--entry-id`), or provide User Squad details directly. User Squad is not written to Season Archive / Live Season Pin.
+- User Squad ingestion: Read environment or `.env` credentials (`FPL_TOKEN`, or `FPL_EMAIL` and `FPL_PASSWORD`; process env takes precedence over `.env`) via `uv run python -m commands.refresh_data` to execute Playwright login via password Enter key (auto-falling back to `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, `CHROME_EXECUTABLE`, system Chrome, or preinstalled Playwright Chromium when bundled binary absent), cache `data/session_token.json`, and populate `data/processed/user_picks.parquet`. If credentials missing or auth fails, never silently guess Entry ID from git/tests; ask user to confirm saved Entry ID, provide Entry ID (`--entry-id`), or provide User Squad details directly. User Squad is not written to Season Archive / Live Season Pin.
 
 ---
 
