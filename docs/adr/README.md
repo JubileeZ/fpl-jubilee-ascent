@@ -1,6 +1,6 @@
 # Governing Architecture Decision Records
 
-Active architectural ADRs by subsystem. Full historical archive (`0001`–`0080`+) lives in `docs/adr/`.
+Active architectural ADRs by subsystem. Full historical archive (`0001`–`0081`+) lives in `docs/adr/`.
 
 Evaluation rules → [Eval Canon](../research/EVAL-CANON.md) · System truth → [Current State](../agents/current-state.md).
 
@@ -16,6 +16,7 @@ Evaluation rules → [Eval Canon](../research/EVAL-CANON.md) · System truth →
 
 ## Optimization & Solver
 
+- [ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md) — Live Strategic `F3` outfield cover, GK risk, hit limit & chip waivers.
 - [ADR 0067](0067-planning-horizon-architecture.md) — Planning Horizon (10-GW default, 12-GW limit, 19-GW hard cap).
 - [ADR 0065](0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md) — Strategic FT schedule & penalty scaling (amended by [ADR 0074](0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md)).
 - [ADR 0061](0061-strategic-variance-scenario-and-unconstrained-rename.md) — Strategic, Unconstrained & No-Hit arms (amends [ADR 0042](0042-must-arms-optimal-vs-no-hit.md)).

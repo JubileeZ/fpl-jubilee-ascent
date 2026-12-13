@@ -31,11 +31,10 @@ Transfer Plan Scenarios refine the **Strategic** arm (ADR 0061) by scaling one-o
 All three arms share marginal values for FTs 2–5 of `(1.60, 0.70, 0.20, 0.00)`.
 Cumulative value for banks 1–5: `(0.00, 1.60, 2.30, 2.50, 2.50)`.
 Transfer-use penalty `0.15`, 5-FT overflow penalty `0.50`, weekly holding weight `0.0`.
-Strategic risk penalties and arm hit limits unchanged. Existing objective still discounts weekly bank-value changes.
-`LEGACY_S0` retains the 2026-12-06 Strategic settings for comparison and the existing promotion replay policy.
+Strategic risk penalties and arm hit limits governed for live solving by [ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md) (`F3` defaults); `LEGACY_S0` retains the 2026-12-06 Strategic settings for comparison and the frozen promotion replay policy.
 Validation pending.
 
-**Status:** Accepted; Amended `2026-11-24` (`#231` under [ADR 0066 §7](0066-backtesting-and-promotion-foundation.md) & [ADR 0069](0069-annual-rolling-validation-and-dual-tier-promotion.md)); Amended `2026-12-06` (`m3c_zero_v24_u4`). Amends ADR 0061.
+**Status:** Accepted; Amended `2026-11-24` (`#231` under [ADR 0066 §7](0066-backtesting-and-promotion-foundation.md) & [ADR 0069](0069-annual-rolling-validation-and-dual-tier-promotion.md)); Amended `2026-12-06` (`m3c_zero_v24_u4`); live Strategic defaults amended `2026-12-13` ([ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md)). Amends ADR 0061.
 
 **Considered:**
 - *Non-linear injury risk penalty*: Scale FT value dynamically with squad doubtful count. Deferred: requires coupling solver state with dynamic injury news priors; static diminishing schedule provides clean linear MILP formulation.

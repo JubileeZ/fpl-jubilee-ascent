@@ -5,7 +5,7 @@ import logging
 import sys
 import pandas as pd
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Mapping, cast
 
 # Set up path to include root
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -43,6 +43,7 @@ from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS, apply_live_scenario_a
 from solver.scenarios import (
     ARM_NO_HIT,
     DEFAULT_STRATEGIC_OPTIONS,
+    _STRATEGIC_KEY_ALIASES,
     normalize_arm_key,
 )
 from solver.transfer_plan import (
@@ -60,7 +61,9 @@ SUPPORTED_DYNAMIC_OVERRIDES = frozenset({
     "allowed_chip_gws",
     "banned",
     "banned_next_gw",
+    "bb_waive_bench_cover",
     "bench_cover_min",
+    "bench_cover_mode",
     "bench_cover_penalty",
     "bench_cover_xmins",
     "bench_weights",
@@ -72,6 +75,9 @@ SUPPORTED_DYNAMIC_OVERRIDES = frozenset({
     "double_defense_pick",
     "ev_per_price_cutoff",
     "export_debug",
+    "fh_bench_cover_mode",
+    "fh_bench_cover_penalty",
+    "fh_waive_def_stack",
     "force_ft_state_lb",
     "force_ft_state_ub",
     "enabled_chip_windows",
@@ -85,9 +91,11 @@ SUPPORTED_DYNAMIC_OVERRIDES = frozenset({
     "future_transfer_limit",
     "gap",
     "gk_transfer_friction",
+    "gk_waive_if_injured",
     "hit_friction",
     "hit_limit",
     "hide_transfers",
+    "include_gk_starter_risk",
     "itb_loss_per_transfer",
     "itb_value",
     "iteration_criteria",
@@ -126,13 +134,20 @@ SUPPORTED_DYNAMIC_OVERRIDES = frozenset({
     "spare_ft_hold_weight",
     "starter_xmins_floor",
     "starter_xmins_penalty",
+    "strategic_bb_waive_bench_cover",
     "strategic_bench_cover_min",
+    "strategic_bench_cover_mode",
     "strategic_bench_cover_penalty",
     "strategic_bench_cover_xmins",
     "strategic_def_stack_penalty",
     "strategic_defensive_stack_cap",
+    "strategic_fh_bench_cover_mode",
+    "strategic_fh_bench_cover_penalty",
+    "strategic_fh_waive_def_stack",
     "strategic_gk_friction_penalty",
+    "strategic_gk_waive_if_injured",
     "strategic_hit_buffer",
+    "strategic_include_gk_starter_risk",
     "strategic_options",
     "strategic_starter_min_xmins",
     "strategic_starter_xmins_penalty",
@@ -150,18 +165,26 @@ SUPPORTED_DYNAMIC_OVERRIDES = frozenset({
     "xmin_lb",
     "xmins_ramp_width",
     "strategic_xmins_ramp_width",
-})
+}) | frozenset(_STRATEGIC_KEY_ALIASES)
 BOOLEAN_DYNAMIC_OVERRIDES = frozenset({
+    "bb_waive_bench_cover",
     "delete_tmp",
     "double_defense_pick",
     "export_debug",
+    "fh_waive_def_stack",
+    "gk_waive_if_injured",
     "hide_transfers",
+    "include_gk_starter_risk",
     "no_future_transfer",
     "no_hit",
     "no_opposing_play",
     "no_trs_except_wc",
     "only_booked_transfers",
     "randomized",
+    "strategic_bb_waive_bench_cover",
+    "strategic_fh_waive_def_stack",
+    "strategic_gk_waive_if_injured",
+    "strategic_include_gk_starter_risk",
     "use_cmd",
     "verbose",
 })
@@ -634,7 +657,7 @@ def main() -> None:
         "--allow-hits",
         action="store_true",
         default=False,
-        help="Allow points hits across the horizon (sets weekly_hit_limit=1 unless --hit-limit specified)",
+        help="Allow points hits across the horizon (keeps arm limit if >=1, else sets weekly_hit_limit=1)",
     )
     parser.add_argument(
         "--hit_limit",
@@ -647,7 +670,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--hit-friction",
+        "--hit_friction",
         "--strategic-hit-buffer",
+        "--strategic_hit_buffer",
         dest="hit_friction",
         type=float,
         default=None,
@@ -655,7 +680,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--starter-xmins-floor",
+        "--starter_xmins_floor",
         "--strategic-starter-min-xmins",
+        "--strategic_starter_min_xmins",
         dest="starter_xmins_floor",
         type=float,
         default=None,
@@ -663,11 +690,13 @@ def main() -> None:
     )
     parser.add_argument(
         "--starter-xmins-penalty",
+        "--starter_xmins_penalty",
         "--strategic-starter-xmins-penalty",
+        "--strategic_starter_xmins_penalty",
         dest="starter_xmins_penalty",
         type=float,
         default=None,
-        help="Strategic variance control: objective penalty per starter below floor (default: 10.0)",
+        help="Strategic variance control: objective penalty per starter below floor (default: 4.0)",
     )
     parser.add_argument(
         "--xmins-ramp-width",
@@ -679,24 +708,48 @@ def main() -> None:
         help="Strategic variance control: linear xMins risk ramp width below floor (default: 30.0 = [35m, 65m]; 0 = legacy binary step)",
     )
     parser.add_argument(
+        "--include-gk-starter-risk",
+        "--include_gk_starter_risk",
+        "--strategic-include-gk-starter-risk",
+        dest="include_gk_starter_risk",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Strategic variance control: apply starter xMins risk ramp to starting GKs (default: True)",
+    )
+    parser.add_argument(
+        "--bench-cover-mode",
+        "--bench_cover_mode",
+        "--strategic-bench-cover-mode",
+        dest="bench_cover_mode",
+        choices=["outfield_unified", "outfield_only", "legacy_15", "off"],
+        default=None,
+        help="Strategic injury cover mode: outfield_unified (outfield >=11 & DEF>=4/MID>=3/FWD>=2), outfield_only, legacy_15, or off (default: outfield_unified)",
+    )
+    parser.add_argument(
         "--bench-cover-min",
+        "--bench_cover_min",
         "--strategic-bench-cover-min",
+        "--strategic_bench_cover_min",
         dest="bench_cover_min",
         type=int,
         default=None,
-        help="Strategic variance control: minimum active squad players with xMins >= bench_cover_xmins (default: 12)",
+        help="Strategic variance control: minimum outfield/active cover players >= bench_cover_xmins (default: 11 outfield)",
     )
     parser.add_argument(
         "--bench-cover-xmins",
+        "--bench_cover_xmins",
         "--strategic-bench-cover-xmins",
+        "--strategic_bench_cover_xmins",
         dest="bench_cover_xmins",
         type=float,
         default=None,
-        help="Strategic variance control: minimum xMins for 1st outfield bench player (default: 65.0)",
+        help="Strategic variance control: minimum xMins for outfield/bench injury cover (default: 65.0)",
     )
     parser.add_argument(
         "--bench-cover-penalty",
+        "--bench_cover_penalty",
         "--strategic-bench-cover-penalty",
+        "--strategic_bench_cover_penalty",
         dest="bench_cover_penalty",
         type=float,
         default=None,
@@ -704,7 +757,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--def-stack-cap",
+        "--def_stack_cap",
         "--strategic-defensive-stack-cap",
+        "--strategic_defensive_stack_cap",
         dest="def_stack_cap",
         type=int,
         default=None,
@@ -712,7 +767,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--def-stack-penalty",
+        "--def_stack_penalty",
         "--strategic-def-stack-penalty",
+        "--strategic_def_stack_penalty",
         dest="def_stack_penalty",
         type=float,
         default=None,
@@ -720,11 +777,58 @@ def main() -> None:
     )
     parser.add_argument(
         "--gk-transfer-friction",
+        "--gk_transfer_friction",
         "--strategic-gk-friction-penalty",
+        "--strategic_gk_friction_penalty",
         dest="gk_transfer_friction",
         type=float,
         default=None,
         help="Strategic variance control: penalty (pts) per non-chip GK transfer (default: 1.5)",
+    )
+    parser.add_argument(
+        "--gk-waive-if-injured",
+        "--gk_waive_if_injured",
+        "--strategic-gk-waive-if-injured",
+        dest="gk_waive_if_injured",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Strategic variance control: waive GK transfer friction on next_gw when all owned GKs are below floor (default: True)",
+    )
+    parser.add_argument(
+        "--bb-waive-bench-cover",
+        "--bb_waive_bench_cover",
+        "--strategic-bb-waive-bench-cover",
+        dest="bb_waive_bench_cover",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Strategic variance control: waive bench cover constraint on Bench Boost weeks (default: True)",
+    )
+    parser.add_argument(
+        "--fh-bench-cover-mode",
+        "--fh_bench_cover_mode",
+        "--strategic-fh-bench-cover-mode",
+        dest="fh_bench_cover_mode",
+        choices=["light_outfield", "same", "off"],
+        default=None,
+        help="Strategic variance control: Free Hit bench cover mode (light_outfield, same, or off; default: light_outfield)",
+    )
+    parser.add_argument(
+        "--fh-bench-cover-penalty",
+        "--fh_bench_cover_penalty",
+        "--strategic-fh-bench-cover-penalty",
+        dest="fh_bench_cover_penalty",
+        type=float,
+        default=None,
+        help="Strategic variance control: Free Hit light outfield cover shortfall penalty (default: 0.5)",
+    )
+    parser.add_argument(
+        "--fh-waive-def-stack",
+        "--fh_waive_def_stack",
+        "--strategic-fh-waive-def-stack",
+        dest="fh_waive_def_stack",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Strategic variance control: waive defensive club stack cap on Free Hit weeks (default: True)",
     )
     parser.add_argument(
         "--spare-ft-hold-weight",
@@ -838,11 +942,21 @@ def main() -> None:
     if args.decay_base is not None:
         options["decay_base"] = args.decay_base
 
-    strategic_cli_overrides = {
-        k: getattr(args, k)
-        for k in DEFAULT_STRATEGIC_OPTIONS
-        if getattr(args, k, None) is not None
-    }
+    strategic_cli_overrides: dict[str, Any] = {}
+    raw_dyn_strat = dynamic_options.get("strategic_options")
+    if isinstance(raw_dyn_strat, Mapping):
+        for k, v in raw_dyn_strat.items():
+            canon = _STRATEGIC_KEY_ALIASES.get(str(k), str(k))
+            if canon in DEFAULT_STRATEGIC_OPTIONS and v is not None:
+                strategic_cli_overrides[canon] = v
+    for k, v in dynamic_options.items():
+        canon = _STRATEGIC_KEY_ALIASES.get(str(k), str(k))
+        if canon in DEFAULT_STRATEGIC_OPTIONS and v is not None:
+            strategic_cli_overrides[canon] = v
+    for k in DEFAULT_STRATEGIC_OPTIONS:
+        val = getattr(args, k, None)
+        if val is not None:
+            strategic_cli_overrides[k] = val
     selected_arm = ARM_NO_HIT if args.no_hit else normalize_arm_key(args.arm)
     ft_options = {key: dynamic_options[key] for key in DEFAULT_LIVE_FT_OPTIONS if key in dynamic_options}
     if args.spare_ft_hold_weight is not None:
@@ -855,7 +969,7 @@ def main() -> None:
     if args.hit_limit is not None:
         options["weekly_hit_limit"] = args.hit_limit
     elif args.allow_hits:
-        options["weekly_hit_limit"] = 1
+        options["weekly_hit_limit"] = max(1, int(options.get("weekly_hit_limit") or 0))
 
     if args.preseason:
         options["preseason"] = True

@@ -13,7 +13,16 @@ from typing import Any, Mapping, cast
 from uuid import uuid4
 
 from projections.expected_gw_score import expected_gw_score, player_gw_from_dashboard
-from solver.scenarios import ARM_NAMES, DEFAULT_STRATEGIC_OPTIONS, normalize_arm_key, normalize_strategic_options
+from solver.scenarios import (
+    ARM_NAMES,
+    DEFAULT_STRATEGIC_OPTIONS,
+    LIVE_WEEKLY_HIT_LIMIT,
+    NO_HIT_WEEKLY_HIT_LIMIT,
+    STRATEGIC_WEEKLY_HIT_LIMIT,
+    normalize_arm_key,
+    normalize_strategic_options,
+    upgrade_legacy_strategic_options,
+)
 from solver.planning import MAX_PLANNING_HORIZON, chip_set_for_gw, normalize_chip_key
 from solver.utils import DEFAULT_PLANNING_HORIZON
 
@@ -94,7 +103,7 @@ class Planner:
             or (available_models and self.state.get("model") not in available_models)
         ):
             self.state["model"] = default_model
-        self.state["strategic_options"] = normalize_strategic_options(self.state.get("strategic_options"))
+        self.state["strategic_options"] = upgrade_legacy_strategic_options(self.state.get("strategic_options"))
         if "scenario" in self.state:
             self.state["scenario"] = normalize_arm_key(self.state["scenario"])
         if self.state.get("version") != 1:
@@ -184,12 +193,18 @@ class Planner:
         self.state["strategic_options"] = dict(DEFAULT_STRATEGIC_OPTIONS)
         self.state["revision"] += 1
 
+    def _strategic_policy_digest(self) -> str:
+        return digest({
+            "options": normalize_strategic_options(self.state.get("strategic_options")),
+            "weekly_hit_limit": STRATEGIC_WEEKLY_HIT_LIMIT,
+        })
+
     def accept_recommendations(self, plans: dict[str, Any], snapshot: str, data_digest: str) -> bool:
         applicable = snapshot == self.snapshot() and data_digest == self.data_digest
         if not applicable:
             self.state["unapplied_result"] = {"plans": copy.deepcopy(plans), "snapshot": snapshot, "data_digest": data_digest}
             return False
-        strat_digest = digest(normalize_strategic_options(self.state.get("strategic_options")))
+        strat_digest = self._strategic_policy_digest()
         for arm, plan in plans.items():
             norm_arm = normalize_arm_key(arm)
             if norm_arm in ARM_NAMES and plan.get("weeks"):
@@ -213,7 +228,7 @@ class Planner:
         if "model" in rec and rec["model"] != self.state.get("model"):
             return False
         if self.state["scenario"] == "strategic" and "strategic_digest" in rec:
-            return rec["strategic_digest"] == digest(normalize_strategic_options(self.state.get("strategic_options")))
+            return rec["strategic_digest"] == self._strategic_policy_digest()
         return True
 
     def _recommendation_weeks(self) -> dict[int, dict[str, Any]]:
@@ -420,7 +435,12 @@ class Planner:
             is_chip_freeze = chip in ("wc", "fh")
             effective_ft = int(self.state.get("base_ft_limit", free_transfers)) if (gw == self.state["start"] and is_chip_freeze) else free_transfers
             hits = 0 if is_chip_freeze else max(0, len(purchases) - effective_ft)
-            limit = 0 if self.state["scenario"] == "no_hit" else 1
+            scenario = self.state["scenario"]
+            limit = (
+                NO_HIT_WEEKLY_HIT_LIMIT
+                if scenario == "no_hit"
+                else (STRATEGIC_WEEKLY_HIT_LIMIT if scenario == "strategic" else LIVE_WEEKLY_HIT_LIMIT)
+            )
             if hits > limit:
                 conflicts.append(f"Proposed Hits exceed {ARM_NAMES[self.state['scenario']]} policy.")
             lineup = self.select_lineup(squad, gw)

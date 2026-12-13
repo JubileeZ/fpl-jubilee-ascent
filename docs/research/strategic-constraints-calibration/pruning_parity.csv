@@ -1,0 +1,9 @@
+config_id,season,gw,chip,obj_pruned,obj_unpruned,abs_obj_diff,pruned_s,unpruned_s,parity_pass
+stress_unified_gk_cap_bb_fh,2025-26,1,none,224.839544,224.839544,0.0,15.655,21.523,True
+stress_unified_gk_cap_bb_fh,2025-26,8,bench_boost,295.141265,295.141265,0.0,12.916,13.254,True
+stress_unified_gk_cap_bb_fh,2025-26,10,none,293.524355,293.524355,0.0,116.428,103.565,True
+stress_unified_gk_cap_bb_fh,2025-26,12,free_hit,288.697447,288.697447,0.0,25.589,35.475,True
+C7_additive_1p5_1p5,2025-26,1,none,221.560423,221.560423,0.0,6.431,10.108,True
+C7_additive_1p5_1p5,2025-26,8,bench_boost,294.684055,294.684055,0.0,9.748,12.256,True
+C7_additive_1p5_1p5,2025-26,10,none,293.229768,293.229768,0.0,82.626,102.261,True
+C7_additive_1p5_1p5,2025-26,12,free_hit,288.697447,288.697447,0.0,27.106,28.374,True

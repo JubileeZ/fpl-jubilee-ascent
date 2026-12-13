@@ -334,22 +334,26 @@ def test_scenarios_dispatch_uses_process_pool_when_multithreaded_and_thread_pool
 
 
 @pytest.mark.parametrize(
-    "ramp_case,strat_overrides",
+    "ramp_case,strat_overrides,extra_chip_opts",
     [
-        ("default_ramp_35_65", {}),
+        ("default_ramp_35_65_f3", {}, {}),
+        ("f3_bench_boost", {}, {"use_bb": [7]}),
+        ("f3_free_hit", {}, {"use_fh": [7]}),
         (
             "custom_floor_and_width",
             {"starter_xmins_floor": 70.0, "bench_cover_xmins": 60.0, "xmins_ramp_width": 20.0},
+            {},
         ),
-        ("legacy_binary_step", {"xmins_ramp_width": 0.0}),
+        ("legacy_binary_step", {"xmins_ramp_width": 0.0, "bench_cover_mode": "legacy_15", "bench_cover_min": 12}, {}),
     ],
 )
 def test_exact_k_domination_prune_interior_ramp_parity(
     tmp_path: Path,
     ramp_case: str,
     strat_overrides: dict[str, Any],
+    extra_chip_opts: dict[str, Any],
 ) -> None:
-    """Pruned vs unpruned solves match to 0% optimality loss across interior [35m, 65m] xMins candidates."""
+    """Pruned vs unpruned solves match to 0% optimality loss across interior [35m, 65m] GKP & outfield candidates under F3."""
     del ramp_case
     my_data, base_opts, _ = _build_synthetic_solver_inputs(tmp_path, horizon=3, ft=2, ft_base=2, extra_players=0)
     data = dataset()
@@ -357,7 +361,7 @@ def test_exact_k_domination_prune_interior_ramp_parity(
     next_id = max(p["id"] for p in players) + 1
     ramp_xmins = (30.0, 40.0, 45.0, 50.0, 55.0, 60.0, 65.0, 90.0)
     for idx, xm in enumerate(ramp_xmins):
-        for pos_id, pos_code in ((2, "D"), (3, "M"), (4, "F")):
+        for pos_id, pos_code in ((1, "G"), (2, "D"), (3, "M"), (4, "F")):
             players.append(
                 {
                     "id": next_id,
@@ -409,6 +413,7 @@ def test_exact_k_domination_prune_interior_ramp_parity(
         "strategic_mode": True,
         "strategic_options": strat_overrides,
         **strat_overrides,
+        **extra_chip_opts,
     }
     prepared_pruned = prep_data(my_data, opts)
     prepared_unpruned = prep_data(my_data, opts)
