@@ -12,7 +12,7 @@ def configure_utf8_stdio() -> None:
             pass
 
 def load_env(env_path: Path | None = None) -> None:
-    """Loads environment variables from a .env file if it exists."""
+    """Load environment variables from .env without overriding non-empty process env vars."""
     if env_path is None:
         env_path = Path(__file__).resolve().parents[1] / ".env"
     if not env_path.exists():
@@ -20,14 +20,14 @@ def load_env(env_path: Path | None = None) -> None:
     with open(env_path, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            if "=" not in line:
+            if not line or line.startswith("#") or "=" not in line:
                 continue
             key, val = line.split("=", 1)
             key = key.strip()
+            if key.startswith("export "):
+                key = key[7:].strip()
             val = val.strip()
-            if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+            if len(val) >= 2 and ((val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'"))):
                 val = val[1:-1]
-            if key and key not in os.environ:
+            if key and not os.environ.get(key):
                 os.environ[key] = val

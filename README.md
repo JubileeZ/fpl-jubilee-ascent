@@ -30,16 +30,17 @@ Read [dashboard usage guide](docs/product/dashboard-usage.md) for complete workf
     uv sync --locked
     ```
 
-3. Install Playwright Chromium when browser authentication fallback needed:
+3. Install Playwright Chromium when browser authentication fallback needed (auto-falls back to `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, `CHROME_EXECUTABLE`, system Chrome, or preinstalled Playwright Chromium when bundled revision absent):
 
     ```bash
     uv run playwright install chromium
     ```
 
-4. Setup environment variables. Copy `.env.example` to `.env` and fill:
+4. Setup environment variables. Export directly in environment (takes precedence; ideal for remote/CI) or copy `.env.example` to `.env` and fill:
 
-    - `FPL_EMAIL`: FPL account email (required for authenticated manager squad data)
-    - `FPL_PASSWORD`: FPL account password (required for authenticated manager squad data)
+    - `FPL_EMAIL`: FPL account email (required for Playwright login)
+    - `FPL_PASSWORD`: FPL account password (required for Playwright login)
+    - `FPL_TOKEN`: optional direct JWT bearer token (bypasses Playwright until expired)
 
 The complete locked dependency set is defined in [pyproject.toml](pyproject.toml)
 and [uv.lock](uv.lock).
@@ -49,7 +50,7 @@ and [uv.lock](uv.lock).
 ### Weekly loop (product path)
 
 1. Python 3.14 + `uv sync --locked`; configure auth fallback as needed ([Installation](#installation)).
-2. Local `.env`: `FPL_EMAIL` and `FPL_PASSWORD` for authenticated User Squad.
+2. Environment variables or local `.env`: `FPL_TOKEN`, or `FPL_EMAIL` and `FPL_PASSWORD` for authenticated User Squad.
 3. Open the dashboard:
 
 ```bash
