@@ -444,11 +444,20 @@ def test_wc_and_fh_preserve_ft_bank_up_to_five(
     assert round(stats[chip_gw]["ft_after"]) == expected_at_chip
     assert round(stats[chip_gw]["ft_used"]) == 0
     assert round(stats[chip_gw]["pt"]) == 0
+    assert sol["ft_objective_audit"]["overflow_by_gw"][chip_gw] == 0
     if chip_key == "fh":
-        # Post-FH squad reverts to original 15 in GW3
+        assert round(stats[chip_gw]["nt"]) == 0
         picks = sol["picks"]
-        gw3_ids = set(picks[(picks["week"] == 3) & (picks["squad"] == 1)]["id"].tolist())
-        assert 101 not in gw3_ids
+        chip_squad = set(picks[(picks["week"] == chip_gw) & (picks["squad"] == 1)]["id"].tolist())
+        assert 101 in chip_squad
+        next_df = picks[picks["week"] == chip_gw + 1]
+        next_squad = set(next_df[next_df["squad"] == 1]["id"].tolist())
+        next_buys = set(next_df[next_df["transfer_in"] == 1]["id"].tolist())
+        next_sells = set(next_df[next_df["transfer_out"] == 1]["id"].tolist())
+        backing_squad = (next_squad - next_buys) | next_sells
+        assert 101 not in backing_squad
+        if chip_gw == 1:
+            assert backing_squad == set(range(1, 16))
 
 
 def test_direct_data_without_ft_base_preserves_bank_on_gw1_wc(tmp_path: Path) -> None:
