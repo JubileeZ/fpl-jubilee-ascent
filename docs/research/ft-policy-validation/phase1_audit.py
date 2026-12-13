@@ -19,6 +19,9 @@ from solver.solver import prep_data, solve_multi_period_fpl  # noqa: E402
 from solver.utils import load_settings  # noqa: E402
 
 OUT_CSV = Path(__file__).resolve().parent / "phase1_objective_audit.csv"
+OUT_NOTE = Path(__file__).resolve().parent / "phase1-objective-audit.md"
+TABLE_START = "<!-- BEGIN_AUDIT_TABLE -->"
+TABLE_END = "<!-- END_AUDIT_TABLE -->"
 ABS_ERR_TOL = 1e-6
 
 
@@ -168,7 +171,7 @@ def _build_fixture(
     return prep_data(my_data, options), options
 
 
-def _row(
+def _audit_row(
     scenario_id: str,
     sol: dict[str, Any],
     expected_obj: float,
@@ -192,6 +195,7 @@ def _row(
         "abs_err": round(abs_err, 10),
         "incumbent": round(float(sol["solver_incumbent"]), 8),
         "best_bound": round(float(sol["solver_best_bound"]), 8),
+        "mip_rel_gap": round(float(sol["solver_rel_gap"]), 10),
         "actual_abs_gap": round(float(sol["solver_actual_abs_gap"]), 10),
         "certified": certified,
         "certification_label": sol["solver_certification_label"],
@@ -210,62 +214,94 @@ def run_audit() -> list[dict[str, Any]]:
 
         # 1-3: Short & 10-GW terminal_v2 horizons
         for h, b_end in ((1, 2), (6, 5), (10, 5)):
-            d, o = _build_fixture(root / f"tv2_h{h}", next_gw=1, horizon=h, ft=1)
-            o["ft_objective_mode"] = "terminal_v2"
-            sol = solve_multi_period_fpl(d, o)[0]
+            data, opts = _build_fixture(root / f"tv2_h{h}", next_gw=1, horizon=h, ft=1)
+            opts["ft_objective_mode"] = "terminal_v2"
+            sol = solve_multi_period_fpl(data, opts)[0]
             exp = sum((gamma**k) * 60.0 for k in range(h)) + (gamma**h) * v_norm[b_end]
-            rows.append(_row(f"terminal_v2_h{h}", sol, exp, f"Single terminal gamma^{h}*V({b_end})"))
+            rows.append(_audit_row(f"terminal_v2_h{h}", sol, exp, f"Single terminal gamma^{h}*V({b_end})"))
 
         # 4: Regular objective (gamma = 1.0)
-        d, o = _build_fixture(root / "tv2_reg", next_gw=1, horizon=4, ft=1)
-        o["ft_objective_mode"] = "terminal_v2"
-        o["objective"] = "regular"
-        sol = solve_multi_period_fpl(d, o)[0]
-        rows.append(_row("terminal_v2_regular_h4", sol, 4 * 60.0 + 2.50, "Undiscounted regular objective weight=1.0"))
+        data, opts = _build_fixture(root / "tv2_reg", next_gw=1, horizon=4, ft=1)
+        opts["ft_objective_mode"] = "terminal_v2"
+        opts["objective"] = "regular"
+        sol = solve_multi_period_fpl(data, opts)[0]
+        rows.append(_audit_row("terminal_v2_regular_h4", sol, 4 * 60.0 + 2.50, "Undiscounted regular objective weight=1.0"))
 
         # 5: Legacy diff vs terminal_v2 analytical residual at H=10
-        d, o = _build_fixture(root / "leg_h10", next_gw=1, horizon=10, ft=1)
-        o["ft_objective_mode"] = "legacy_diff"
-        sol = solve_multi_period_fpl(d, o)[0]
+        data, opts = _build_fixture(root / "leg_h10", next_gw=1, horizon=10, ft=1)
+        opts["ft_objective_mode"] = "legacy_diff"
+        sol = solve_multi_period_fpl(data, opts)[0]
         b_traj = [1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5]
         leg_ft = sum((gamma**k) * (v_norm[b_traj[k + 1]] - v_norm[b_traj[k]]) for k in range(10))
         exp_leg = sum((gamma**k) * 60.0 for k in range(10)) + leg_ft
-        rows.append(_row("legacy_diff_h10_roll", sol, exp_leg, "Legacy discounted weekly diff (+1.847314 residual vs terminal_v2)"))
+        rows.append(_audit_row("legacy_diff_h10_roll", sol, exp_leg, "Legacy discounted weekly diff (+1.847314 residual vs terminal_v2)"))
 
         # 6-7: Early (GW1) vs Late (GW3) undiscounted c_use
         extra_mid = [{"id": 101, "name": "MID_ALT", "pos": "M", "pos_id": 3, "team_id": 5, "price": 6.0, "base_pts": 4.0, "xmins": 90.0}]
         for label, gw_tr in (("early_gw1", 1), ("late_gw3", 3)):
-            d, o = _build_fixture(root / f"cuse_{label}", next_gw=1, horizon=4, ft=1, extra_players=extra_mid)
-            o["ft_objective_mode"] = "terminal_v2"
-            o["booked_transfers"] = [{"gw": gw_tr, "transfer_out": 11, "transfer_in": 101}]
-            sol = solve_multi_period_fpl(d, o)[0]
+            data, opts = _build_fixture(root / f"cuse_{label}", next_gw=1, horizon=4, ft=1, extra_players=extra_mid)
+            opts["ft_objective_mode"] = "terminal_v2"
+            opts["booked_transfers"] = [{"gw": gw_tr, "transfer_out": 11, "transfer_in": 101}]
+            sol = solve_multi_period_fpl(data, opts)[0]
             exp = sum((gamma**k) * 60.0 for k in range(4)) + (gamma**4) * 2.50 - 0.15
-            rows.append(_row(f"c_use_undiscounted_{label}", sol, exp, f"Undiscounted c_use=0.15 for GW{gw_tr} transfer"))
+            rows.append(_audit_row(f"c_use_undiscounted_{label}", sol, exp, f"Undiscounted c_use=0.15 for GW{gw_tr} transfer"))
 
-        # 8-10: Paid-hit stacking audit (terminal_v2 vs legacy_diff + Strategic hit_friction)
+        # 8-12: Paid-hit stacking & GW>1 discounting audit
         extra_hit = [
             {"id": 101, "name": "MID_ALT", "pos": "M", "pos_id": 3, "team_id": 5, "price": 6.0, "base_pts": 4.0, "xmins": 90.0},
             {"id": 102, "name": "FWD_ALT", "pos": "F", "pos_id": 4, "team_id": 5, "price": 7.0, "base_pts": 4.0, "xmins": 90.0},
+            {"id": 103, "name": "DEF_ALT", "pos": "D", "pos_id": 2, "team_id": 5, "price": 5.0, "base_pts": 4.0, "xmins": 90.0},
         ]
         booked_hit = [
             {"gw": 1, "transfer_out": 11, "transfer_in": 101},
             {"gw": 1, "transfer_out": 14, "transfer_in": 102},
         ]
-        d, o = _build_fixture(root / "hit_tv2", next_gw=1, horizon=1, ft=1, extra_players=extra_hit)
-        o["ft_objective_mode"] = "terminal_v2"
-        o["booked_transfers"] = booked_hit
-        sol = solve_multi_period_fpl(d, o)[0]
-        rows.append(_row("paid_hit_terminal_v2", sol, 60.0 - 4.0 - 0.15, "c_use=0.15 on 1 FT only; hit=-4.0"))
+        data, opts = _build_fixture(root / "hit_tv2", next_gw=1, horizon=1, ft=1, extra_players=extra_hit)
+        opts["ft_objective_mode"] = "terminal_v2"
+        opts["booked_transfers"] = booked_hit
+        sol = solve_multi_period_fpl(data, opts)[0]
+        rows.append(_audit_row("paid_hit_terminal_v2", sol, 60.0 - 4.0 - 0.15, "c_use=0.15 on 1 FT only; hit=-4.0"))
 
-        d, o = _build_fixture(root / "hit_leg", next_gw=1, horizon=1, ft=1, extra_players=extra_hit)
-        o["ft_objective_mode"] = "legacy_diff"
-        o["booked_transfers"] = booked_hit
-        sol = solve_multi_period_fpl(d, o)[0]
-        rows.append(_row("paid_hit_legacy_diff", sol, 60.0 - 4.0 - 0.30, "legacy_diff stacks c_use on both transfers (0.30)"))
+        data, opts = _build_fixture(root / "hit_leg", next_gw=1, horizon=1, ft=1, extra_players=extra_hit)
+        opts["ft_objective_mode"] = "legacy_diff"
+        opts["booked_transfers"] = booked_hit
+        sol = solve_multi_period_fpl(data, opts)[0]
+        rows.append(_audit_row("paid_hit_legacy_diff", sol, 60.0 - 4.0 - 0.30, "legacy_diff stacks c_use on both transfers (0.30)"))
 
-        d, base_o = _build_fixture(root / "hit_strat", next_gw=1, horizon=1, ft=1, extra_players=extra_hit)
-        o = apply_scenario_arm(
-            base_o,
+        booked_hit_gw2 = [
+            {"gw": 2, "transfer_out": 11, "transfer_in": 101},
+            {"gw": 2, "transfer_out": 14, "transfer_in": 102},
+            {"gw": 2, "transfer_out": 6, "transfer_in": 103},
+        ]
+        data, opts = _build_fixture(root / "hit_gw2_leg", next_gw=1, horizon=2, ft=1, extra_players=extra_hit)
+        opts["ft_objective_mode"] = "legacy_diff"
+        opts["booked_transfers"] = booked_hit_gw2
+        sol = solve_multi_period_fpl(data, opts)[0]
+        rows.append(
+            _audit_row(
+                "paid_hit_gw2_legacy_diff",
+                sol,
+                60.0 + 1.60 + gamma * (60.0 - 4.0 - 1.60 - 0.45),
+                "legacy_diff discounts GW2 stacked c_use (gamma^1 * 3*0.15)",
+            )
+        )
+
+        data, opts = _build_fixture(root / "hit_gw2_tv2", next_gw=1, horizon=2, ft=1, extra_players=extra_hit)
+        opts["ft_objective_mode"] = "terminal_v2"
+        opts["booked_transfers"] = booked_hit_gw2
+        sol = solve_multi_period_fpl(data, opts)[0]
+        rows.append(
+            _audit_row(
+                "paid_hit_gw2_terminal_v2",
+                sol,
+                60.0 + gamma * (60.0 - 4.0) - 0.30,
+                "terminal_v2 keeps GW2 c_use undiscounted on 2 FTs only (0.30)",
+            )
+        )
+
+        data, base_opts = _build_fixture(root / "hit_strat", next_gw=1, horizon=1, ft=1, extra_players=extra_hit)
+        opts = apply_scenario_arm(
+            base_opts,
             "strategic",
             start_gw=1,
             free_transfer_bank=1,
@@ -280,80 +316,106 @@ def run_audit() -> list[dict[str, Any]]:
             },
             strategic_ft_schedule={"2": 1.60, "3": 0.70, "4": 0.20, "5": 0.00},
         )
-        o["ft_objective_mode"] = "terminal_v2"
-        o["ft_use_penalty"] = 0.15
-        o["ft_overflow_penalty"] = 0.50
-        o["booked_transfers"] = booked_hit
-        sol = solve_multi_period_fpl(d, o)[0]
+        opts["ft_objective_mode"] = "terminal_v2"
+        opts["ft_use_penalty"] = 0.15
+        opts["ft_overflow_penalty"] = 0.50
+        opts["booked_transfers"] = booked_hit
+        sol = solve_multi_period_fpl(data, opts)[0]
         rows.append(
-            _row(
+            _audit_row(
                 "paid_hit_strategic_terminal_v2",
                 sol,
-                60.0 - 4.0 - float(o["hit_friction"]) - 0.15,
+                60.0 - 4.0 - float(opts["hit_friction"]) - 0.15,
                 "Strategic scaled hit_friction + -4.0 + 1*c_use(0.15)",
             )
         )
 
-        # 11: Discounted c_waste = 0.50 at gamma^k
-        d, o = _build_fixture(root / "waste_h2", next_gw=1, horizon=2, ft=5)
-        o["ft_objective_mode"] = "terminal_v2"
-        o["ft_overflow_penalty"] = 0.50
-        sol = solve_multi_period_fpl(d, o)[0]
+        # 13: Discounted c_waste = 0.50 at gamma^k
+        data, opts = _build_fixture(root / "waste_h2", next_gw=1, horizon=2, ft=5)
+        opts["ft_objective_mode"] = "terminal_v2"
+        opts["ft_overflow_penalty"] = 0.50
+        sol = solve_multi_period_fpl(data, opts)[0]
         exp_waste = 60.0 + gamma * 60.0 - 0.50 * (gamma**0 + gamma**1) + (gamma**2) * 2.50
-        rows.append(_row("c_waste_discounted_h2", sol, exp_waste, "5-FT overflow discounted at gamma^0 + gamma^1"))
+        rows.append(_audit_row("c_waste_discounted_h2", sol, exp_waste, "5-FT overflow discounted at gamma^0 + gamma^1"))
 
-        # 12-15: Season-end boundaries (GW28, GW29, GW30, GW38)
+        # 14-17: Season-end boundaries (GW28, GW29, GW30, GW38)
         for next_gw, exp_len, exp_term in ((28, 10, (gamma**10) * 2.50), (29, 10, 0.0), (30, 9, 0.0), (38, 1, 0.0)):
-            d, o = _build_fixture(root / f"bnd_{next_gw}", next_gw=next_gw, horizon=10, ft=5 if next_gw == 38 else 1)
-            o["ft_objective_mode"] = "terminal_v2"
-            o["ft_overflow_penalty"] = 0.50 if next_gw == 38 else 0.0
-            sol = solve_multi_period_fpl(d, o)[0]
+            data, opts = _build_fixture(root / f"bnd_{next_gw}", next_gw=next_gw, horizon=10, ft=5 if next_gw == 38 else 1)
+            opts["ft_objective_mode"] = "terminal_v2"
+            opts["ft_overflow_penalty"] = 0.50 if next_gw == 38 else 0.0
+            sol = solve_multi_period_fpl(data, opts)[0]
             exp = sum((gamma**k) * 60.0 for k in range(exp_len)) + exp_term
-            rows.append(_row(f"boundary_gw{next_gw}", sol, exp, f"Horizon len={exp_len}; V(b_39)=0, c_waste(38)=0"))
+            rows.append(_audit_row(f"boundary_gw{next_gw}", sol, exp, f"Horizon len={exp_len}; V(b_39)=0, c_waste(38)=0"))
 
-        # 16-19: WC & FH bank preservation up to 5 (GW1 chip with ft=5) and mid-horizon (ft=3)
+        # 18-21: WC & FH bank preservation up to 5 (GW1 chip with ft=5) and mid-horizon (ft=3)
         for chip_key in ("wc", "fh"):
-            d, o = _build_fixture(root / f"chip_{chip_key}_5", next_gw=1, horizon=1, ft=5, ft_base=5, extra_players=extra_mid, override_points={(101, 1): 8.0})
-            o["ft_objective_mode"] = "terminal_v2"
-            o["ft_overflow_penalty"] = 0.50
-            o["chip_limits"] = {chip_key: 1}
-            o[f"use_{chip_key}"] = [1]
-            sol = solve_multi_period_fpl(d, o)[0]
+            data, opts = _build_fixture(root / f"chip_{chip_key}_5", next_gw=1, horizon=1, ft=5, ft_base=5, extra_players=extra_mid, override_points={(101, 1): 8.0})
+            opts["ft_objective_mode"] = "terminal_v2"
+            opts["ft_overflow_penalty"] = 0.50
+            opts["chip_limits"] = {chip_key: 1}
+            opts[f"use_{chip_key}"] = [1]
+            sol = solve_multi_period_fpl(data, opts)[0]
             exp = 64.0 + gamma * 2.50
             bank_ok = round(sol["statistics"][1]["ft"]) == 5 and round(sol["statistics"][1]["ft_after"]) == 5
-            rows.append(_row(f"bank_preserve_{chip_key}_ft5", sol, exp, f"{chip_key.upper()} preserves 5->5 FT bank (c_use=0, c_waste=0)", extra_pass=bank_ok))
+            rows.append(_audit_row(f"bank_preserve_{chip_key}_ft5", sol, exp, f"{chip_key.upper()} preserves 5->5 FT bank (c_use=0, c_waste=0)", extra_pass=bank_ok))
 
-            d3, o3 = _build_fixture(root / f"chip_{chip_key}_3", next_gw=1, horizon=2, ft=3, ft_base=3, extra_players=extra_mid, override_points={(101, 1): 8.0})
-            o3["ft_objective_mode"] = "terminal_v2"
-            o3["ft_overflow_penalty"] = 0.50
-            o3["chip_limits"] = {chip_key: 1}
-            o3[f"use_{chip_key}"] = [1]
-            sol3 = solve_multi_period_fpl(d3, o3)[0]
+            data3, opts3 = _build_fixture(root / f"chip_{chip_key}_3", next_gw=1, horizon=2, ft=3, ft_base=3, extra_players=extra_mid, override_points={(101, 1): 8.0})
+            opts3["ft_objective_mode"] = "terminal_v2"
+            opts3["ft_overflow_penalty"] = 0.50
+            opts3["chip_limits"] = {chip_key: 1}
+            opts3[f"use_{chip_key}"] = [1]
+            sol3 = solve_multi_period_fpl(data3, opts3)[0]
             exp3 = 64.0 + gamma * 60.0 + (gamma**2) * 2.50
             bank3_ok = round(sol3["statistics"][1]["ft"]) == 3 and round(sol3["statistics"][1]["ft_after"]) == 3 and round(sol3["statistics"][2]["ft_after"]) == 4
-            rows.append(_row(f"bank_preserve_{chip_key}_ft3", sol3, exp3, f"{chip_key.upper()} preserves 3->3 then GW2 rolls 3->4", extra_pass=bank3_ok))
+            rows.append(_audit_row(f"bank_preserve_{chip_key}_ft3", sol3, exp3, f"{chip_key.upper()} preserves 3->3 then GW2 rolls 3->4", extra_pass=bank3_ok))
 
-        # 18: 50% sell-on profit haircut independent of c_use
+        # 22-23: 50% sell-on profit haircut (regular transfer + Free Hit) independent of c_use
         extra_sell = [
             {"id": 101, "name": "MID_TOO_PRICY", "pos": "M", "pos_id": 3, "team_id": 5, "price": 5.3, "base_pts": 12.0, "xmins": 90.0},
             {"id": 102, "name": "MID_AFFORDABLE", "pos": "M", "pos_id": 3, "team_id": 5, "price": 5.2, "base_pts": 8.0, "xmins": 90.0},
         ]
-        d, o = _build_fixture(
-            root / "sell_on",
-            next_gw=1,
-            horizon=1,
-            ft=1,
-            itb_tenths=0,
-            extra_players=extra_sell,
-            price_overrides={8: (45, 45, 45), 9: (45, 45, 45), 10: (45, 45, 45), 11: (50, 52, 55), 12: (45, 45, 45)},
-        )
-        o["ft_objective_mode"] = "terminal_v2"
-        o["weekly_hit_limit"] = 0
-        sol = solve_multi_period_fpl(d, o)[0]
+        sell_prices = {8: (45, 45, 45), 9: (45, 45, 45), 10: (45, 45, 45), 11: (50, 52, 55), 12: (45, 45, 45)}
+        data, opts = _build_fixture(root / "sell_on", next_gw=1, horizon=1, ft=1, itb_tenths=0, extra_players=extra_sell, price_overrides=sell_prices)
+        opts["ft_objective_mode"] = "terminal_v2"
+        opts["weekly_hit_limit"] = 0
+        sol = solve_multi_period_fpl(data, opts)[0]
         haircut_ok = "MID_4" in sol["sell"] and "MID_AFFORDABLE" in sol["buy"] and "MID_TOO_PRICY" not in sol["buy"]
-        rows.append(_row("sell_on_50pct_haircut", sol, 64.0 - 0.15, "5.0->5.5 sell=5.2 blocks 5.3; c_use=0.15 unchanged", extra_pass=haircut_ok))
+        rows.append(_audit_row("sell_on_50pct_haircut", sol, 64.0 - 0.15, "5.0->5.5 sell=5.2 blocks 5.3; c_use=0.15 unchanged", extra_pass=haircut_ok))
+
+        data_fh, opts_fh = _build_fixture(root / "sell_on_fh", next_gw=1, horizon=1, ft=1, itb_tenths=0, extra_players=extra_sell, price_overrides=sell_prices)
+        opts_fh["ft_objective_mode"] = "terminal_v2"
+        opts_fh["chip_limits"] = {"fh": 1}
+        opts_fh["use_fh"] = [1]
+        sol_fh = solve_multi_period_fpl(data_fh, opts_fh)[0]
+        fh_ids = set(sol_fh["picks"][(sol_fh["picks"]["week"] == 1) & (sol_fh["picks"]["squad"] == 1)]["id"].tolist())
+        fh_haircut_ok = 102 in fh_ids and 101 not in fh_ids
+        rows.append(_audit_row("sell_on_50pct_haircut_fh", sol_fh, 64.0, "FH budget uses fh_sell_price=5.2; blocks 5.3; preserves ft=1", extra_pass=fh_haircut_ok))
 
     return rows
+
+
+def regenerate_note_cache(csv_path: Path, note_path: Path) -> None:
+    """Regenerate the Markdown audit table cache in phase1-objective-audit.md from phase1_objective_audit.csv."""
+    if not note_path.is_file():
+        return
+    text = note_path.read_text(encoding="utf-8")
+    if TABLE_START not in text or TABLE_END not in text:
+        return
+    with csv_path.open("r", encoding="utf-8", newline="") as fh:
+        csv_rows = list(csv.DictReader(fh))
+    lines = [
+        TABLE_START,
+        "| `scenario_id` | `ft_objective_mode` | `horizon` | `expected_obj` | `actual_obj` | `abs_err` | `mip_rel_gap` | `actual_abs_gap` | `certified` | `audit_pass` |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---|---|",
+    ]
+    for r in csv_rows:
+        lines.append(
+            f"| `{r['scenario_id']}` | `{r['ft_objective_mode']}` | {r['horizon']} | `{r['expected_obj']}` | `{r['actual_obj']}` | `{r['abs_err']}` | `{r['mip_rel_gap']}` | `{r['actual_abs_gap']}` | `{r['certified']}` | `{r['audit_pass']}` |"
+        )
+    lines.append(TABLE_END)
+    before, rest = text.split(TABLE_START, 1)
+    _, after = rest.split(TABLE_END, 1)
+    note_path.write_text(before + "\n".join(lines) + after, encoding="utf-8")
 
 
 def main() -> int:
@@ -364,6 +426,7 @@ def main() -> int:
         writer = csv.DictWriter(fh, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)
+    regenerate_note_cache(OUT_CSV, OUT_NOTE)
     failed = [r for r in rows if not r["audit_pass"]]
     print(f"Wrote {len(rows)} rows to {OUT_CSV} ({len(rows) - len(failed)}/{len(rows)} passed)")
     for r in failed:
