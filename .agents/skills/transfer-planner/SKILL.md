@@ -51,16 +51,16 @@ Always refresh data first to ensure planning operates on the true real-world sta
    ```bash
    uv run python -m commands.refresh_data [--entry-id <entry_id>]
    ```
-   - **With Credentials**: If `.env` contains `FPL_EMAIL` and `FPL_PASSWORD`, it automatically logs in via Playwright to retrieve live bank, chips, and pending mid-week transfers into `data/processed/user_picks.parquet`.
-   - **Without Credentials (`.env` missing or login fails)**:
+   - **With Credentials**: If process environment or `.env` contains `FPL_TOKEN` or `FPL_EMAIL` and `FPL_PASSWORD` (process env takes precedence; `.env` file not required in remote envs), `refresh_data` automatically authenticates via `FPL_TOKEN` or Playwright login (with automatic Chromium executable fallback) to retrieve live bank, chips, and pending mid-week transfers into `data/processed/user_picks.parquet`.
+   - **Without Credentials (environment/`.env` missing or login fails)**:
      - **Never silently guess or assume Entry ID** from git commit authors, repo owners, or test fixtures (the current user may be a different manager).
      - **Check Prompt & Saved Preference**:
        - If the user provided an Entry ID or User Squad in their prompt, use that directly.
-       - Otherwise, check `data/planner/preferences.json` or `FPL_ENTRY_ID` in `.env`:
+       - Otherwise, check `data/planner/preferences.json` or `FPL_ENTRY_ID` in environment / `.env`:
          - If a saved Entry ID exists, ask for confirmation:
-           > *"No FPL credentials in `.env`. Found saved Entry ID: #{id}. Would you like to use this Entry ID, enter a different Entry ID, or provide your User Squad directly?"*
+           > *"No FPL credentials in environment or `.env`. Found saved Entry ID: #{id}. Would you like to use this Entry ID, enter a different Entry ID, or provide your User Squad directly?"*
          - If no saved Entry ID exists, prompt the user:
-           > *"FPL credentials (.env) are not configured. To load your User Squad, please provide either:*
+           > *"FPL credentials (environment/`.env`) are not configured. To load your User Squad, please provide either:*
            > *1. Your **FPL Entry ID** (found in your team URL on the FPL site: `fantasy.premierleague.com/entry/{id}/event/...`), or*
            > *2. Your **User Squad details directly** (list of 15 players / IDs, plus optional Bank ITB, Free Transfers, and selling prices)."*
 
