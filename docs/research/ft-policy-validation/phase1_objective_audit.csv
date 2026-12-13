@@ -1,0 +1,21 @@
+scenario_id,ft_objective_mode,horizon,next_gw,last_gw,expected_obj,actual_obj,abs_err,incumbent,best_bound,actual_abs_gap,certified,certification_label,audit_pass,notes
+terminal_v2_h1,terminal_v2,1,1,1,61.36,61.36,0.0,61.36,61.36,0.0,True,certified,True,Single terminal gamma^1*V(2)
+terminal_v2_h6,terminal_v2,6,1,6,250.08306754,250.08306754,0.0,250.08306754,250.08306754,0.0,True,certified,True,Single terminal gamma^6*V(5)
+terminal_v2_h10,terminal_v2,10,1,10,321.74242427,321.74242427,0.0,321.74242427,321.74242427,0.0,True,certified,True,Single terminal gamma^10*V(5)
+terminal_v2_regular_h4,terminal_v2,4,1,4,242.5,242.5,0.0,242.5,242.5,0.0,True,certified,True,Undiscounted regular objective weight=1.0
+legacy_diff_h10_roll,legacy_diff,10,1,10,323.58973826,323.58973826,0.0,323.58973826,323.58973826,0.0,True,certified,True,Legacy discounted weekly diff (+1.847314 residual vs terminal_v2)
+c_use_undiscounted_early_gw1,terminal_v2,4,1,4,192.35251562,192.35251562,0.0,192.35251562,192.35251562,0.0,True,certified,True,Undiscounted c_use=0.15 for GW1 transfer
+c_use_undiscounted_late_gw3,terminal_v2,4,1,4,192.35251562,192.35251562,0.0,192.35251562,192.35251562,0.0,True,certified,True,Undiscounted c_use=0.15 for GW3 transfer
+paid_hit_terminal_v2,terminal_v2,1,1,1,55.85,55.85,0.0,55.85,55.85,0.0,True,certified,True,c_use=0.15 on 1 FT only; hit=-4.0
+paid_hit_legacy_diff,legacy_diff,1,1,1,55.7,55.7,0.0,55.7,55.7,0.0,True,certified,True,legacy_diff stacks c_use on both transfers (0.30)
+paid_hit_strategic_terminal_v2,terminal_v2,1,1,1,55.3646,55.3646,0.0,55.3646,55.3646,0.0,True,certified,True,Strategic scaled hit_friction + -4.0 + 1*c_use(0.15)
+c_waste_discounted_h2,terminal_v2,2,1,2,111.88125,111.88125,0.0,111.88125,111.88125,0.0,True,certified,True,5-FT overflow discounted at gamma^0 + gamma^1
+boundary_gw28,terminal_v2,10,28,37,321.74242427,321.74242427,0.0,321.74242427,321.74242427,0.0,True,certified,True,"Horizon len=10; V(b_39)=0, c_waste(38)=0"
+boundary_gw29,terminal_v2,10,29,38,321.25023826,321.25023826,0.0,321.25023826,321.25023826,0.0,True,certified,True,"Horizon len=10; V(b_39)=0, c_waste(38)=0"
+boundary_gw30,terminal_v2,9,30,38,307.35322149,307.35322149,0.0,307.35322149,307.35322149,0.0,True,certified,True,"Horizon len=9; V(b_39)=0, c_waste(38)=0"
+boundary_gw38,terminal_v2,1,38,38,60.0,60.0,0.0,60.0,60.0,0.0,True,certified,True,"Horizon len=1; V(b_39)=0, c_waste(38)=0"
+bank_preserve_wc_ft5,terminal_v2,1,1,1,66.125,66.125,0.0,66.125,66.125,0.0,True,certified,True,"WC preserves 5->5 FT bank (c_use=0, c_waste=0)"
+bank_preserve_wc_ft3,terminal_v2,2,1,2,116.80625,116.80625,0.0,116.80625,116.80625,0.0,True,certified,True,WC preserves 3->3 then GW2 rolls 3->4
+bank_preserve_fh_ft5,terminal_v2,1,1,1,66.125,66.125,0.0,66.125,66.125,0.0,True,certified,True,"FH preserves 5->5 FT bank (c_use=0, c_waste=0)"
+bank_preserve_fh_ft3,terminal_v2,2,1,2,116.80625,116.80625,0.0,116.80625,116.80625,0.0,True,certified,True,FH preserves 3->3 then GW2 rolls 3->4
+sell_on_50pct_haircut,terminal_v2,1,1,1,63.85,63.85,0.0,63.85,63.85,0.0,True,certified,True,5.0->5.5 sell=5.2 blocks 5.3; c_use=0.15 unchanged
