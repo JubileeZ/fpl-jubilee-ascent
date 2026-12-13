@@ -23,7 +23,7 @@
 ### 1. Capped xMins Risk Ramp & Live/Replay Parity (`[I1]` `#268`)
 
 - Replace the binary `65m` outfield starter-floor penalty and binary `65m` bench-cover step across **both** `backtesting/native_transfer_solver.py` and live `solver/solver.py` with the floor-anchored **`[35m, 65m]` Capped xMins Risk Ramp** via a single shared pure helper (`solver/xmins_risk.py`):
-  - **Config parameters:** `starter_xmins_floor = 65.0`, `bench_cover_xmins = 65.0`, `bench_cover_min = 12`, `xmins_ramp_width = 30.0` (`0.0` = legacy binary step), `starter_xmins_penalty = 10.0`, `bench_cover_penalty = 1.5`.
+  - **Config parameters:** `starter_xmins_floor = 65.0`, `bench_cover_xmins = 65.0`, `bench_cover_min = 12`, `xmins_ramp_width = 30.0` (`0.0` = legacy binary step), `starter_xmins_penalty = 10.0`, `bench_cover_penalty = 1.5` (frozen promotion replay retains these exact defaults; live Strategic arm amended `2026-12-13` by [ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md) to `F3` outfield unified cover + GK risk).
   - **Outfield starter penalty (`position != GK`, `0.0` for `GK`):**
     $$r_{\text{start}}(m) = 10.0 \cdot \mathrm{clip}\!\left(\frac{65.0 - m}{30.0},\, 0.0,\, 1.0\right)$$
   - **Soft bench cover (all positions):**

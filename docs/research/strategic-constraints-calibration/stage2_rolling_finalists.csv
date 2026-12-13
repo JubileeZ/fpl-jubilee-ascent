@@ -1,0 +1,11 @@
+season,calendar,config_id,block,total_net_points,total_gross_points,total_hit_points,paid_hits,p10_gw_score,min_gw_score,gw_std,no_show_outfield,cameo_outfield,autosub_needed,autosub_unfilled_0pt,autosub_cameo_lt60,autosub_full_ge60,gkp_loophole_gws,pos_cover_gap_gws,at_min_unbacked_gws,doubtful_gk_gws,zero_min_gk_gws,sub65_cap_gws,zero_min_cap_gws,cameo_cap_gws,def_stack_breach_gws,gk_transfers,gk_injured_transfers,optimal_gws,wall_seconds,delta_vs_b0
+2025-26,early_wildcard,B0_current,baseline,2240,2260,20,5,36.7,27,17.51,19,23,18,4,3,11,5,8,8,0,1,0,1,1,0,1,0,38,500.694,0
+2025-26,early_wildcard,C4_unified_1p5,bench_cover,2230,2250,20,5,36.7,33,16.95,17,23,16,2,4,10,4,5,5,0,1,0,1,1,0,1,0,38,456.348,-10
+2025-26,early_wildcard,F2_unified_starter4_hits,stage2_finalist,2232,2256,24,6,37.0,32,17.44,14,23,14,2,1,11,5,4,4,0,1,0,1,1,0,1,0,38,490.564,-8
+2025-26,early_wildcard,F3_F2_plus_gk_risk,stage2_finalist,2249,2281,32,8,36.4,32,17.87,18,23,17,3,1,13,6,5,5,0,0,0,1,1,0,2,0,38,497.696,9
+2025-26,early_wildcard,F2_hit0p8,stage2_finalist,2212,2240,28,7,36.1,27,17.7,19,21,18,4,2,12,5,4,4,0,1,0,1,1,0,1,0,38,502.941,-28
+2024-25,early_wildcard,B0_current,baseline,2181,2197,16,4,35.4,23,20.24,17,25,16,0,3,13,5,9,4,0,1,0,0,0,0,0,0,30,1466.804,0
+2024-25,early_wildcard,C4_unified_1p5,bench_cover,2256,2276,20,5,42.0,32,17.67,14,19,13,1,3,9,3,11,6,0,0,0,0,0,0,1,0,34,1264.35,75
+2024-25,early_wildcard,F2_unified_starter4_hits,stage2_finalist,2260,2284,24,6,38.0,29,18.16,12,19,11,1,2,8,2,8,2,0,0,0,0,0,0,1,0,35,1182.151,79
+2024-25,early_wildcard,F3_F2_plus_gk_risk,stage2_finalist,2260,2284,24,6,38.0,32,19.14,12,23,12,2,1,9,1,11,3,0,0,0,0,0,0,1,0,32,1313.545,79
+2024-25,early_wildcard,F2_hit0p8,stage2_finalist,2278,2306,28,7,38.1,30,19.2,15,19,15,0,4,11,4,12,3,0,0,0,0,0,0,1,0,36,1064.856,97

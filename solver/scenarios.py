@@ -34,6 +34,7 @@ LEGACY_ARM_MAP: dict[str, str] = {
     "conservative": ARM_STRATEGIC,
 }
 
+STRATEGIC_WEEKLY_HIT_LIMIT = 2
 LIVE_WEEKLY_HIT_LIMIT = 1
 LIVE_HIT_COST = 4.0
 NO_HIT_WEEKLY_HIT_LIMIT = 0
@@ -42,17 +43,28 @@ DEFAULT_STRATEGIC_FT_USE_PENALTY = 0.4
 DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT = 0.0
 DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY = 0.4
 
+BENCH_COVER_MODES: tuple[str, ...] = ("outfield_unified", "outfield_only", "legacy_15", "off")
+FH_BENCH_COVER_MODES: tuple[str, ...] = ("light_outfield", "same", "off")
+OUTFIELD_POS_COVER_MIN: dict[int, int] = {2: 4, 3: 3, 4: 2}
+
 DEFAULT_STRATEGIC_OPTIONS: dict[str, Any] = {
     "hit_friction": 1.8,
     "starter_xmins_floor": 65.0,
-    "starter_xmins_penalty": 10.0,
+    "starter_xmins_penalty": 4.0,
     "xmins_ramp_width": DEFAULT_XMINS_RAMP_WIDTH,
-    "bench_cover_min": 12,
+    "include_gk_starter_risk": True,
+    "bench_cover_mode": "outfield_unified",
+    "bench_cover_min": 11,
     "bench_cover_xmins": 65.0,
     "bench_cover_penalty": 1.5,
     "def_stack_cap": 2,
     "def_stack_penalty": 1.2,
     "gk_transfer_friction": 1.5,
+    "gk_waive_if_injured": True,
+    "bb_waive_bench_cover": True,
+    "fh_bench_cover_mode": "light_outfield",
+    "fh_bench_cover_penalty": 0.5,
+    "fh_waive_def_stack": True,
     "spare_ft_hold_weight": DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT,
     "ft_overflow_penalty": DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY,
 }
@@ -85,13 +97,59 @@ def effective_horizon_scale(
     eff_base = sum(d**k for k in range(base_h))
     return eff_h / eff_base
 
+
 _STRATEGIC_KEY_ALIASES: dict[str, str] = {
     "hit_buffer": "hit_friction",
+    "strategic_hit_buffer": "hit_friction",
+    "strategic_hit_friction": "hit_friction",
     "starter_min_xmins": "starter_xmins_floor",
+    "strategic_starter_min_xmins": "starter_xmins_floor",
+    "strategic_starter_xmins_floor": "starter_xmins_floor",
+    "strategic_starter_xmins_penalty": "starter_xmins_penalty",
     "strategic_xmins_ramp_width": "xmins_ramp_width",
+    "strategic_bench_cover_min": "bench_cover_min",
+    "strategic_bench_cover_xmins": "bench_cover_xmins",
+    "strategic_bench_cover_penalty": "bench_cover_penalty",
     "defensive_stack_cap": "def_stack_cap",
+    "strategic_defensive_stack_cap": "def_stack_cap",
+    "strategic_def_stack_cap": "def_stack_cap",
+    "strategic_def_stack_penalty": "def_stack_penalty",
     "gk_friction_penalty": "gk_transfer_friction",
+    "strategic_gk_friction_penalty": "gk_transfer_friction",
+    "strategic_gk_transfer_friction": "gk_transfer_friction",
+    "strategic_bench_cover_mode": "bench_cover_mode",
+    "strategic_include_gk_starter_risk": "include_gk_starter_risk",
+    "strategic_gk_waive_if_injured": "gk_waive_if_injured",
+    "strategic_bb_waive_bench_cover": "bb_waive_bench_cover",
+    "strategic_fh_bench_cover_mode": "fh_bench_cover_mode",
+    "strategic_fh_bench_cover_penalty": "fh_bench_cover_penalty",
+    "strategic_fh_waive_def_stack": "fh_waive_def_stack",
 }
+
+F3_STRATEGIC_ONLY_KEYS: frozenset[str] = frozenset({
+    "include_gk_starter_risk",
+    "bench_cover_mode",
+    "gk_waive_if_injured",
+    "bb_waive_bench_cover",
+    "fh_bench_cover_mode",
+    "fh_bench_cover_penalty",
+    "fh_waive_def_stack",
+})
+
+
+def coerce_strategic_bool(value: Any, *, key: str = "") -> bool:
+    """Coerce bool/int/string values cleanly without mistaking bools for ints."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(int(value))
+    text = str(value).strip().lower()
+    if text in ("1", "true", "yes", "on"):
+        return True
+    if text in ("0", "false", "no", "off"):
+        return False
+    label = f" for {key}" if key else ""
+    raise ValueError(f"Invalid boolean value{label}: {value!r}")
 
 
 def normalize_strategic_options(raw: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -102,10 +160,45 @@ def normalize_strategic_options(raw: Mapping[str, Any] | None) -> dict[str, Any]
         if val is None:
             continue
         canon = _STRATEGIC_KEY_ALIASES.get(str(key), str(key))
-        if canon in out:
-            out[canon] = int(val) if isinstance(out[canon], int) else float(val)
+        if canon not in out:
+            continue
+        default_val = out[canon]
+        if isinstance(default_val, bool):
+            out[canon] = coerce_strategic_bool(val, key=canon)
+        elif isinstance(default_val, str):
+            norm_str = str(val).strip().lower()
+            if canon == "bench_cover_mode" and norm_str not in BENCH_COVER_MODES:
+                raise ValueError(f"Invalid bench_cover_mode {val!r}; expected one of {BENCH_COVER_MODES}")
+            if canon == "fh_bench_cover_mode" and norm_str not in FH_BENCH_COVER_MODES:
+                raise ValueError(f"Invalid fh_bench_cover_mode {val!r}; expected one of {FH_BENCH_COVER_MODES}")
+            out[canon] = norm_str
+        elif isinstance(default_val, int):
+            out[canon] = int(val)
+        else:
+            out[canon] = float(val)
     out["xmins_ramp_width"] = max(0.0, float(out["xmins_ramp_width"]))
+    out["fh_bench_cover_penalty"] = max(0.0, float(out["fh_bench_cover_penalty"]))
+    out["bench_cover_min"] = max(0, int(out["bench_cover_min"]))
     return out
+
+
+def upgrade_legacy_strategic_options(raw: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Upgrade persisted pre-ADR-0081 strategic_options to F3 defaults while keeping custom overrides."""
+    if not raw:
+        return dict(DEFAULT_STRATEGIC_OPTIONS)
+    canonical: dict[str, Any] = {}
+    for key, val in raw.items():
+        if val is None:
+            continue
+        canon = _STRATEGIC_KEY_ALIASES.get(str(key), str(key))
+        if canon in DEFAULT_STRATEGIC_OPTIONS:
+            canonical[canon] = val
+    if not any(k in F3_STRATEGIC_ONLY_KEYS for k in canonical):
+        if "starter_xmins_penalty" in canonical and abs(float(canonical["starter_xmins_penalty"]) - 10.0) <= 1e-9:
+            canonical.pop("starter_xmins_penalty")
+        if "bench_cover_min" in canonical and int(canonical["bench_cover_min"]) == 12:
+            canonical.pop("bench_cover_min")
+    return normalize_strategic_options(canonical)
 
 
 def normalize_arm_key(arm: str | None) -> str:
@@ -185,7 +278,7 @@ def scenario_arm_overrides(
     strat_scaled["ft_overflow_penalty"] = resolved_overflow_pen
 
     return {
-        "weekly_hit_limit": LIVE_WEEKLY_HIT_LIMIT,
+        "weekly_hit_limit": STRATEGIC_WEEKLY_HIT_LIMIT,
         "hit_cost": LIVE_HIT_COST,
         "ft_use_penalty": DEFAULT_STRATEGIC_FT_USE_PENALTY,
         "spare_ft_hold_weight": resolved_hold_weight,
@@ -355,6 +448,7 @@ def compute_scenarios_digest(
         "gap": float(gap),
         "ft_schedule": DEFAULT_STRATEGIC_FT_SCHEDULE,
         "ft_use_penalty": DEFAULT_STRATEGIC_FT_USE_PENALTY,
+        "strategic_weekly_hit_limit": STRATEGIC_WEEKLY_HIT_LIMIT,
         "strategic_options": normalize_strategic_options(strategic_options),
     }
     hasher.update(json.dumps(params, sort_keys=True).encode("utf-8"))
