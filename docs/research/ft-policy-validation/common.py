@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -16,7 +17,7 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parents[3]
 IDEATION_DIR = REPO_ROOT / "docs/research/candidate-ideation"
 STRAT_CALIB_DIR = REPO_ROOT / "docs/research/strategic-constraints-calibration"
-for _path in (str(REPO_ROOT), str(IDEATION_DIR), str(STRAT_CALIB_DIR)):
+for _path in (str(REPO_ROOT), str(IDEATION_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -31,9 +32,23 @@ from features.availability_snapshots import resolve_latest_snapshot  # noqa: E40
 from features.builder import TERMINAL_PLAYER_COLUMNS, build_features  # noqa: E402
 from historical_replay_inputs import stage_s1_inputs  # type: ignore[import-not-found]  # noqa: E402
 from models.scoring_matrix import Position  # noqa: E402
-from runner import hydrate_mirrors  # type: ignore[import-not-found]  # noqa: E402
 from run_s1_replay import _expected_fixture_keys, champion_factory  # type: ignore[import-not-found]  # noqa: E402
 from s2_historical_replay_inputs import stage_s2_inputs  # type: ignore[import-not-found]  # noqa: E402
+
+
+def hydrate_mirrors(season: str) -> Any:
+    """Load and call strategic-constraints `hydrate_mirrors` without polluting `sys.modules['runner']`."""
+    mod_name = "ft_policy_strat_constraints_runner"
+    mod = sys.modules.get(mod_name)
+    if mod is None:
+        runner_path = STRAT_CALIB_DIR / "runner.py"
+        spec = importlib.util.spec_from_file_location(mod_name, runner_path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Unable to load mirror helper from {runner_path}")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[mod_name] = mod
+        spec.loader.exec_module(mod)
+    return mod.hydrate_mirrors(season)
 from solver.live_ft_policy import apply_live_scenario_arm  # noqa: E402
 from solver.scenarios import ARM_STRATEGIC, OUTFIELD_POS_COVER_MIN  # noqa: E402
 from solver.solver import prep_data, solve_multi_period_fpl  # noqa: E402
