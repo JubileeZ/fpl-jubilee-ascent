@@ -4,7 +4,7 @@
 
 ## Active Topics (`docs/research/`)
 
-- **FT Policy Validation — Phase 1 Objective Audit (`active`, `#329`/`#330`, 2026-12-13):** [Phase 1 Note](ft-policy-validation/phase1-objective-audit.md) · [Audit CSV](ft-policy-validation/phase1_objective_audit.csv) `abs_err` · `audit_pass`
+- **FT Policy Validation — Phases 1–4 (`active — HITL stop awaiting #329 decision`, `#329`/`#330`/`#332`/`#331`/`#333`, 2026-12-14):** [Phase 1](ft-policy-validation/phase1-objective-audit.md) · [Phase 2](ft-policy-validation/phase2-counterfactual-diagnostic.md) · [Phase 3](ft-policy-validation/phase3-sensitivity-grid.md) · [Phase 4](ft-policy-validation/phase4-rolling-backtest.md) · [Verdicts CSV](ft-policy-validation/phase4_verdict_summary.csv) `verdict` · `mean_delta_pm_net` · [Episodes CSV](ft-policy-validation/phase4_episodes.csv) `C_wait_plus_G_burst`
 - **Strategic Constraints Calibration & `#345` Outfield Cover (`adopted`: `F3_F2_plus_gk_risk`, ADR 0081, `#345`, 2026-12-13):** [Note](strategic-constraints-calibration/strategic-constraints-calibration.md) · [Stage 2 Finalists](strategic-constraints-calibration/stage2_rolling_finalists.csv) `total_net_points` · `delta_vs_b0`
 - **Schedule-Adjusted GLMs & Support-Weighted Defence (`shipped`: `glm_def_l10_sup_k8`, ADR 0080 / PR `#326`, 2026-12-07):** [Note](schedule-glm-s1-2025-26/schedule-glm-s1-2025-26.md) · [Follow-Up Summary](schedule-glm-s1-2025-26/glm_def_sup_summary.csv) `sum_delta_blend50`
 - **Blended Goal-rate GLM (`S-1` regression, `dead` until 2027-12-12, Champion unchanged, `#336`, 2026-12-12):** [Dossier](goals-rate-blend-glm/ideas/goals-rate-blend-glm.md)
