@@ -1,0 +1,10 @@
+{
+  "host": "cachyos-x8664",
+  "logical_cpus": 24,
+  "physical_cores": 12,
+  "available_ram_gb": 26.19,
+  "recommended_heavy_workers": 11,
+  "max_concurrent_runs": 4,
+  "milp_batch_workers": 8,
+  "tier": "high-spec"
+}
