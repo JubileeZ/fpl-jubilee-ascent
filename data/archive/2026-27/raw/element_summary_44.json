@@ -1,22 +1,6 @@
 {
   "fixtures": [
     {
-      "id": 143,
-      "code": 2645337,
-      "team_h": 7,
-      "team_h_score": null,
-      "team_a": 2,
-      "team_a_score": null,
-      "event": 15,
-      "finished": false,
-      "minutes": 0,
-      "provisional_start_time": false,
-      "kickoff_time": "2026-12-13T16:30:00Z",
-      "event_name": "Gameweek 15",
-      "is_home": false,
-      "difficulty": 2
-    },
-    {
       "id": 155,
       "code": 2645349,
       "team_h": 6,
@@ -78,7 +62,7 @@
       "kickoff_time": "2027-01-02T17:30:00Z",
       "event_name": "Gameweek 19",
       "is_home": false,
-      "difficulty": 4
+      "difficulty": 3
     },
     {
       "id": 194,
@@ -110,7 +94,7 @@
       "kickoff_time": "2027-01-16T17:30:00Z",
       "event_name": "Gameweek 21",
       "is_home": true,
-      "difficulty": 3
+      "difficulty": 2
     },
     {
       "id": 215,
@@ -126,7 +110,7 @@
       "kickoff_time": "2027-01-23T15:00:00Z",
       "event_name": "Gameweek 22",
       "is_home": false,
-      "difficulty": 3
+      "difficulty": 2
     },
     {
       "id": 221,
@@ -190,7 +174,7 @@
       "kickoff_time": "2027-02-20T15:00:00Z",
       "event_name": "Gameweek 26",
       "is_home": false,
-      "difficulty": 3
+      "difficulty": 4
     },
     {
       "id": 261,
@@ -206,7 +190,7 @@
       "kickoff_time": "2027-02-27T15:00:00Z",
       "event_name": "Gameweek 27",
       "is_home": true,
-      "difficulty": 4
+      "difficulty": 3
     },
     {
       "id": 277,
@@ -238,7 +222,7 @@
       "kickoff_time": "2027-03-13T15:00:00Z",
       "event_name": "Gameweek 29",
       "is_home": true,
-      "difficulty": 2
+      "difficulty": 3
     },
     {
       "id": 300,
@@ -254,7 +238,7 @@
       "kickoff_time": "2027-03-20T15:00:00Z",
       "event_name": "Gameweek 30",
       "is_home": false,
-      "difficulty": 2
+      "difficulty": 3
     },
     {
       "id": 301,
@@ -987,6 +971,49 @@
       "selected": 4417,
       "transfers_in": 0,
       "transfers_out": 40
+    },
+    {
+      "element": 44,
+      "fixture": 143,
+      "opponent_team": 7,
+      "total_points": 0,
+      "was_home": false,
+      "kickoff_time": "2026-12-13T16:30:00Z",
+      "team_h_score": 0,
+      "team_a_score": 6,
+      "round": 15,
+      "modified": false,
+      "minutes": 0,
+      "goals_scored": 0,
+      "assists": 0,
+      "clean_sheets": 0,
+      "goals_conceded": 0,
+      "own_goals": 0,
+      "penalties_saved": 0,
+      "penalties_missed": 0,
+      "yellow_cards": 0,
+      "red_cards": 0,
+      "saves": 0,
+      "bonus": 0,
+      "bps": 0,
+      "influence": "0.0",
+      "creativity": "0.0",
+      "threat": "0.0",
+      "ict_index": "0.0",
+      "clearances_blocks_interceptions": 0,
+      "recoveries": 0,
+      "tackles": 0,
+      "defensive_contribution": 0,
+      "starts": 0,
+      "expected_goals": "0.00",
+      "expected_assists": "0.00",
+      "expected_goal_involvements": "0.00",
+      "expected_goals_conceded": "0.00",
+      "value": 54,
+      "transfers_balance": -39,
+      "selected": 4379,
+      "transfers_in": 0,
+      "transfers_out": 39
     }
   ],
   "history_past": [
