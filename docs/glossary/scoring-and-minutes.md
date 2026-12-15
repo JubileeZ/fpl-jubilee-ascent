@@ -217,11 +217,11 @@ Sparse player-gameweek minute trajectory for injury recovery ramps or tactical r
 _Avoid_: Manual points editing, flat 90-minute return assumptions, modifying core model scoring rates
 
 **Broad Pool Shield**:
-Automated Layer 3 availability overlay for the player pool based on Official FPL news, status, and chance of playing. [Status and return-date rules](../../.agents/skills/transfer-planner/SKILL.md) · [Soft-curve horizon and native fallback](../adr/0072-dashboard-minutes-cascade-and-split-backtesting.md#decisions) · [Recovery fixes](../adr/0073-internal-minutes-baseline-v2-and-causal-availability-history.md#decisions).
+Automated Layer 3 availability overlay for the player pool based on Official FPL news, status, and chance of playing. [Status and return-date rules](../../.agents/skills/transfer-planner/minutes-review.md) · [Soft-curve horizon and native fallback](../adr/0072-dashboard-minutes-cascade-and-split-backtesting.md#decisions) · [Recovery fixes](../adr/0073-internal-minutes-baseline-v2-and-causal-availability-history.md#decisions).
 _Avoid_: Point-in-time backtest leakage, searching internet for all 100+ pool injuries, 6-GW hard-zeroing unknown-return knocks or loan flags, overwriting positive Layer 2 steady-state minutes post-return, clamping uncalibrated `soft_curve` multipliers past `step = 5`
 
 **Squad Minutes Audit**:
-Pre- and post-solve Layer 3 review of all 15 User Squad Players, including unflagged Players with rotation signals or sharp changes in projected minutes. [Audit signals and Targeted Availability Override workflow](../../.agents/skills/transfer-planner/SKILL.md).
+Pre- and post-solve Layer 3 review of all 15 User Squad Players, including unflagged Players with rotation signals or sharp changes in projected minutes. [Audit signals and Targeted Availability Override workflow](../../.agents/skills/transfer-planner/minutes-review.md).
 _Avoid_: Restricting squad checks to FPL API status flags only, trusting stale Layer 2 minutes for dropped starters
 
 **Injury Return Curve**:
