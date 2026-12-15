@@ -1,22 +1,6 @@
 {
   "fixtures": [
     {
-      "id": 147,
-      "code": 2645341,
-      "team_h": 12,
-      "team_h_score": null,
-      "team_a": 17,
-      "team_a_score": null,
-      "event": 15,
-      "finished": false,
-      "minutes": 0,
-      "provisional_start_time": false,
-      "kickoff_time": "2026-12-12T15:00:00Z",
-      "event_name": "Gameweek 15",
-      "is_home": true,
-      "difficulty": 3
-    },
-    {
       "id": 154,
       "code": 2645348,
       "team_h": 5,
@@ -62,7 +46,7 @@
       "kickoff_time": "2026-12-30T20:15:00Z",
       "event_name": "Gameweek 18",
       "is_home": true,
-      "difficulty": 4
+      "difficulty": 3
     },
     {
       "id": 181,
@@ -110,7 +94,7 @@
       "kickoff_time": "2027-01-17T14:00:00Z",
       "event_name": "Gameweek 21",
       "is_home": false,
-      "difficulty": 4
+      "difficulty": 3
     },
     {
       "id": 216,
@@ -126,7 +110,7 @@
       "kickoff_time": "2027-01-23T15:00:00Z",
       "event_name": "Gameweek 22",
       "is_home": true,
-      "difficulty": 2
+      "difficulty": 3
     },
     {
       "id": 221,
@@ -286,7 +270,7 @@
       "kickoff_time": "2027-04-17T14:00:00Z",
       "event_name": "Gameweek 32",
       "is_home": true,
-      "difficulty": 3
+      "difficulty": 2
     },
     {
       "id": 328,
@@ -334,7 +318,7 @@
       "kickoff_time": "2027-05-08T14:00:00Z",
       "event_name": "Gameweek 35",
       "is_home": false,
-      "difficulty": 3
+      "difficulty": 2
     },
     {
       "id": 357,
@@ -366,7 +350,7 @@
       "kickoff_time": "2027-05-23T14:00:00Z",
       "event_name": "Gameweek 37",
       "is_home": false,
-      "difficulty": 2
+      "difficulty": 3
     },
     {
       "id": 377,
@@ -987,6 +971,49 @@
       "selected": 85222,
       "transfers_in": 2555,
       "transfers_out": 1874
+    },
+    {
+      "element": 303,
+      "fixture": 147,
+      "opponent_team": 17,
+      "total_points": 0,
+      "was_home": true,
+      "kickoff_time": "2026-12-12T15:00:00Z",
+      "team_h_score": 0,
+      "team_a_score": 3,
+      "round": 15,
+      "modified": false,
+      "minutes": 45,
+      "goals_scored": 0,
+      "assists": 0,
+      "clean_sheets": 0,
+      "goals_conceded": 0,
+      "own_goals": 0,
+      "penalties_saved": 0,
+      "penalties_missed": 0,
+      "yellow_cards": 1,
+      "red_cards": 0,
+      "saves": 0,
+      "bonus": 0,
+      "bps": 5,
+      "influence": "7.0",
+      "creativity": "10.5",
+      "threat": "1.0",
+      "ict_index": "1.9",
+      "clearances_blocks_interceptions": 3,
+      "recoveries": 3,
+      "tackles": 2,
+      "defensive_contribution": 5,
+      "starts": 0,
+      "expected_goals": "0.02",
+      "expected_assists": "0.00",
+      "expected_goal_involvements": "0.02",
+      "expected_goals_conceded": "0.18",
+      "value": 38,
+      "transfers_balance": 2164,
+      "selected": 92176,
+      "transfers_in": 4221,
+      "transfers_out": 2057
     }
   ],
   "history_past": [
