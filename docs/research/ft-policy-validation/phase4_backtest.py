@@ -890,15 +890,8 @@ def _resolve_leaner_policy_id(cli_leaner: str | None) -> str:
     return "S1_cap_at_3_u15"
 
 
-def write_phase4_note(
-    *,
-    traj_df: pd.DataFrame,
-    ep_df: pd.DataFrame,
-    verdict_df: pd.DataFrame,
-    stage4a_leader: str,
-    note_path: Path = OUT_NOTE,
-) -> None:
-    """Write telegraphic Phase 4 research note with pass/fail/inconclusive report and HITL stop."""
+def format_phase4_summary_tables(traj_df: pd.DataFrame, ep_df: pd.DataFrame) -> dict[str, str]:
+    """Render shared trajectory, primary episode, b_t0>=2 episode, and per-season markdown tables."""
     traj_agg = (
         traj_df.groupby(["arm", "policy_id"], as_index=False)
         .agg(
@@ -975,6 +968,103 @@ def write_phase4_note(
         )
     else:
         season_md = "_none_"
+    return {"traj_md": traj_md, "ep_md": ep_md, "ep_b2_md": ep_b2_md, "season_md": season_md}
+
+
+def run_trajectory_batch(
+    seeds_by_season: Mapping[str, Sequence[tuple[ReplayState, tuple[tuple[int, Chip], ...]]]],
+    *,
+    arm: str,
+    policy_ids: Sequence[str],
+    cache_root: Path,
+    eff_workers: int,
+    log_prefix: str = "phase4",
+) -> list[dict[str, Any]]:
+    """Run paired GW1..38 trajectories in parallel for one arm across `policy_ids`."""
+    tasks = [
+        (
+            season,
+            seed_idx,
+            arm,
+            pol_id,
+            serialize_replay_state(init_st),
+            [[int(g), str(c)] for g, c in cal],
+            str(cache_root),
+        )
+        for season in sorted(ADMISSIBLE_SEASONS)
+        for seed_idx, (init_st, cal) in enumerate(seeds_by_season[season])
+        for pol_id in policy_ids
+    ]
+    results: list[dict[str, Any]] = []
+    if eff_workers > 1 and len(tasks) > 1:
+        with ProcessPoolExecutor(max_workers=eff_workers) as pool:
+            futs = [pool.submit(_trajectory_worker, t) for t in tasks]
+            for idx, fut in enumerate(as_completed(futs), start=1):
+                results.append(fut.result())
+                if idx % 10 == 0 or idx == len(tasks):
+                    print(f"[{log_prefix}:{arm}] trajectories {idx}/{len(tasks)} done", flush=True)
+    else:
+        for t in tasks:
+            results.append(_trajectory_worker(t))
+    return results
+
+
+def flatten_trajectory_payloads(payloads: Sequence[Mapping[str, Any]]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Flatten trajectory payloads into sorted `(weekly_df, traj_df)` frames."""
+    weekly_rows: list[dict[str, Any]] = []
+    traj_rows: list[dict[str, Any]] = []
+    for pl in payloads:
+        traj_rows.append(summarize_trajectory_payload(pl))
+        for st in pl["steps"]:
+            weekly_rows.append(
+                {
+                    "season": pl["season"],
+                    "seed": pl["seed"],
+                    "arm": pl["arm"],
+                    "policy_id": pl["policy_id"],
+                    **st,
+                }
+            )
+    weekly_df = pd.DataFrame(weekly_rows).sort_values(["arm", "policy_id", "season", "seed", "gw"]).reset_index(drop=True)
+    traj_df = pd.DataFrame(traj_rows).sort_values(["arm", "policy_id", "season", "seed"]).reset_index(drop=True)
+    return weekly_df, traj_df
+
+
+def run_episode_batch(
+    ep_tasks: Sequence[tuple[str, int, str, str, str]],
+    *,
+    eff_workers: int,
+    log_prefix: str = "phase4",
+) -> pd.DataFrame:
+    """Compute common-state divergence episodes across `(season, seed, arm, alt_id, cache_root)` pairs."""
+    ep_rows: list[dict[str, Any]] = []
+    if eff_workers > 1 and len(ep_tasks) > 1:
+        with ProcessPoolExecutor(max_workers=eff_workers) as pool:
+            futs = [pool.submit(_episode_worker, t) for t in ep_tasks]
+            for idx, fut in enumerate(as_completed(futs), start=1):
+                ep_rows.extend(fut.result())
+                if idx % 10 == 0 or idx == len(ep_tasks):
+                    print(f"[{log_prefix}:episodes] {idx}/{len(ep_tasks)} pairs processed", flush=True)
+    else:
+        for t in ep_tasks:
+            ep_rows.extend(_episode_worker(t))
+    return (
+        pd.DataFrame(ep_rows).sort_values(["arm", "alt_policy", "season", "seed", "t0"]).reset_index(drop=True)
+        if ep_rows
+        else pd.DataFrame(columns=list(EPISODE_COLUMNS))
+    )
+
+
+def write_phase4_note(
+    *,
+    traj_df: pd.DataFrame,
+    ep_df: pd.DataFrame,
+    verdict_df: pd.DataFrame,
+    stage4a_leader: str,
+    note_path: Path = OUT_NOTE,
+) -> None:
+    """Write telegraphic Phase 4 research note with pass/fail/inconclusive report and HITL stop."""
+    tables = format_phase4_summary_tables(traj_df, ep_df)
     verdict_md = verdict_df.to_markdown(index=False) if not verdict_df.empty else "_none_"
 
     now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1031,19 +1121,19 @@ Full redo docs/research/ft-policy-validation/phase4-rolling-backtest.md
 
 ### Trajectory Averages by Arm & Policy (`phase4_trajectory_summary.csv`)
 
-{traj_md}
+{tables["traj_md"]}
 
 ### Primary Non-Overlapping Divergence Episodes (`phase4_episodes.csv`, `is_primary == True`)
 
-{ep_md}
+{tables["ep_md"]}
 
 ### Primary Divergence Episodes at `b_t0 >= 2` (Criterion 3 Subset, `phase4_episodes.csv`)
 
-{ep_b2_md}
+{tables["ep_b2_md"]}
 
 ### Per-Season Paired Deltas vs. `LEGACY_S0` (`2024-25` vs. `2025-26`, `phase4_trajectory_summary.csv`)
 
-{season_md}
+{tables["season_md"]}
 
 ## Decision
 
@@ -1084,38 +1174,16 @@ def main() -> int:
         _, wide_by_gw, _, _ = load_h10_season_bundle(season, cache_root=args.cache_root)
         seeds_by_season[season] = generate_causal_gw1_seeds(season, wide_by_gw[1], n_seeds=10)
 
-    def _run_traj_batch(arm: str, policy_ids: Sequence[str]) -> list[dict[str, Any]]:
-        tasks = [
-            (
-                season,
-                seed_idx,
-                arm,
-                pol_id,
-                serialize_replay_state(init_st),
-                [[int(g), str(c)] for g, c in cal],
-                str(args.cache_root),
-            )
-            for season in sorted(ADMISSIBLE_SEASONS)
-            for seed_idx, (init_st, cal) in enumerate(seeds_by_season[season])
-            for pol_id in policy_ids
-        ]
-        results: list[dict[str, Any]] = []
-        if eff_workers > 1 and len(tasks) > 1:
-            with ProcessPoolExecutor(max_workers=eff_workers) as pool:
-                futs = [pool.submit(_trajectory_worker, t) for t in tasks]
-                for idx, fut in enumerate(as_completed(futs), start=1):
-                    results.append(fut.result())
-                    if idx % 10 == 0 or idx == len(tasks):
-                        print(f"[phase4:{arm}] trajectories {idx}/{len(tasks)} done", flush=True)
-        else:
-            for t in tasks:
-                results.append(_trajectory_worker(t))
-        return results
-
     # Stage 4A: Strategic x 3 policies
     stage4a_policies = ("LEGACY_S0", "S_new_default_u15", leaner_id) if leaner_id != "S_new_default_u15" else ("LEGACY_S0", "S_new_default_u15")
     print(f"Phase 4 Stage 4A (strategic): policies={stage4a_policies}", flush=True)
-    payloads_4a = _run_traj_batch(ARM_STRATEGIC, stage4a_policies)
+    payloads_4a = run_trajectory_batch(
+        seeds_by_season,
+        arm=ARM_STRATEGIC,
+        policy_ids=stage4a_policies,
+        cache_root=args.cache_root,
+        eff_workers=eff_workers,
+    )
 
     alt_candidates = [p for p in stage4a_policies if p != "LEGACY_S0"]
     alt_means = {
@@ -1127,27 +1195,24 @@ def main() -> int:
 
     # Stage 4B: Unconstrained & No Hit x top 2 (LEGACY_S0 vs Stage 4A leader)
     stage4b_policies = ("LEGACY_S0", stage4a_leader)
-    payloads_unc = _run_traj_batch(ARM_UNCONSTRAINED, stage4b_policies)
-    payloads_noh = _run_traj_batch(ARM_NO_HIT, stage4b_policies)
+    payloads_unc = run_trajectory_batch(
+        seeds_by_season,
+        arm=ARM_UNCONSTRAINED,
+        policy_ids=stage4b_policies,
+        cache_root=args.cache_root,
+        eff_workers=eff_workers,
+    )
+    payloads_noh = run_trajectory_batch(
+        seeds_by_season,
+        arm=ARM_NO_HIT,
+        policy_ids=stage4b_policies,
+        cache_root=args.cache_root,
+        eff_workers=eff_workers,
+    )
     all_payloads = payloads_4a + payloads_unc + payloads_noh
 
     # Flatten weekly & trajectory logs
-    weekly_rows: list[dict[str, Any]] = []
-    traj_rows: list[dict[str, Any]] = []
-    for pl in all_payloads:
-        traj_rows.append(summarize_trajectory_payload(pl))
-        for st in pl["steps"]:
-            weekly_rows.append(
-                {
-                    "season": pl["season"],
-                    "seed": pl["seed"],
-                    "arm": pl["arm"],
-                    "policy_id": pl["policy_id"],
-                    **st,
-                }
-            )
-    weekly_df = pd.DataFrame(weekly_rows).sort_values(["arm", "policy_id", "season", "seed", "gw"]).reset_index(drop=True)
-    traj_df = pd.DataFrame(traj_rows).sort_values(["arm", "policy_id", "season", "seed"]).reset_index(drop=True)
+    weekly_df, traj_df = flatten_trajectory_payloads(all_payloads)
     weekly_df.to_csv(OUT_WEEKLY_CSV, index=False)
     traj_df.to_csv(OUT_TRAJ_CSV, index=False)
 
@@ -1162,23 +1227,7 @@ def main() -> int:
             for seed_idx in range(10):
                 ep_tasks.append((season, seed_idx, arm, stage4a_leader, str(args.cache_root)))
 
-    ep_rows: list[dict[str, Any]] = []
-    if eff_workers > 1 and len(ep_tasks) > 1:
-        with ProcessPoolExecutor(max_workers=eff_workers) as pool:
-            futs = [pool.submit(_episode_worker, t) for t in ep_tasks]
-            for idx, fut in enumerate(as_completed(futs), start=1):
-                ep_rows.extend(fut.result())
-                if idx % 10 == 0 or idx == len(ep_tasks):
-                    print(f"[phase4:episodes] {idx}/{len(ep_tasks)} pairs processed", flush=True)
-    else:
-        for t in ep_tasks:
-            ep_rows.extend(_episode_worker(t))
-
-    ep_df = (
-        pd.DataFrame(ep_rows).sort_values(["arm", "alt_policy", "season", "seed", "t0"]).reset_index(drop=True)
-        if ep_rows
-        else pd.DataFrame(columns=list(EPISODE_COLUMNS))
-    )
+    ep_df = run_episode_batch(ep_tasks, eff_workers=eff_workers)
     ep_df.to_csv(OUT_EPISODES_CSV, index=False)
 
     verdict_pairs = [(ARM_STRATEGIC, aid) for aid in alt_candidates] + [
