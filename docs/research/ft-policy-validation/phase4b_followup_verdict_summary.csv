@@ -1,0 +1,5 @@
+arm,alt_policy,legacy_policy,n_trajectories,mean_delta_pm_net,ci90_low_primary,ci90_high_primary,ci90_low_traj20,ci90_high_traj20,mean_delta_realized_net,mean_delta_lineup_xpts,mean_delta_hits,n_primary_episodes_b2,mean_episode_diff_b2,crit1_pass,crit2_real_pass,crit2_hit_eff_pass,crit2_pass,crit3_pass,verdict,alt_cert_rate,leg_cert_rate
+unconstrained,S_new_default_u15,LEGACY_S0,20,-12.6878,-35.4819,10.9389,-26.9177,1.7742,-13.9,-7.6878,5.0,20,-2.042,False,False,False,False,True,FAIL,0.7276,0.7803
+unconstrained,S0_legacy_u15,LEGACY_S0,20,-10.9098,-29.5582,7.7161,-24.3274,2.8125,-24.4,-3.3098,7.6,21,-0.2342,False,False,False,False,True,FAIL,0.7671,0.7803
+no_hit,S_new_default_u15,LEGACY_S0,20,-9.4027,-27.1484,8.7623,-19.6839,1.3153,-15.75,-9.4027,0.0,18,0.125,False,False,True,False,False,FAIL,0.7592,0.8026
+no_hit,S0_legacy_u15,LEGACY_S0,20,-11.1654,-30.8671,9.3777,-22.5962,-0.0973,-12.4,-11.1654,0.0,18,1.3589,False,False,True,False,False,FAIL,0.7605,0.8026
