@@ -52,9 +52,10 @@ def test_strategic_applies_variance_defaults_and_hit_hurdle() -> None:
     assert "no_transfer_gws" not in overrides
     assert overrides["weekly_hit_limit"] == 2
     assert overrides["hit_cost"] == 4.0
-    assert overrides["ft_use_penalty"] == 0.4
+    assert overrides["ft_objective_mode"] == "terminal_v2"
+    assert overrides["ft_use_penalty"] == 0.0
     assert overrides["spare_ft_hold_weight"] == 0.0
-    assert overrides["ft_overflow_penalty"] == 0.4
+    assert overrides["ft_overflow_penalty"] == 0.5
     assert overrides["strategic_options"] == DEFAULT_STRATEGIC_OPTIONS
     assert overrides["ft_value_list"] == DEFAULT_STRATEGIC_FT_SCHEDULE
 
@@ -65,7 +66,7 @@ def test_strategic_applies_variance_defaults_and_hit_hurdle() -> None:
     assert overrides_h10["gk_transfer_friction"] == pytest.approx(1.5 * scale_10, rel=1e-3)
     assert overrides_h10["ft_value_list"] == DEFAULT_STRATEGIC_FT_SCHEDULE
     assert overrides_h10["spare_ft_hold_weight"] == 0.0
-    assert overrides_h10["ft_overflow_penalty"] == 0.4
+    assert overrides_h10["ft_overflow_penalty"] == 0.5
 
     # Weekly penalties & F3 modes remain unscaled
     assert overrides_h10["starter_xmins_floor"] == 65.0
@@ -128,22 +129,16 @@ def test_apply_scenario_arm_idempotent_scaling_and_isolation() -> None:
     second_pass = apply_scenario_arm(first_pass, ARM_STRATEGIC)
     assert second_pass["strategic_options"]["hit_friction"] == pytest.approx(first_hit, rel=1e-5)
 
-    # Re-applying unconstrained or no_hit onto strategic options must clear ft_value_list / spare_ft_hold_weight / ft_overflow_penalty and restore default ft_use_penalty
-    unconstrained = apply_scenario_arm(second_pass, ARM_UNCONSTRAINED)
-    assert "ft_value_list" not in unconstrained or unconstrained["ft_value_list"] is None
-    assert "spare_ft_hold_weight" not in unconstrained or unconstrained["spare_ft_hold_weight"] is None
-    assert "ft_overflow_penalty" not in unconstrained or unconstrained["ft_overflow_penalty"] is None
-    assert unconstrained["ft_use_penalty"] == 0.2
-    for key in DEFAULT_STRATEGIC_OPTIONS:
-        assert unconstrained.get(key) is None
-
-    no_hit = apply_scenario_arm(second_pass, ARM_NO_HIT)
-    assert "ft_value_list" not in no_hit or no_hit["ft_value_list"] is None
-    assert "spare_ft_hold_weight" not in no_hit or no_hit["spare_ft_hold_weight"] is None
-    assert "ft_overflow_penalty" not in no_hit or no_hit["ft_overflow_penalty"] is None
-    assert no_hit["ft_use_penalty"] == 0.2
-    for key in DEFAULT_STRATEGIC_OPTIONS:
-        assert no_hit.get(key) is None
+    # Reapplying another arm clears Strategic risk options and keeps shared FT policy.
+    for arm in (ARM_UNCONSTRAINED, ARM_NO_HIT):
+        options = apply_scenario_arm(second_pass, arm)
+        assert options["ft_objective_mode"] == "terminal_v2"
+        assert options["ft_value_list"] == DEFAULT_STRATEGIC_FT_SCHEDULE
+        assert options["spare_ft_hold_weight"] == 0.0
+        assert options["ft_overflow_penalty"] == 0.5
+        assert options["ft_use_penalty"] == 0.0
+        for key in DEFAULT_STRATEGIC_OPTIONS.keys() - {"spare_ft_hold_weight", "ft_overflow_penalty"}:
+            assert options.get(key) is None
 
 
 def test_unknown_arm_raises() -> None:
@@ -377,11 +372,13 @@ def test_live_ft_defaults_and_legacy_preset(arm: str) -> None:
     options = apply_live_scenario_arm({"horizon": 10, "ft_value": 1.5, "ft_use_penalty": 0.2}, arm)
     assert options["ft_value"] == 0.0
     assert options["ft_value_list"] == {"2": 1.60, "3": 0.70, "4": 0.20, "5": 0.00}
-    assert options["ft_use_penalty"] == 0.15
+    assert options["ft_use_penalty"] == 0.0
+    assert options["ft_objective_mode"] == "terminal_v2"
     assert options["ft_overflow_penalty"] == 0.50
     assert options["spare_ft_hold_weight"] == 0.0
     assert options["weekly_hit_limit"] == (0 if arm == ARM_NO_HIT else (2 if arm == ARM_STRATEGIC else 1))
 
     legacy = apply_live_scenario_arm({"horizon": 10}, arm, ft_options=LEGACY_S0)
+    assert legacy["ft_objective_mode"] == "legacy_diff"
     assert legacy["ft_value_list"] == {"2": 2.4, "3": 1.44, "4": 0.72, "5": 0.24}
     assert legacy["ft_use_penalty"] == legacy["ft_overflow_penalty"] == 0.4

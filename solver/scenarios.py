@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from projections.expected_gw_score import PlayerGw, auto_captain_alternatives, expected_gw_score
+from solver.ft_policy import DEFAULT_FT_OPTIONS
 from solver.utils import DEFAULT_PLANNING_HORIZON
 from solver.xmins_risk import DEFAULT_XMINS_RAMP_WIDTH
 
@@ -38,10 +39,10 @@ STRATEGIC_WEEKLY_HIT_LIMIT = 2
 LIVE_WEEKLY_HIT_LIMIT = 1
 LIVE_HIT_COST = 4.0
 NO_HIT_WEEKLY_HIT_LIMIT = 0
-DEFAULT_FT_USE_PENALTY = 0.2
-DEFAULT_STRATEGIC_FT_USE_PENALTY = 0.4
-DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT = 0.0
-DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY = 0.4
+DEFAULT_FT_USE_PENALTY = DEFAULT_FT_OPTIONS["ft_use_penalty"]
+DEFAULT_STRATEGIC_FT_USE_PENALTY = DEFAULT_FT_USE_PENALTY
+DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT = DEFAULT_FT_OPTIONS["spare_ft_hold_weight"]
+DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY = DEFAULT_FT_OPTIONS["ft_overflow_penalty"]
 
 BENCH_COVER_MODES: tuple[str, ...] = ("outfield_unified", "outfield_only", "legacy_15", "off")
 FH_BENCH_COVER_MODES: tuple[str, ...] = ("light_outfield", "same", "off")
@@ -69,12 +70,7 @@ DEFAULT_STRATEGIC_OPTIONS: dict[str, Any] = {
     "ft_overflow_penalty": DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY,
 }
 
-DEFAULT_STRATEGIC_FT_SCHEDULE: dict[str, float] = {
-    "2": 2.4,
-    "3": 1.44,
-    "4": 0.72,
-    "5": 0.24,
-}
+DEFAULT_STRATEGIC_FT_SCHEDULE: dict[str, float] = DEFAULT_FT_OPTIONS["ft_value_list"]
 
 BASE_STRATEGIC_HORIZON = 5
 
@@ -230,27 +226,14 @@ def scenario_arm_overrides(
         raise ValueError(f"unknown Transfer Plan Scenario arm {arm!r}")
     _ = int(start_gw)
     _ = int(free_transfer_bank)
-    if norm_arm == ARM_NO_HIT:
+    if norm_arm != ARM_STRATEGIC:
         return {
-            "weekly_hit_limit": NO_HIT_WEEKLY_HIT_LIMIT,
+            **DEFAULT_FT_OPTIONS,
+            "ft_value_list": dict(DEFAULT_STRATEGIC_FT_SCHEDULE),
+            "weekly_hit_limit": NO_HIT_WEEKLY_HIT_LIMIT if norm_arm == ARM_NO_HIT else LIVE_WEEKLY_HIT_LIMIT,
             "hit_cost": LIVE_HIT_COST,
-            "ft_use_penalty": DEFAULT_FT_USE_PENALTY,
             "strategic_mode": False,
             "strategic_options": None,
-            "ft_value_list": None,
-            "spare_ft_hold_weight": None,
-            "ft_overflow_penalty": None,
-        }
-    if norm_arm == ARM_UNCONSTRAINED:
-        return {
-            "weekly_hit_limit": LIVE_WEEKLY_HIT_LIMIT,
-            "hit_cost": LIVE_HIT_COST,
-            "ft_use_penalty": DEFAULT_FT_USE_PENALTY,
-            "strategic_mode": False,
-            "strategic_options": None,
-            "ft_value_list": None,
-            "spare_ft_hold_weight": None,
-            "ft_overflow_penalty": None,
         }
     strat = normalize_strategic_options(strategic_options)
     scale = effective_horizon_scale(horizon, decay_base=decay_base)
@@ -258,7 +241,6 @@ def scenario_arm_overrides(
     scaled_hit_friction = round(float(strat.get("hit_friction", 1.8)) * scale, 4)
     scaled_gk_friction = round(float(strat.get("gk_transfer_friction", 1.5)) * scale, 4)
 
-    # ADR 0065 #231 + 2026-12-06 H=10 amendment: unscaled FT schedule, w_hold=0.0, overflow_pen=0.4.
     raw_ft = strategic_ft_schedule or DEFAULT_STRATEGIC_FT_SCHEDULE
     ft_schedule = {str(k): round(float(v), 4) for k, v in raw_ft.items()}
     raw_hold_w = strat.get("spare_ft_hold_weight") if spare_ft_hold_weight is None else spare_ft_hold_weight
@@ -280,8 +262,7 @@ def scenario_arm_overrides(
     return {
         "weekly_hit_limit": STRATEGIC_WEEKLY_HIT_LIMIT,
         "hit_cost": LIVE_HIT_COST,
-        "ft_use_penalty": DEFAULT_STRATEGIC_FT_USE_PENALTY,
-        "spare_ft_hold_weight": resolved_hold_weight,
+        **DEFAULT_FT_OPTIONS,
         "ft_overflow_penalty": resolved_overflow_pen,
         "strategic_mode": True,
         "strategic_options": strat_scaled,
@@ -446,8 +427,7 @@ def compute_scenarios_digest(
             key=lambda d: (int(d.get("player_id") or 0), int(d.get("gw") or 0)),
         ),
         "gap": float(gap),
-        "ft_schedule": DEFAULT_STRATEGIC_FT_SCHEDULE,
-        "ft_use_penalty": DEFAULT_STRATEGIC_FT_USE_PENALTY,
+        "ft_policy": DEFAULT_FT_OPTIONS,
         "strategic_weekly_hit_limit": STRATEGIC_WEEKLY_HIT_LIMIT,
         "strategic_options": normalize_strategic_options(strategic_options),
     }

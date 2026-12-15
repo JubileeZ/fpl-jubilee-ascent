@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 import logging
 
+from solver.ft_policy import DEFAULT_FT_OPTIONS
 from solver.paths import DATA_DIR
 from models import get_default_model_name
 
@@ -26,12 +27,11 @@ def load_settings():
     if not comp_path.exists():
         comp_path.write_text(json.dumps({
             "decay_base": 0.9,
-            "ft_value": 1.5,
+            **DEFAULT_FT_OPTIONS,
             "vcap_weight": 0.1,
             "bench_weights": {"0": 0.03, "1": 0.21, "2": 0.06, "3": 0.002},
             "itb_value": 0.08,
             "itb_loss_per_transfer": 0.05,
-            "ft_use_penalty": 0.2,
             "no_transfer_by_position": [],
             "hit_cost": 4,
             "weekly_hit_limit": 1
@@ -56,7 +56,8 @@ def load_settings():
     with open(comp_path) as f:
         options = json.load(f)
     with open(user_path) as f:
-        options = {**options, **json.load(f)}
+        options = {**options, **DEFAULT_FT_OPTIONS, **json.load(f)}
+    options["ft_value_list"] = dict(options["ft_value_list"] or {})
 
     return options
 

@@ -12,9 +12,9 @@ import highspy
 import pandas as pd
 
 from backtesting.replay_state import Decision, Lineup, Player, ReplayState, state_hash, validate_squad
-from backtesting.season_rules import Chip, chip_window, get_rules, next_free_transfers, selling_price, validate_chip_calendar
+from backtesting.season_rules import Chip, SeasonRules, chip_window, get_rules, next_free_transfers, selling_price, validate_chip_calendar
 from models.scoring_matrix import Position
-from solver.scenarios import DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT
+from solver.ft_policy import DEFAULT_FT_OPTIONS, FT_OBJECTIVE_MODES, cumulative_terminal_ft_values
 from solver.xmins_risk import (
     DEFAULT_XMINS_RAMP_WIDTH,
     bench_cover_contribution,
@@ -240,6 +240,58 @@ def _set_highs_heuristics(model: highspy.Highs, *, enabled: bool) -> None:
         model.setOptionValue("mip_heuristic_run_root_reduced_cost", True)
 
 
+def native_ft_objective(
+    model: highspy.Highs,
+    weeks: list[int],
+    rules: SeasonRules,
+    chip_by_gw: dict[int, Chip],
+    ft: Any,
+    joints: dict[int, dict[tuple[int, int], Any]],
+    options: dict[str, Any],
+    decay: float,
+) -> Any:
+    """Score the native FT transitions once for both replay and research MILPs."""
+    total = model.qsum
+    states = list(range(rules.free_transfer_cap + 1))
+    mode = options.get("ft_objective_mode", DEFAULT_FT_OPTIONS["ft_objective_mode"])
+    if mode not in FT_OBJECTIVE_MODES:
+        raise ValueError(f"Invalid ft_objective_mode {mode!r}")
+    terminal = mode == "terminal_v2"
+    schedule = options.get("ft_value_list", DEFAULT_FT_OPTIONS["ft_value_list"]) or {}
+    use_penalty = float(options.get("ft_use_penalty", DEFAULT_FT_OPTIONS["ft_use_penalty"]) or 0.0)
+    overflow_penalty = max(0.0, float(options.get("ft_overflow_penalty", DEFAULT_FT_OPTIONS["ft_overflow_penalty"]) or 0.0))
+    terms: list[Any] = []
+    if terminal:
+        if weeks[-1] < 38:
+            values = cumulative_terminal_ft_values(schedule, float(options.get("ft_value", 0.0)), states)
+            end_bank = total(values[f] * ft[weeks[-1] + 1, f] for f in states)
+            terms.append(decay ** len(weeks) * end_bank)
+    else:
+        # Historical calibration experiments score weekly changes and an optional hold bonus.
+        values = {f: sum(float(schedule.get(str(n), 1.5)) for n in range(f + 1)) for f in states}
+        hold_weight = float(options.get("spare_ft_hold_weight") or 0.0)
+
+    for offset, gw in enumerate(weeks):
+        discount = decay ** offset
+        chip = chip_by_gw.get(gw)
+        if not terminal:
+            terms.append(discount * total(values[f] * (ft[gw + 1, f] - ft[gw, f]) for f in states))
+        if chip in ("wildcard", "free_hit"):
+            continue
+        accrues = gw > 1 and not (rules.afcon_gw15_topup and gw == 15)
+        for (bank, transfers), variable in joints[gw].items():
+            overflow = accrues and bank - transfers + 1 > rules.free_transfer_cap
+            if overflow and (not terminal or gw < 38):
+                terms.append(-discount * overflow_penalty * variable)
+            if use_penalty and transfers:
+                used = min(bank, transfers) if terminal else discount * transfers
+                terms.append(-use_penalty * used * variable)
+            if not terminal and schedule and hold_weight and gw < weeks[-1] and not overflow:
+                after = next_free_transfers(rules, bank, transfers, chip, gw)
+                terms.append(discount * hold_weight * max(0.0, values[after] - values[1]) * variable)
+    return total(terms) if terms else 0.0
+
+
 def _build_native_milp(
     state: ReplayState,
     weeks: list[int],
@@ -296,17 +348,7 @@ def _build_native_milp(
     cover_vars: dict[int, Any] = {}
     slack_vars: dict[tuple[int, int], Any] = {}
     week_objectives: list[Any] = []
-    ft_value = {f: sum(float(options["ft_value_list"].get(str(n), 1.5)) for n in range(f + 1)) for f in ft_states}
-    raw_hold_w = options.get("spare_ft_hold_weight")
-    spare_ft_hold_weight = (
-        DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT if raw_hold_w is None else float(raw_hold_w)
-    )
-    raw_overflow_pen = options.get("ft_overflow_penalty")
-    ft_overflow_penalty = 0.0 if raw_overflow_pen is None else max(0.0, float(raw_overflow_pen))
-    ft_hold_weights = {
-        f: spare_ft_hold_weight * max(0.0, ft_value[f] - ft_value[1])
-        for f in ft_states
-    }
+    decay = float(options["decay_base"])
     clubs = sorted({p.club for p in players.values()})
     held_club_counts: Counter[int] = Counter(p.club for p in state.squad)
     club_excess: dict[int, int] = (
@@ -437,7 +479,6 @@ def _build_native_milp(
             model.addConstr(ft[gw + 1, f] == total(v for (previous, n), v in jvars.items() if next_free_transfers(rules, previous, n, chip, gw) == f))
 
         paid = total((0 if free else max(n - f, 0)) * v for (f, n), v in jvars.items())
-        ft_use = total(n * v for (_, n), v in jvars.items()) if not free else 0
         scoring_lineup = {p: active[p] if chip == "bench_boost" else start[p, gw] for p in ids}
         floor_penalty = total(
             coeff * scoring_lineup[p]
@@ -491,33 +532,12 @@ def _build_native_milp(
                 )
                 for p in ids
             )
-        ft_gain = total(ft_value[f] * ft[gw + 1, f] for f in ft_states) - total(ft_value[f] * ft[gw, f] for f in ft_states)
-        if options.get("ft_value_list") and gw < weeks[-1] and not free:
-            ft_gain += total(
-                ft_hold_weights[next_f] * v
-                for (previous, n), v in jvars.items()
-                if (next_f := next_free_transfers(rules, previous, n, chip, gw)) >= 2
-                and not (
-                    gw > 1
-                    and not (rules.afcon_gw15_topup and gw == 15)
-                    and max(previous - n, 0) + 1 > rules.free_transfer_cap
-                )
-            )
-        if ft_overflow_penalty > 0.0 and not free:
-            overflow_vars = [
-                v
-                for (previous, n), v in jvars.items()
-                if gw > 1
-                and not (rules.afcon_gw15_topup and gw == 15)
-                and max(previous - n, 0) + 1 > rules.free_transfer_cap
-            ]
-            if overflow_vars:
-                ft_gain -= ft_overflow_penalty * total(overflow_vars)
-        objective = score - float(options["hit_hurdle"]) * paid - float(options["ft_use_penalty"]) * ft_use
-        objective += ft_gain + 0.008 * bank[gw] - floor_penalty - bcover_pen * cover
+        objective = score - float(options["hit_hurdle"]) * paid
+        objective += 0.008 * bank[gw] - floor_penalty - bcover_pen * cover
         objective -= abs(float(options["def_stack_penalty"])) * total(stack) + gk_cost
-        week_objectives.append(float(options["decay_base"]) ** (gw - state.deadline) * objective)
+        week_objectives.append(decay ** (gw - state.deadline) * objective)
 
+    week_objectives.append(native_ft_objective(model, weeks, rules, chip_by_gw, ft, joints, options, decay))
     model.setObjective(total(week_objectives), sense=highspy.ObjSense.kMaximize)
     asm_elapsed = round(time.perf_counter() - asm_t0, 6)
     handles = {

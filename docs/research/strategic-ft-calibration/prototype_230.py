@@ -135,6 +135,7 @@ def build_live_h10_options(
         horizon=horizon,
         decay_base=decay_base,
     )
+    opts.update(ft_objective_mode="legacy_diff", ft_value=1.5, ft_overflow_penalty=0.4)
     if spec.baseline_mode:
         scale = effective_horizon_scale(horizon, decay_base=decay_base)
         opts["ft_value_list"] = {
