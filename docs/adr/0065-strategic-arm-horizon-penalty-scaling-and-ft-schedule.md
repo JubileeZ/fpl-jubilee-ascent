@@ -26,15 +26,19 @@ Transfer Plan Scenarios refine the **Strategic** arm (ADR 0061) by scaling one-o
 4. **Strategic Audit**:
    - `meta["strategic_audit"]` reports `horizon_scale`, effective hit hurdle ($4.0 + \lambda_{\text{hit}}(H)$), and the active `ft_schedule`.
 
-## Provisional live planner defaults (2026-12-08)
+## Shared Free Transfer policy G (2026-12-15, #329)
 
-All three arms share marginal values for FTs 2–5 of `(1.60, 0.70, 0.20, 0.00)`.
-Cumulative value for banks 1–5: `(0.00, 1.60, 2.30, 2.50, 2.50)`.
-Transfer-use penalty `0.15`, 5-FT overflow penalty `0.50`, weekly holding weight `0.0`.
-Strategic risk penalties and arm hit limits governed for live solving by [ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md) (`F3` defaults); `LEGACY_S0` retains the 2026-12-06 Strategic settings for comparison and the frozen promotion replay policy.
-Validation pending.
+Operator decision supersedes earlier FT defaults above and FT policy freeze in [ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md).
+All three arms, CLI, dashboard, rolling replays, qualification and promotion use [policy G](../../solver/ft_policy.py) (`S_new_default_u00`).
+Keep arm-specific hit limits, risk settings, native season caps and planning horizons.
 
-**Status:** Accepted; Amended `2026-11-24` (`#231` under [ADR 0066 §7](0066-backtesting-and-promotion-foundation.md) & [ADR 0069](0069-annual-rolling-validation-and-dual-tier-promotion.md)); Amended `2026-12-06` (`m3c_zero_v24_u4`); live Strategic defaults amended `2026-12-13` ([ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md)). Amends ADR 0061.
+- `terminal_v2` credits bank once at horizon end, discounted by `decay_base ** H`. Zero bank value after GW38.
+- Marginal values for transfers 2–5: 1.60, 0.70, 0.20, 0.00. Cumulative for banks 1–5: 0, 1.60, 2.30, 2.50, 2.50.
+- Zero use penalty and weekly holding bonus. Discounted overflow penalty 0.50 before GW38. Waive overflow on Wildcard/Free Hit.
+- New replay solver identity for policy G. Compare candidates and Champion under same identity. Preserve prior evidence with originating revision. Explicit `legacy_diff` for historical comparisons.
+- Rationale: shared valuation, [short-horizon comparison](../research/ft-policy-validation/phase3-sensitivity-grid.md). [Season replays](../research/ft-policy-validation/phase4b-arm-followup.md) vs LEGACY_S0: Strategic inconclusive, Unconstrained and No Hit failed adoption criteria. Operator accepted trade-off.
+
+**Status:** Accepted. Policy G adopted `2026-12-15` (`#329`). Prior amendments `2026-11-24` (`#231`), `2026-12-06` (`m3c_zero_v24_u4`), `2026-12-13` ([ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md)). Amends ADR 0061.
 
 **Considered:**
 - *Non-linear injury risk penalty*: Scale FT value dynamically with squad doubtful count. Deferred: requires coupling solver state with dynamic injury news priors; static diminishing schedule provides clean linear MILP formulation.

@@ -51,10 +51,11 @@ def _base_squad() -> tuple[Player, ...]:
 
 def test_adr_0065_strategic_options_and_post_transfer_ft_parity() -> None:
     opts = get_strategic_replay_options(6, rules_version="2025-26")
-    assert opts["ft_use_penalty"] == 0.4
+    assert opts["ft_use_penalty"] == 0.0
+    assert opts["ft_objective_mode"] == "terminal_v2"
     assert opts["spare_ft_hold_weight"] == 0.0
-    assert opts["ft_overflow_penalty"] == 0.4
-    assert opts["ft_value_list"] == {"2": 2.4, "3": 1.44, "4": 0.72, "5": 0.24}
+    assert opts["ft_overflow_penalty"] == 0.5
+    assert opts["ft_value_list"] == {"2": 1.6, "3": 0.7, "4": 0.2, "5": 0.0}
     id1 = replay_evaluation_identity(
         model_name="m",
         model_version_hash="v1",
@@ -138,11 +139,23 @@ def test_adr_0065_strategic_options_and_post_transfer_ft_parity() -> None:
     _, cert_5ft_zero_w = native_strategic_solve(st_5ft, 2, no_upgrade_forecasts, h2_opts)
     assert cert_5ft_waived.objective == pytest.approx(cert_5ft_zero_w.objective, abs=1e-6)
 
-    # Native ft_overflow_penalty deducts 0.4 on GW2 and 0.4 * 0.85 on GW3 for 5->5 cap overflow vs ft_overflow_penalty=0.0
+    # Native ft_overflow_penalty deducts 0.5 on GW2 and 0.5 * 0.85 on GW3 for 5->5 cap overflow vs ft_overflow_penalty=0.0
     _, cert_5ft_no_ov = native_strategic_solve(
         st_5ft, 2, no_upgrade_forecasts, {**h2_opts, "ft_overflow_penalty": 0.0}
     )
-    assert cert_5ft_no_ov.objective - cert_5ft_zero_w.objective == pytest.approx(0.4 * (1.0 + 0.85), abs=1e-6)
+    assert cert_5ft_no_ov.objective - cert_5ft_zero_w.objective == pytest.approx(0.5 * (1.0 + 0.85), abs=1e-6)
+
+    # With no eligible purchases, a 1 -> 3 bank earns one terminal credit only.
+    _, banked = native_strategic_solve(state, 2, no_upgrade_forecasts, h2_opts)
+    _, neutral = native_strategic_solve(state, 2, no_upgrade_forecasts, {**h2_opts, "ft_value_list": {}})
+    assert banked.objective - neutral.objective == pytest.approx(0.85**2 * 2.30)
+
+    final = no_upgrade_forecasts.rename(columns={"2_Pts": "38_Pts", "2_xMins": "38_xMins"})
+    for bank in (1, 5):
+        last = replace(state, deadline=38, free_transfers=bank)
+        _, scored = native_strategic_solve(last, 1, final, h2_opts)
+        _, plain = native_strategic_solve(last, 1, final, {**h2_opts, "ft_value_list": {}, "ft_overflow_penalty": 0.0})
+        assert scored.objective == pytest.approx(plain.objective, abs=1e-6)
 
 
 def test_profiler_envelope_60s_zero_censoring_rss_and_live_cache(tmp_path: Path) -> None:

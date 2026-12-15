@@ -84,6 +84,7 @@ SUPPORTED_DYNAMIC_OVERRIDES = frozenset({
     "force_ban_gws",
     "force_keep_gws",
     "forced_chip_gws",
+    "ft_objective_mode",
     "ft_overflow_penalty",
     "ft_use_penalty",
     "ft_value",

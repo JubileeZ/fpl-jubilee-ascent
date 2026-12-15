@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from solver.data_parser import read_data
+from solver.ft_policy import DEFAULT_FT_OPTIONS, FT_OBJECTIVE_MODES, cumulative_terminal_ft_values
 from solver.planning import chip_set_for_gw
 from solver.scenarios import (
     BENCH_COVER_MODES,
@@ -108,23 +109,6 @@ def _resolve_strategic_param(
     if isinstance(default, int):
         return int(val)
     return float(val)
-
-
-FT_OBJECTIVE_MODES: tuple[str, ...] = ("legacy_diff", "terminal_v2")
-
-
-def _cumulative_terminal_ft_values(
-    ft_value_list: Mapping[str, Any],
-    ft_value: float,
-    ft_states: list[int],
-) -> dict[int, float]:
-    """Cumulative bank value V(b) anchored at V(0)=V(1)=0.0 for terminal_v2."""
-    values: dict[int, float] = {0: 0.0, 1: 0.0}
-    for s in ft_states:
-        if s >= 2:
-            marginal = float(ft_value_list.get(str(s), 0.0)) if ft_value_list else float(ft_value)
-            values[s] = values[s - 1] + marginal
-    return values
 
 
 def build_solver_certification_metadata(
@@ -714,10 +698,10 @@ def solve_multi_period_fpl(data, options):
     decay_base = options.get("decay_base", 0.84)
     bench_weights = options.get("bench_weights", {0: 0.03, 1: 0.21, 2: 0.06, 3: 0.002})
     bench_weights = {int(key): value for (key, value) in bench_weights.items()}
-    ft_value = options.get("ft_value", 1.5)
-    ft_value_list = options.get("ft_value_list") or {}
-    ft_use_penalty = options.get("ft_use_penalty", None)
-    ft_objective_mode = str(options.get("ft_objective_mode") or "legacy_diff").strip().lower()
+    ft_value = options.get("ft_value", DEFAULT_FT_OPTIONS["ft_value"])
+    ft_value_list = options.get("ft_value_list", DEFAULT_FT_OPTIONS["ft_value_list"]) or {}
+    ft_use_penalty = options.get("ft_use_penalty", DEFAULT_FT_OPTIONS["ft_use_penalty"])
+    ft_objective_mode = str(options.get("ft_objective_mode") or DEFAULT_FT_OPTIONS["ft_objective_mode"]).strip().lower()
     if ft_objective_mode not in FT_OBJECTIVE_MODES:
         raise ValueError(f"Invalid ft_objective_mode {ft_objective_mode!r}; expected one of {FT_OBJECTIVE_MODES}")
     itb_value = options.get("itb_value", 0.08)
@@ -941,7 +925,7 @@ def solve_multi_period_fpl(data, options):
     ft_state_value = {}
     for s in ft_states:
         ft_state_value[s] = ft_state_value.get(s - 1, 0) + ft_value_list.get(str(s), ft_value)
-    term_ft_state_value = _cumulative_terminal_ft_values(ft_value_list, float(ft_value), ft_states)
+    term_ft_state_value = cumulative_terminal_ft_values(ft_value_list, float(ft_value), ft_states)
     print(f"Using FT values of {ft_value_list}")
     raw_hold_w = options.get("spare_ft_hold_weight")
     if raw_hold_w is None:
@@ -955,7 +939,7 @@ def solve_multi_period_fpl(data, options):
     hold_cap = max(1, min(5, int(raw_hold_cap))) if raw_hold_cap is not None else None
     raw_overflow_pen = options.get("ft_overflow_penalty")
     if raw_overflow_pen is None:
-        raw_overflow_pen = (options.get("strategic_options") or {}).get("ft_overflow_penalty")
+        raw_overflow_pen = (options.get("strategic_options") or {}).get("ft_overflow_penalty", DEFAULT_FT_OPTIONS["ft_overflow_penalty"])
     ft_overflow_penalty = 0.0 if raw_overflow_pen is None else max(0.0, float(raw_overflow_pen))
     ft_hold_weights = {
         s: spare_ft_hold_weight * max(0.0, ft_state_value[min(s, hold_cap) if hold_cap is not None else s] - ft_state_value[1])
