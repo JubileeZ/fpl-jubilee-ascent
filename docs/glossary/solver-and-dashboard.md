@@ -165,7 +165,7 @@ The decayed quantity the MILP maximises over the Planning Horizon. Distinct from
 _Avoid_: xP, score, total_xp, research total_6gw_xp, Explorer Total column
 
 **Free Transfer Value**:
-Solver Objective credit per Free Transfer held in post-transfer carried Free Transfer Bank (`fts[w + 1]`). Marginal value differs by bank size in Strategic arm (first spare Free Transfer kept as precautionary injury cover worth more than fifth, with `spare_ft_hold_weight = 0.0`, `ft_use_penalty = 0.4`, and `ft_overflow_penalty = 0.4` on 5-FT cap-overflow transitions; opt-in hold credit waived on Wildcard/Free Hit and 5-FT overflow weeks; ADR 0065). Serialized `solution.json` exposes `ft`, `ft_used`, and `ft_after`. Not part of Expected GW Score.
+Solver Objective credit for Free Transfer Bank at planning horizon end. Shared policy G across arms and replay. Zero after GW38. [ADR 0065](../adr/0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md). Serialized `solution.json` exposes `ft`, `ft_used`, and `ft_after`. Not part of Expected GW Score.
 _Avoid_: FT bank, rollover bonus, pre-transfer terminal double-count, treating Free Transfer Value as xP, crediting spare-FT hold bonus on live WC/FH weeks
 
 **Purchase Eligible**:

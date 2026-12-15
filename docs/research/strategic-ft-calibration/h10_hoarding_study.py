@@ -297,6 +297,7 @@ def _run_live_board_cell(task: tuple[str, str, tuple[int, ...], HoardingStudySpe
         horizon=LIVE_HORIZON,
         decay_base=spec.decay_base,
     )
+    opts.update(ft_objective_mode="legacy_diff", ft_value=1.5)
     opts["ft_value_list"] = {
         k: round(float(spec.v2) * mult, 4) for k, mult in DIMINISHING_RATIOS.items()
     }
@@ -790,6 +791,8 @@ def _run_h6_trajectory(task: tuple[HoardingStudySpec, str, Path]) -> dict[str, A
         }
         options = {
             **base_opts,
+            "ft_objective_mode": "legacy_diff",
+            "ft_overflow_penalty": 0.4,
             "ft_value_list": ft_values,
             "spare_ft_hold_weight": effective_hold_weight(spec, eff_horizon),
             "ft_use_penalty": float(spec.ft_use_penalty),

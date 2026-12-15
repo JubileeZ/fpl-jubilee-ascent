@@ -132,7 +132,9 @@ def _build_fixture(
         verbose=False,
         use_fh=list(use_fh or []),
     )
-    opts = apply_live_scenario_arm(opts, ARM_STRATEGIC, horizon=horizon)
+    opts = apply_live_scenario_arm(
+        opts, ARM_STRATEGIC, horizon=horizon, ft_options={"ft_objective_mode": "legacy_diff", "ft_use_penalty": 0.15}
+    )
     my_data = build_my_data_from_parent_state(opts["parent_state"], processed)
     my_data["transfers"]["limit"] = ft
     my_data["transfers"]["made"] = 0
@@ -229,7 +231,7 @@ def test_apply_experimental_ft_costs_native_parity_and_hold_cap() -> None:
         rows.append(rec)
     forecasts = pd.DataFrame(rows)
     opts = get_strategic_replay_options(2, rules_version="2025-26")
-    opts = {**opts, "spare_ft_hold_weight": 0.15, "chip_calendar": (), "target_gap": 0.0, "time_limit_seconds": 10.0}
+    opts = {**opts, "ft_objective_mode": "legacy_diff", "spare_ft_hold_weight": 0.15, "chip_calendar": (), "target_gap": 0.0, "time_limit_seconds": 10.0}
 
     players, xp, xmins = _forecast_universe(state, 2, forecasts)
     ids = [p.player_id for p in squad]

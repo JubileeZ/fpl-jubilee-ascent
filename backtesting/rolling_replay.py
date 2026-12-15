@@ -47,14 +47,8 @@ from backtesting.season_rules import (
     get_rules,
 )
 from models.scoring_matrix import Position
-from solver.scenarios import (
-    DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY,
-    DEFAULT_STRATEGIC_FT_SCHEDULE,
-    DEFAULT_STRATEGIC_FT_USE_PENALTY,
-    DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT,
-    effective_horizon_scale,
-)
-from solver import xmins_risk
+from solver import ft_policy, xmins_risk
+from solver.scenarios import effective_horizon_scale
 from solver.xmins_risk import DEFAULT_XMINS_RAMP_WIDTH
 
 DEFAULT_HORIZON: int = 6
@@ -453,6 +447,7 @@ def replay_solver_identity(solve_fn: Callable[..., Any]) -> str:
         "runtime": runtime,
     }
     if solve_fn.__module__ == "backtesting.native_transfer_solver":
+        payload["ft_policy_source"] = Path(inspect.getfile(ft_policy)).read_bytes().hex()
         payload["xmins_risk_source"] = Path(inspect.getfile(xmins_risk)).read_bytes().hex()
     return _content_hash(payload)
 
@@ -569,12 +564,12 @@ def get_strategic_replay_options(
     decay_base: float = 0.85,
     rules_version: str = "2024-25",
 ) -> dict[str, Any]:
-    """Compute calibrated Strategic scenario settings for replay solves under native season rules (ADR 0065 #231 + H=10 amendment)."""
+    """Compute calibrated Strategic scenario settings for replay solves under native season rules (ADR 0065 policy G)."""
     rules = get_rules(rules_version)
     scale = effective_horizon_scale(horizon, decay_base=decay_base)
     ft_values = {
         k: round(float(v), 4)
-        for k, v in DEFAULT_STRATEGIC_FT_SCHEDULE.items()
+        for k, v in ft_policy.DEFAULT_FT_OPTIONS["ft_value_list"].items()
         if int(k) <= rules.free_transfer_cap
     }
 
@@ -587,9 +582,7 @@ def get_strategic_replay_options(
         "hit_hurdle": round(4.0 + 1.8 * scale, 4),
         "paid_hit_penalty": round(1.8 * scale, 4),
         "gk_transfer_friction": round(1.5 * scale, 4),
-        "ft_use_penalty": DEFAULT_STRATEGIC_FT_USE_PENALTY,
-        "spare_ft_hold_weight": DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT,
-        "ft_overflow_penalty": DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY,
+        **ft_policy.DEFAULT_FT_OPTIONS,
         "starter_xmins_floor": 65.0,
         "starter_xmins_penalty": 10.0,
         "xmins_ramp_width": DEFAULT_XMINS_RAMP_WIDTH,

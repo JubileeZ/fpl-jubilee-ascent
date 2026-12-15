@@ -641,7 +641,7 @@ $$s(H) = \\frac{{\\sum_{{k=0}}^{{H-1}} \\delta^k}}{{\\sum_{{k=0}}^{{{BASE_STRATE
    $$-{gk_friction:.1f} \\cdot s(H)\\text{{ pt objective penalty on non-Wildcard/non-Free-Hit GKP transfer-in}}.$$
 
 #### Emergency Free Transfer Value (ADR 0065, amended #231)
-Strategic marginal FT values for post-transfer carried bank states 2-5 (`fts[w + 1]`): unscaled `ft_value_list = {{{ft_schedule}}}` across $1 \\le H \\le 10$ with `spare_ft_hold_weight = {DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT:g}` (waived on Wildcard/Free Hit weeks and 5-FT cap-overflow transitions) and `ft_use_penalty = {DEFAULT_STRATEGIC_FT_USE_PENALTY:g}`. Weekly starter/bench/defensive slack penalties remain unscaled. `unconstrained` and `no_hit` arms clear this schedule.
+All arms and promotion use terminal_v2. Marginal FT values for horizon-end bank states 2–5: `ft_value_list = {{{ft_schedule}}}`, `spare_ft_hold_weight = {DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT:g}`, `ft_use_penalty = {DEFAULT_STRATEGIC_FT_USE_PENALTY:g}`. Zero terminal value after GW38. Weekly starter/bench/defensive slack penalties remain unscaled.
 
 ---
 

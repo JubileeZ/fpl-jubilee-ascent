@@ -38,6 +38,7 @@ from backtesting.evidence_statistics import (  # noqa: E402
     run_stored_score_bootstrap,
 )
 from backtesting.native_transfer_solver import (  # noqa: E402
+    native_ft_objective,
     _HEURISTIC_SEED_GAP,
     _LP_KERNEL_GAP,
     _LP_KERNEL_TOP_EV,
@@ -98,12 +99,11 @@ from backtesting.season_rules import (  # noqa: E402
 from commands.run_stage_a_and_b import _outcomes_for_gw  # noqa: E402
 from models.def_xg_shrink_challenger import DefXgShrinkChallengerModel  # noqa: E402
 from models.scoring_matrix import Position  # noqa: E402
-from solver.scenarios import DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT  # noqa: E402
 from track_a_v2_runner import _normalize_pred_for_minutes_eval, _wide_from_long  # noqa: E402
 
 SEASON = "2025-26"
 OUT_DIR = Path(__file__).resolve().parent
-CACHE = ROOT / ".tmp/agent/eval-variance-decomposition"
+CACHE = ROOT / ".tmp/agent/eval-variance-decomposition/policy-g"
 TRACK_B_DIR = tb.CACHE_ROOT / SEASON
 
 BASE_ARM = "track_b_restored_default"
@@ -1269,10 +1269,6 @@ def _build_research_milp(
     cover_vars: dict[int, Any] = {}
     slack_vars: dict[tuple[int, int], Any] = {}
     week_objectives: list[Any] = []
-    ft_value = {f: sum(float(options["ft_value_list"].get(str(n), 1.5)) for n in range(f + 1)) for f in ft_states}
-    raw_hold_w = options.get("spare_ft_hold_weight")
-    spare_ft_hold_weight = DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT if raw_hold_w is None else float(raw_hold_w)
-    ft_hold_weights = {f: spare_ft_hold_weight * max(0.0, ft_value[f] - ft_value[1]) for f in ft_states}
     clubs = sorted({p.club for p in players.values()})
     held_club_counts: Counter[int] = Counter(p.club for p in state.squad)
     club_excess = {club: max(0, held_club_counts.get(club, 0) - 3) for club in clubs} if state.deadline > 1 else {}
@@ -1396,7 +1392,6 @@ def _build_research_milp(
             )
 
         paid = total((0 if free else max(n - f, 0)) * v for (f, n), v in jvars.items())
-        ft_use = total(n * v for (_, n), v in jvars.items()) if not free else 0
         scoring_lineup = {p: active[p] if chip == "bench_boost" else start[p, gw] for p in ids}
         floor_penalty = total(risk.outfield_penalty[p, gw] * scoring_lineup[p] for p in outfield if risk.outfield_penalty[p, gw] > 0.0)
         cover = model.addVariable(lb=0)
@@ -1425,19 +1420,12 @@ def _build_research_milp(
                 )
                 for p in ids
             )
-        ft_gain = total(ft_value[f] * ft[gw + 1, f] for f in ft_states) - total(ft_value[f] * ft[gw, f] for f in ft_states)
-        if options.get("ft_value_list") and gw < weeks[-1] and not free:
-            ft_gain += total(
-                ft_hold_weights[next_f] * v
-                for (previous, n), v in jvars.items()
-                if (next_f := next_free_transfers(rules, previous, n, chip, gw)) >= 2
-                and not (gw > 1 and not (rules.afcon_gw15_topup and gw == 15) and max(previous - n, 0) + 1 > rules.free_transfer_cap)
-            )
-        objective = score - float(options["hit_hurdle"]) * paid - float(options["ft_use_penalty"]) * ft_use
-        objective += ft_gain + 0.008 * bank[gw] - floor_penalty - abs(float(options["bench_cover_penalty"])) * cover
+        objective = score - float(options["hit_hurdle"]) * paid
+        objective += 0.008 * bank[gw] - floor_penalty - abs(float(options["bench_cover_penalty"])) * cover
         objective -= abs(float(options["def_stack_penalty"])) * total(stack) + gk_cost
         week_objectives.append(float(options["decay_base"]) ** (gw - state.deadline) * objective)
 
+    week_objectives.append(native_ft_objective(model, weeks, rules, chip_by_gw, ft, joints, options, float(options["decay_base"])))
     model.setObjective(total(week_objectives), sense=highspy.ObjSense.kMaximize)
     asm_elapsed = round(time.perf_counter() - asm_t0, 6)
     handles = {

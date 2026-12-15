@@ -2,6 +2,8 @@
 
 **Status:** Accepted (`2026-12-13`, operator decision via [Issue #345](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/345); research note [`strategic-constraints-calibration.md`](../research/strategic-constraints-calibration/strategic-constraints-calibration.md))  
 **Amends:** Live Strategic arm defaults in [ADR 0061](0061-strategic-variance-scenario-and-unconstrained-rename.md), [ADR 0065](0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md), and [ADR 0074](0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md) §1 (`solver/scenarios.py`, `solver/solver.py`, `solver/transfer_plan.py`, `commands/solve.py`, `dashboard/planner.py`, `dashboard/streamlit_planner.py`).  
+**FT amendment (2026-12-15):** [ADR 0065](0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md) supersedes FT freeze for future solves including promotion. Historical decisions below.
+
 **Preserves:** Frozen promotion replay policy (`backtesting/native_transfer_solver.py`, `backtesting/rolling_replay.py::get_strategic_replay_options()`, `solver/xmins_risk.py` constants/signatures, `EVALUATOR_REVISION_PATHS`), sealed `2026-27` (`S`), `DEFAULT_LIVE_FT_OPTIONS` (`solver/live_ft_policy.py`), Unconstrained (`weekly_hit_limit=1`), and No Hit (`weekly_hit_limit=0`).
 
 ---
