@@ -272,19 +272,17 @@ def test_native_and_live_solver_interior_ramp_objective_parity(tmp_path: Path) -
     )
 
 
-def test_replay_solver_identity_tracks_xmins_risk_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("module_name", ["xmins_risk", "ft_policy"])
+def test_replay_solver_identity_tracks_dependencies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, module_name: str) -> None:
     import inspect
     from backtesting.rolling_replay import replay_solver_identity
-    from solver import xmins_risk
+    from importlib import import_module
 
-    fake_risk = tmp_path / "xmins_risk.py"
-    fake_risk.write_bytes(Path(inspect.getfile(xmins_risk)).read_bytes())
+    dependency = import_module(f"solver.{module_name}")
+    source = tmp_path / f"{module_name}.py"
+    source.write_bytes(Path(inspect.getfile(dependency)).read_bytes())
     orig_getfile = inspect.getfile
-    monkeypatch.setattr(
-        inspect,
-        "getfile",
-        lambda obj: str(fake_risk) if obj is xmins_risk else orig_getfile(obj),
-    )
+    monkeypatch.setattr(inspect, "getfile", lambda obj: str(source) if obj is dependency else orig_getfile(obj))
     id_before = replay_solver_identity(native_strategic_solve)
-    fake_risk.write_text("# modified risk ramp\n", encoding="utf-8")
+    source.write_text("# modified dependency\n", encoding="utf-8")
     assert replay_solver_identity(native_strategic_solve) != id_before

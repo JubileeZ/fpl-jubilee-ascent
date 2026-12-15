@@ -1,4 +1,4 @@
-"""Live planner FT defaults, independent of the frozen promotion replay policy."""
+"""Live planner policy overrides and explicit historical comparator."""
 
 from __future__ import annotations
 
@@ -6,28 +6,15 @@ import hashlib
 import json
 from typing import Any, Mapping
 
-from solver.scenarios import (
-    DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY,
-    DEFAULT_STRATEGIC_FT_SCHEDULE,
-    DEFAULT_STRATEGIC_FT_USE_PENALTY,
-    DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT,
-    apply_scenario_arm,
-    compute_scenarios_digest,
-)
+from solver.ft_policy import DEFAULT_FT_OPTIONS as DEFAULT_LIVE_FT_OPTIONS
+from solver.scenarios import apply_scenario_arm, compute_scenarios_digest
 
 LEGACY_S0: dict[str, Any] = {
+    "ft_objective_mode": "legacy_diff",
     "ft_value": 1.5,
-    "ft_value_list": dict(DEFAULT_STRATEGIC_FT_SCHEDULE),
-    "ft_use_penalty": DEFAULT_STRATEGIC_FT_USE_PENALTY,
-    "ft_overflow_penalty": DEFAULT_STRATEGIC_FT_OVERFLOW_PENALTY,
-    "spare_ft_hold_weight": DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT,
-}
-
-DEFAULT_LIVE_FT_OPTIONS: dict[str, Any] = {
-    "ft_value": 0.0,
-    "ft_value_list": {"2": 1.60, "3": 0.70, "4": 0.20, "5": 0.00},
-    "ft_use_penalty": 0.15,
-    "ft_overflow_penalty": 0.50,
+    "ft_value_list": {"2": 2.40, "3": 1.44, "4": 0.72, "5": 0.24},
+    "ft_use_penalty": 0.40,
+    "ft_overflow_penalty": 0.40,
     "spare_ft_hold_weight": 0.0,
 }
 

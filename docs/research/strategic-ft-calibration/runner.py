@@ -192,6 +192,8 @@ def build_legacy_adr0065_replay_options(
     }
     return {
         **base,
+        "ft_objective_mode": "legacy_diff",
+        "ft_overflow_penalty": 0.4,
         "horizon_scale": round(scale, 4),
         "ft_use_penalty": 0.5,
         "spare_ft_hold_weight": round(0.325 / scale, 4),
@@ -224,6 +226,8 @@ def build_experimental_options(
     }
     return {
         **base,
+        "ft_objective_mode": "legacy_diff",
+        "ft_overflow_penalty": 0.4,
         "ft_value_list": ft_values,
         "spare_ft_hold_weight": float(spec.spare_ft_hold_weight),
         "ft_use_penalty": float(spec.ft_use_penalty),

@@ -64,6 +64,7 @@ from historical_replay_inputs import stage_s1_inputs  # noqa: E402
 from models.scoring_matrix import Position  # noqa: E402
 from run_s1_replay import champion_factory, forecast  # noqa: E402
 from s2_historical_replay_inputs import stage_s2_inputs  # noqa: E402
+from backtesting.native_transfer_solver import native_ft_objective  # noqa: E402
 from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS  # noqa: E402
 from solver.scenarios import effective_horizon_scale  # noqa: E402
 from solver.xmins_risk import bench_cover_contribution, outfield_starter_risk_penalty  # noqa: E402
@@ -665,14 +666,6 @@ def _build_experimental_milp(
     extra_vars: dict[tuple[Any, ...], Any] = {}
     week_objectives: list[Any] = []
 
-    # Fixed Live FT policy (DEFAULT_LIVE_FT_OPTIONS)
-    ft_base_val = float(DEFAULT_LIVE_FT_OPTIONS["ft_value"])
-    ft_val_map = cast(dict[str, float], DEFAULT_LIVE_FT_OPTIONS["ft_value_list"])
-    ft_value = {f: sum(float(ft_val_map.get(str(n), ft_base_val)) for n in range(f + 1)) for f in ft_states}
-    ft_use_pen = float(DEFAULT_LIVE_FT_OPTIONS["ft_use_penalty"])
-    ft_overflow_pen = float(DEFAULT_LIVE_FT_OPTIONS["ft_overflow_penalty"])
-    spare_hold_w = float(DEFAULT_LIVE_FT_OPTIONS["spare_ft_hold_weight"])
-    ft_hold_weights = {f: spare_hold_w * max(0.0, ft_value[f] - ft_value[1]) for f in ft_states}
     decay_base = 0.85
 
     horizon = len(weeks)
@@ -812,7 +805,6 @@ def _build_experimental_milp(
             model.addConstr(ft[gw + 1, f] == total(v for (previous, n), v in jvars.items() if next_free_transfers(rules, previous, n, chip, gw) == f))
 
         paid = total((0 if free else max(n - f, 0)) * v for (f, n), v in jvars.items())
-        ft_use = total(n * v for (_, n), v in jvars.items()) if not free else 0
         scoring_lineup = {p: active[p] if chip == "bench_boost" else start[p, gw] for p in ids}
 
         # 1. Starter xMins Risk Ramp (outfield + optional GKP + optional Captain 2x)
@@ -936,33 +928,11 @@ def _build_experimental_milp(
                 for p in ids
             )
 
-        ft_gain = total(ft_value[f] * ft[gw + 1, f] for f in ft_states) - total(ft_value[f] * ft[gw, f] for f in ft_states)
-        if spare_hold_w > 0.0 and gw < weeks[-1] and not free:
-            ft_gain += total(
-                ft_hold_weights[next_f] * v
-                for (previous, n), v in jvars.items()
-                if (next_f := next_free_transfers(rules, previous, n, chip, gw)) >= 2
-                and not (
-                    gw > 1
-                    and not (rules.afcon_gw15_topup and gw == 15)
-                    and max(previous - n, 0) + 1 > rules.free_transfer_cap
-                )
-            )
-        if ft_overflow_pen > 0.0 and not free:
-            overflow_vars = [
-                v
-                for (previous, n), v in jvars.items()
-                if gw > 1
-                and not (rules.afcon_gw15_topup and gw == 15)
-                and max(previous - n, 0) + 1 > rules.free_transfer_cap
-            ]
-            if overflow_vars:
-                ft_gain -= ft_overflow_pen * total(overflow_vars)
-
-        objective = score - hit_hurdle * paid - ft_use_pen * ft_use
-        objective += ft_gain + 0.008 * bank[gw] - floor_penalty - bcover_penalty_expr - stack_penalty_expr - gk_cost
+        objective = score - hit_hurdle * paid
+        objective += 0.008 * bank[gw] - floor_penalty - bcover_penalty_expr - stack_penalty_expr - gk_cost
         week_objectives.append((decay_base ** (gw - state.deadline)) * objective)
 
+    week_objectives.append(native_ft_objective(model, weeks, rules, chip_by_gw, ft, joints, DEFAULT_LIVE_FT_OPTIONS, decay_base))
     model.setObjective(total(week_objectives), sense=highspy.ObjSense.kMaximize)
     asm_elapsed = round(time.perf_counter() - asm_t0, 6)
     handles = {
@@ -1651,7 +1621,7 @@ def _parity_solve_worker(
 
 def _parity_ckpt_path(cache_root: Path, config_id: str, gw: int, disable_pruning: bool) -> Path:
     tag = "unpruned" if disable_pruning else "pruned"
-    return cache_root / "parity_results" / f"{config_id}__gw{gw:02d}__{tag}.json"
+    return cache_root / "policy-g" / "parity_results" / f"{config_id}__gw{gw:02d}__{tag}.json"
 
 
 def run_pruning_parity_check(
@@ -1688,7 +1658,7 @@ def run_pruning_parity_check(
     )
 
     target_gws = {1, 8, 10, 12}
-    parity_states_path = cache_root / "parity_states.json"
+    parity_states_path = cache_root / "policy-g" / "parity_states.json"
     states_by_gw: dict[int, ReplayState] = {}
     if parity_states_path.is_file():
         raw_states = json.loads(parity_states_path.read_text(encoding="utf-8"))
@@ -1818,7 +1788,7 @@ def run_pruning_parity_check(
 
 
 def _traj_progress_path(cache_root: Path, config_id: str, season: str, cal_name: str) -> Path:
-    return cache_root / "traj_progress" / f"{config_id}__{season}__{cal_name}.json"
+    return cache_root / "policy-g" / "traj_progress" / f"{config_id}__{season}__{cal_name}.json"
 
 
 def run_trajectory(
@@ -1950,7 +1920,7 @@ def run_trajectory(
 
 
 def _checkpoint_path(cache_root: Path, config_id: str, season: str, cal_name: str) -> Path:
-    return cache_root / "results" / f"{config_id}__{season}__{cal_name}.json"
+    return cache_root / "policy-g" / "results" / f"{config_id}__{season}__{cal_name}.json"
 
 
 def _run_or_load_trajectory(
@@ -2276,7 +2246,7 @@ def select_stratified_panel(weekly_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _paired_checkpoint_path(cache_root: Path, config_id: str, season: str, gw: int) -> Path:
-    return cache_root / "paired_results" / f"{config_id}__{season}__gw{gw:02d}.json"
+    return cache_root / "policy-g" / "paired_results" / f"{config_id}__{season}__gw{gw:02d}.json"
 
 
 def _compute_hgw_realized_decayed(

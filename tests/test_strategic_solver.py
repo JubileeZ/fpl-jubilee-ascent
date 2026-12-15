@@ -622,26 +622,25 @@ def test_strategic_post_transfer_ft_valuation_and_roll_hurdle(tmp_path: Path) ->
         sol = solve_multi_period_fpl(prep_data(my_data, opts), opts)[0]
         return serialize_transfer_plan(sol, champion="test_model", horizon=horizon, next_gw=6, decay_base=0.85)
 
-    # (a) H=1 with 1 FT: marginal +0.8 xP upgrade (6.8 vs 6.0) rolls; +3.5 xP upgrade (9.5 vs 6.0 > 1.60+0.15=1.75) is bought
+    # (a) H=1 with 1 FT: marginal +0.8 xP upgrade (6.8 vs 6.0) rolls; +3.5 xP upgrade (9.5 vs 6.0 > 0.85*1.60=1.36) is bought
     plan_h1_marginal = _solve_scenario(gw6_16=6.8, gw7_16=6.0, horizon=1, ft=1)
     assert plan_h1_marginal["weeks"][0]["transfer_count"] == 0.0
 
     plan_h1_strong = _solve_scenario(gw6_16=9.5, gw7_16=6.0, horizon=1, ft=1)
     assert plan_h1_strong["weeks"][0]["transfer_count"] == 1.0
 
-    # (b) H=2 with 1 FT (delay1 = 0.15*(1.60+0.15) = 0.2625): +0.2 xP in GW6 rolls to GW7, whereas +0.8 xP buys in GW6 immediately
-    plan_h2_roll = _solve_scenario(gw6_16=6.2, gw7_16=10.0, horizon=2, ft=1)
-    assert plan_h2_roll["weeks"][0]["transfer_count"] == 0.0
-    assert plan_h2_roll["weeks"][1]["transfer_count"] == 1.0
+    # Equal terminal banks remove the old incentive to delay a positive upgrade.
+    plan_h2_small = _solve_scenario(gw6_16=6.2, gw7_16=10.0, horizon=2, ft=1)
+    assert plan_h2_small["weeks"][0]["transfer_count"] == 1.0
+    assert plan_h2_small["weeks"][1]["transfer_count"] == 0.0
 
     plan_h2_buy_now = _solve_scenario(gw6_16=6.8, gw7_16=10.0, horizon=2, ft=1)
     assert plan_h2_buy_now["weeks"][0]["transfer_count"] == 1.0
 
-    # (c) Horizon boundary (final week w=H) with 2 FTs: one strong upgrade (+4.0 xP) and one tiny upgrade (+0.6 xP)
-    # Solver must NOT dump both FTs at horizon end; it spends 1 FT (keeping post-transfer bank at 2 FTs)
+    # Either transfer date can deliver the same final lineup. Keep the second FT.
     plan_boundary = _solve_scenario(gw6_16=6.0, gw7_16=10.0, gw6_17=6.0, gw7_17=6.6, horizon=2, ft=1)
-    assert plan_boundary["weeks"][0]["transfer_count"] == 0.0
-    assert plan_boundary["weeks"][1]["transfer_count"] == 1.0
+    assert sum(week["transfer_count"] for week in plan_boundary["weeks"]) == 1.0
+    assert plan_boundary["weeks"][-1]["ft_after"] == 2.0
 
 
 def test_strategic_chip_weeks_preserve_ft_zero_hold_credit_and_refund_fh(tmp_path: Path) -> None:
@@ -729,7 +728,7 @@ def test_strategic_chip_weeks_preserve_ft_zero_hold_credit_and_refund_fh(tmp_pat
             opts.update(extra_opts)
         ft_overrides = {
             key: value for key, value in (extra_opts or {}).items()
-            if key in {"spare_ft_hold_weight", "ft_overflow_penalty"}
+            if key in {"ft_objective_mode", "spare_ft_hold_weight", "ft_overflow_penalty"}
         }
         opts = apply_live_scenario_arm(opts, ARM_STRATEGIC, horizon=2, ft_options=ft_overrides)
         my_data = build_my_data_from_parent_state(opts["parent_state"], processed)
@@ -807,6 +806,7 @@ def test_strategic_chip_weeks_preserve_ft_zero_hold_credit_and_refund_fh(tmp_pat
 
     # 4. 5-FT cap-overflow hold waiver & overflow penalty: ft=5->5 (0 transfers) gets zero hold credit and pays ft_overflow_penalty=0.50, whereas ft=4->5 gets explicit 0.15 * 2.50
     no_tr_extra = {
+        "ft_objective_mode": "legacy_diff",
         "vcap_weight": 0.0,
         "bench_weights": {"0": 0.0, "1": 0.0, "2": 0.0, "3": 0.0},
         "banned": [16],
