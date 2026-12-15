@@ -1,22 +1,6 @@
 {
   "fixtures": [
     {
-      "id": 144,
-      "code": 2645338,
-      "team_h": 8,
-      "team_h_score": null,
-      "team_a": 16,
-      "team_a_score": null,
-      "event": 15,
-      "finished": false,
-      "minutes": 0,
-      "provisional_start_time": false,
-      "kickoff_time": "2026-12-13T19:00:00Z",
-      "event_name": "Gameweek 15",
-      "is_home": true,
-      "difficulty": 3
-    },
-    {
       "id": 160,
       "code": 2645354,
       "team_h": 20,
@@ -94,7 +78,7 @@
       "kickoff_time": "2027-01-06T19:30:00Z",
       "event_name": "Gameweek 20",
       "is_home": true,
-      "difficulty": 4
+      "difficulty": 3
     },
     {
       "id": 207,
@@ -142,7 +126,7 @@
       "kickoff_time": "2027-01-31T14:00:00Z",
       "event_name": "Gameweek 23",
       "is_home": false,
-      "difficulty": 2
+      "difficulty": 3
     },
     {
       "id": 233,
@@ -190,7 +174,7 @@
       "kickoff_time": "2027-02-20T15:00:00Z",
       "event_name": "Gameweek 26",
       "is_home": false,
-      "difficulty": 4
+      "difficulty": 3
     },
     {
       "id": 263,
@@ -334,7 +318,7 @@
       "kickoff_time": "2027-05-08T14:00:00Z",
       "event_name": "Gameweek 35",
       "is_home": false,
-      "difficulty": 2
+      "difficulty": 3
     },
     {
       "id": 355,
@@ -987,6 +971,49 @@
       "selected": 29332,
       "transfers_in": 1938,
       "transfers_out": 2065
+    },
+    {
+      "element": 211,
+      "fixture": 144,
+      "opponent_team": 16,
+      "total_points": 3,
+      "was_home": true,
+      "kickoff_time": "2026-12-13T19:00:00Z",
+      "team_h_score": 2,
+      "team_a_score": 1,
+      "round": 15,
+      "modified": false,
+      "minutes": 85,
+      "goals_scored": 0,
+      "assists": 0,
+      "clean_sheets": 0,
+      "goals_conceded": 1,
+      "own_goals": 0,
+      "penalties_saved": 0,
+      "penalties_missed": 0,
+      "yellow_cards": 1,
+      "red_cards": 0,
+      "saves": 0,
+      "bonus": 0,
+      "bps": 12,
+      "influence": "20.6",
+      "creativity": "7.7",
+      "threat": "14.0",
+      "ict_index": "4.2",
+      "clearances_blocks_interceptions": 5,
+      "recoveries": 6,
+      "tackles": 1,
+      "defensive_contribution": 12,
+      "starts": 1,
+      "expected_goals": "0.09",
+      "expected_assists": "0.05",
+      "expected_goal_involvements": "0.14",
+      "expected_goals_conceded": "2.16",
+      "value": 55,
+      "transfers_balance": 24597,
+      "selected": 62107,
+      "transfers_in": 27443,
+      "transfers_out": 2846
     }
   ],
   "history_past": [
