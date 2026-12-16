@@ -18,19 +18,18 @@ Reference for Step 6 final presentation.
 - **Step 5 Subagent Audit & CSV-Hash Gate:** Report `PASS` or `CORRECTION_NEEDED`, cited findings, rev-1 `review_additions` (`solution_player` / `required_counterpart`), `csv_changed` boolean (`previous_compiled_digest` vs `compiled_digest`), and whether single `--rerun` solve executed or skipped via hash gate.
 
 ### 2. Transfer Ledger Summary Table
-Columns: `GW` · `Chip` · `FT Before` · `Used` · `FT Left` · `Hits` · `Move (Sell £m -> Buy £m, or Roll FT)` · `Bank After (£m)`.
-- Read `ft` (`FT Before`), `ft_used` (`Used`), `ft_after` (`FT Left`), and `transfer_count` directly from `data/solution.json` (`weeks[]`) — never reconstruct with mental arithmetic.
-- **Chip FT rules:**
-  - `FH`: `Used = 0`, `FT Left = FT Before` (never add `+1 FT`, never label `Roll FT`).
-  - `WC`: `Used = 0` (`{transfer_count} WC swaps` or individual buys/sells), `FT Left = FT Before` (never deduct FTs, never add `+1 FT`).
-  - `BB` / `TC`: Normal FT arithmetic (`ft_used = transfer_count`, `ft_after = min(5, max(1, ft - ft_used + 1))`).
+Columns include `GW` · `Chip` · `FT before moves` · `FT spent` · `FT left after moves` · `FT available next GW` · `Hits` · `Move` · `Bank after (£m)`.
+- Read `ft` and `ft_after` from `data/solution.json` (`weeks[]`) for the before-moves and next-GW allowances. `ft_after` already includes any next-GW accrual and cap.
+- Calculate `FT spent = min(ft, ft_used)` and `FT left after moves = ft - FT spent`. The solver's `ft_used` may include paid moves. Show paid hits from `hits`.
+- For Free Hit and Wildcard, display zero FT spent and preserve the before-moves balance in the after-moves column. Read the next-GW allowance from `ft_after`. Use the chip-specific move label and `transfer_count` for Wildcard swaps. Bench Boost and Triple Captain use the regular calculation.
+- Example with two free transfers and two moves without a chip. Show `2 before moves · 2 spent · 0 left after moves · 1 available next GW`.
 - Call out whether injured, suspended, or dropped squad members are held on bench or sold.
 
 ### 3. Every-Gameweek Transfer & Lineup Cards (`GW{start}`–`GW{end}`)
 One card per Gameweek across full horizon:
 - Header: `### GW{gw} — {lineup_xpts} xPts ({Starting Shape})` (+ active chip badge)
 - **Transfer:** `Sell {Player} (£{sell}m) -> Buy {Player} (£{buy}m)`, `Free Hit Squad (15 temporary picks)` on `FH`, `Wildcard Rebuild ({transfer_count} swaps)` on `WC`, or `Roll FT` (non-`FH`/non-`WC` 0-transfer weeks only)
-- **FT & Bank:** `{ft} before -> {ft_used} used -> {ft_after} FT left · Hits: {hits} · Bank: £{bank_before}m -> £{bank_after}m`
+- **FT & Bank** · Show FT before moves, FT spent, FT left after moves, and FT available in the named next Gameweek using the ledger rules above. Show hits and bank before and after.
 - **Captaincy:** `Captain: {Name} (C) ({xpts}) · Vice-Captain: {Name} (V) ({xpts})`
 - **Starting XI by position (`GK`, `DEF`, `MID`, `FWD`)** with `xPts` and `(C)`/`(V)` tags
 - **Ordered Bench (`GK`, `1`, `2`, `3`)** with `xPts`
