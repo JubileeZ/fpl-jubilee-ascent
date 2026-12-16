@@ -237,10 +237,19 @@ def audit_squad_minutes(
 
     planning_gws = list(range(int(target_gw), int(target_gw) + max(1, int(horizon))))
     ext_map: dict[tuple[int, int], float] = {}
+    ext_fix_lists: dict[tuple[int, int], list[float]] = {}
     csv_source = override_csv_path if override_csv_path and Path(override_csv_path).exists() else base_csv_path
     if csv_source is not None and Path(csv_source).exists():
         from features.builder import load_xmins_override
-        ext_map = load_xmins_override(csv_source, planning_gws)
+        raw_ext = load_xmins_override(csv_source, planning_gws)
+        for key, val in raw_ext.items():
+            if len(key) == 3:
+                ext_fix_lists.setdefault((int(key[0]), int(key[1])), []).append(float(val))
+            else:
+                ext_map[(int(key[0]), int(key[1]))] = float(val)
+        for pid_gw, vals in ext_fix_lists.items():
+            if len(vals) == 1 or max(vals) - min(vals) <= 1e-6:
+                ext_map[pid_gw] = float(sum(vals))
 
     risks: list[dict[str, Any]] = []
     for _, row in df_unflagged.iterrows():
@@ -251,7 +260,12 @@ def audit_squad_minutes(
         last_starts = pstat.get("last_gw_starts")
         avg_3 = pstat.get("last_3gw_avg_minutes")
 
-        ext_series = [ext_map[(pid, gw)] for gw in planning_gws if (pid, gw) in ext_map]
+        ext_series: list[float] = []
+        for gw in planning_gws:
+            if (pid, gw) in ext_map:
+                ext_series.append(ext_map[(pid, gw)])
+            elif (pid, gw) in ext_fix_lists:
+                ext_series.extend(ext_fix_lists[(pid, gw)])
         ext_target = ext_map.get((pid, int(target_gw)))
         min_ext = min(ext_series) if ext_series else None
         max_ext = max(ext_series) if ext_series else None
@@ -428,7 +442,13 @@ def synthesize_xmins_override(
     base_map: dict[tuple[int, int], float] = {}
     if base_csv_path is not None:
         from features.builder import load_xmins_override
-        base_map = load_xmins_override(base_csv_path, planning_gws)
+        from features.minutes_compiler import convert_fixture_minutes_to_gw_totals
+
+        raw_base = load_xmins_override(base_csv_path, planning_gws)
+        if raw_base and len(next(iter(raw_base))) == 3:
+            base_map = convert_fixture_minutes_to_gw_totals(raw_base)  # type: ignore[arg-type]
+        else:
+            base_map = raw_base  # type: ignore[assignment]
 
     internal_v2_map: dict[tuple[int, int], float] = {}
     hard_guard: dict[tuple[int, int], float] = {}
@@ -512,26 +532,114 @@ def synthesize_xmins_override(
     return dest
 
 
+def validate_legacy_targeted_overrides(
+    processed_dir: Path,
+    target_gw: int,
+    horizon: int,
+    targeted_map: Mapping[tuple[int, int], float],
+    *,
+    reference_date: date | None = None,
+) -> None:
+    """Guard deprecated `--set` / `--set-gw` against lifting protected 0m exclusions or splitting asymmetric DGWs."""
+    if not targeted_map:
+        return
+    players_path = processed_dir / "players.parquet"
+    fixtures_path = processed_dir / "fixtures.parquet"
+    if not players_path.exists():
+        return
+
+    df_players = pd.read_parquet(players_path).set_index("id")
+    hard_guard, _, _ = _build_broad_pool_shield_layers(
+        processed_dir, target_gw, horizon, reference_date=reference_date
+    )
+    dgw_counts: dict[tuple[int, int], int] = {}
+    if fixtures_path.exists():
+        df_fixtures = pd.read_parquet(fixtures_path)
+        planning_gws = list(range(int(target_gw), int(target_gw) + max(1, int(horizon))))
+        sub = df_fixtures[df_fixtures["gameweek_id"].isin(planning_gws)]
+        for _, fx in sub.iterrows():
+            gw = int(fx["gameweek_id"])
+            for col in ("home_club_id", "away_club_id"):
+                key = (int(fx[col]), gw)
+                dgw_counts[key] = dgw_counts.get(key, 0) + 1
+
+    for (pid, gw), val in targeted_map.items():
+        is_protected_zero = hard_guard.get((pid, gw)) == 0.0
+        if pid in df_players.index:
+            p_row = df_players.loc[pid]
+            cid = int(p_row.get("club_id", 0))
+            status = str(p_row.get("status", "a") or "a").lower()
+            raw_ch = p_row.get("chance_of_playing_next_round")
+            chance = 100.0 if raw_ch is None or pd.isna(raw_ch) else float(raw_ch)
+            if int(gw) == int(target_gw) and (status in {"i", "s", "u", "n"} or chance <= 0.0):
+                is_protected_zero = True
+            if dgw_counts.get((cid, int(gw)), 0) >= 2 and is_protected_zero:
+                raise ValueError(
+                    f"Legacy --set/--set-gw cannot target Double Gameweek GW{gw} for player_id={pid} "
+                    "with an excluded/protected fixture; use --evidence-file."
+                )
+        if is_protected_zero and float(val) > 0.0:
+            raise ValueError(
+                f"Legacy --set/--set-gw cannot lift protected 0.0m exclusion for player_id={pid} at GW{gw}; "
+                "use --evidence-file with verified Tier 1 clearance."
+            )
+
+
+def _load_override_trajectories(override_csv_path: Path | str | None) -> dict[int, dict[str, float]]:
+    if not override_csv_path or not Path(override_csv_path).exists():
+        return {}
+    df_ov = pd.read_csv(override_csv_path)
+    trajectories: dict[int, dict[str, float]] = {}
+    if {"gameweek_id", "fixture_id"}.issubset(df_ov.columns):
+        from features.builder import load_xmins_override
+
+        gws = sorted({int(g) for g in pd.to_numeric(df_ov["gameweek_id"], errors="coerce").dropna()})
+        raw_fix = load_xmins_override(override_csv_path, gws)
+        grouped: dict[tuple[int, int], list[tuple[int, float]]] = {}
+        for key, val in raw_fix.items():
+            if len(key) == 3:
+                grouped.setdefault((int(key[0]), int(key[1])), []).append((int(key[2]), float(val)))
+        for (pid, gw), pairs in grouped.items():
+            bucket = trajectories.setdefault(pid, {})
+            vals = [v for _fid, v in pairs]
+            if len(vals) > 1 and max(vals) - min(vals) > 1e-6:
+                for fid, v in sorted(pairs):
+                    bucket[f"{gw}_fix{fid}"] = round(v, 2)
+            else:
+                bucket[str(gw)] = round(sum(vals), 2)
+        return trajectories
+
+    id_col = "ID" if "ID" in df_ov.columns else ("id" if "id" in df_ov.columns else "player_id")
+    if id_col not in df_ov.columns:
+        return {}
+    for _, row in df_ov.iterrows():
+        pid_raw = row.get(id_col)
+        if pd.isna(pid_raw):
+            continue
+        pid = int(pid_raw)
+        bucket: dict[str, float] = {}
+        for col in df_ov.columns:
+            if col.endswith("_xMins"):
+                val = row[col]
+                if pd.notna(val) and val != "":
+                    try:
+                        bucket[col.replace("_xMins", "")] = float(val)
+                    except (ValueError, TypeError):
+                        pass
+        trajectories[pid] = bucket
+    return trajectories
+
+
 def _player_audit_info(
     pid: int,
     df_players: pd.DataFrame,
-    override_df: pd.DataFrame,
+    override_trajectories: Mapping[int, dict[str, float]],
     role: str,
 ) -> dict[str, Any]:
     if pid not in df_players.index:
         return {"id": pid, "web_name": f"Player {pid}", "role": role, "gameweeks": []}
     row = df_players.loc[pid]
-    mins_trajectory: dict[str, float] = {}
-    if not override_df.empty and pid in override_df.index:
-        o_row = override_df.loc[pid]
-        for col in o_row.index:
-            if col.endswith("_xMins"):
-                val = o_row[col]
-                if pd.notna(val) and val != "":
-                    try:
-                        mins_trajectory[col.replace("_xMins", "")] = float(val)
-                    except (ValueError, TypeError):
-                        pass
+    mins_trajectory = dict(override_trajectories.get(pid, {}))
 
     chance = row.get("chance_of_playing_next_round")
     return {
@@ -567,9 +675,7 @@ def audit_solution_players(
         raise FileNotFoundError(f"Missing {players_path}")
     df_players = pd.read_parquet(players_path).set_index("id")
 
-    override_df = pd.DataFrame()
-    if override_csv_path and Path(override_csv_path).exists():
-        override_df = pd.read_csv(override_csv_path).set_index("ID")
+    override_df = _load_override_trajectories(override_csv_path)
 
     buys_dict: dict[int, dict[str, Any]] = {}
     sells_dict: dict[int, dict[str, Any]] = {}

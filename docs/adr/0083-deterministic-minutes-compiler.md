@@ -1,6 +1,6 @@
 # Deterministic Minutes Compiler contract and Layer 2/3a boundary
 
-**Status** — Accepted design, 2026-12-16. [Decision ticket](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/356). Implementation pending ([Issue #357](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/357)).
+**Status** — Implemented, 2026-12-16 ([Issue #356](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/356), [Issue #357](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/357)). Implemented in `features/minutes_compiler.py`, `features/builder.py`, `features/injury_triage.py`, `commands/injury_triage.py`, and `tests/test_minutes_compiler.py`.
 
 ## Context
 

@@ -1,6 +1,6 @@
 # Planner availability evidence and fixture-specific hard DNP exceptions
 
-**Status** — Accepted design, 2026-12-16. [Decision ticket](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/354). Implementation pending.
+**Status** — Implemented, 2026-12-16 ([Issue #354](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/354), [Issue #357](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/357)). Implemented in `config/planner_source_registry.json`, `features/availability_evidence.py`, and `tests/test_availability_evidence.py`.
 
 ## Context
 
