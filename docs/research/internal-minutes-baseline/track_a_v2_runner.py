@@ -413,6 +413,7 @@ def evaluate_stage2_paired(
     baseline_arm: str,
     cache_root: Path = CACHE_ROOT,
     model_version_prefix: str = "track-a-v2",
+    workers: int | None = None,
 ) -> tuple[dict[str, Any], PairedCommonStateReport]:
     """Run ADR 0074 §2 1-GW Common-State Paired Decision Value vs ``baseline_arm``."""
     assert_historical_eval_season(season)
@@ -438,6 +439,7 @@ def evaluate_stage2_paired(
             lambda gw, _s: cand_wide[gw],
             outcomes_by_gw,
             chip_calendar=cast(Any, calendar),
+            workers=workers,
             horizon=DEFAULT_HORIZON,
             last_gw=38,
             cache_dir=season_dir / "paired_checkpoints" / f"{baseline_arm}__vs__{arm}",
