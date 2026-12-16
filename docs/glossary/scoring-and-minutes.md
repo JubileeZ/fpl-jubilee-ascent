@@ -213,8 +213,8 @@ Opt-in Layer 2 ablation that trims surplus above 900 outfield minutes per Club F
 _Avoid_: Upward `M4` `890m` club inflation, hard 11-start conservation (`pos_cap_*`), enabling without Q1 Dual-Win proof
 
 **Targeted Availability Override**:
-Sparse player-gameweek minute trajectory for injury recovery ramps or tactical rotation. Top cascade precedence; scales native participation states ($p_{\text{start}}, p_{\text{sub}}, p_{\text{dnp}}, \text{xmins\_if\_start}, p_{60}$) via `scale_states_to_target` (fallback `target_to_states` when native minutes $< 5.0$).
-_Avoid_: Manual points editing, flat 90-minute return assumptions, modifying core model scoring rates
+Sparse player-fixture (or symmetric player-gameweek) minute trajectory for injury recovery ramps or tactical rotation; asymmetric Double Gameweeks require fixture-specific grain. Top cascade precedence; scales native participation states ($p_{\text{start}}, p_{\text{sub}}, p_{\text{dnp}}, \text{xmins\_if\_start}, p_{60}$) via `scale_states_to_target` (fallback `target_to_states` when native minutes $< 5.0$).
+_Avoid_: Manual points editing, flat 90-minute return assumptions, modifying core model scoring rates, splitting asymmetric Double Gameweeks into shared Gameweek totals
 
 **Availability Evidence Receipt**:
 Record of every reviewed Player’s dated, source-backed observations and resulting classification across availability and selection. Review outcomes distinguish resolved findings, no change, and unresolved evidence.

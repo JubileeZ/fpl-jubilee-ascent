@@ -4,7 +4,7 @@ Active work and deferred decisions only. Shipped system truth → [current-state
 
 ## Active work
 
-- **Transfer Planner minutes continuity & deterministic override revamp.** [Wayfinder map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/353) · [Availability Evidence Receipt contract](docs/adr/0082-planner-availability-evidence.md) accepted, implementation pending. [Dated Shield verdict](docs/research/internal-minutes-baseline/continuity.md) retains Layer 2 defaults. Next [Lock Deterministic Minutes Compiler formulas, BGW/DGW scaling, and Layer 2 vs Layer 3a boundary](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/356).
+- **Transfer Planner minutes continuity & deterministic override revamp.** [Wayfinder map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/353) · [Availability Evidence Receipt contract](docs/adr/0082-planner-availability-evidence.md) and [Deterministic Minutes Compiler contract](docs/adr/0083-deterministic-minutes-compiler.md) accepted, implementation pending. [Dated Shield verdict](docs/research/internal-minutes-baseline/continuity.md) retains Layer 2 defaults. Next [Implement Layer 2 Shield fixes, Deterministic Minutes Compiler, and curve-invariant test suite](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/357).
 - **2026-27 shadow capture & next-gen candidate search vs `glm_def_l10_sup_k8`.** Dynamic live `collect` captures second-half `2026-27` shadow receipts and auto-rolls into `2027-28 GW1` strict `ADR 0070` confirmation ([ADR 0078](docs/adr/0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md), [ADR 0080](docs/adr/0080-champion-glm-def-l10-sup-k8.md)); Layer 1/2/3 candidate search targets `2027-28 GW1` finalist freezing.
 
 ## Deferred work

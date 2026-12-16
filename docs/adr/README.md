@@ -32,14 +32,15 @@ Evaluation rules → [Eval Canon](../research/EVAL-CANON.md) · System truth →
 
 ## Evaluation, Minutes & Promotion
 
-- [ADR 0082](0082-planner-availability-evidence.md) — Planner availability evidence and fixture-specific hard DNP exceptions.
-- [ADR 0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md) — 2026-27 transitional PR gate & continuous live capture.
+- [ADR 0083](0083-deterministic-minutes-compiler.md) — Deterministic Minutes Compiler & Layer 2/3a boundary.
+- [ADR 0082](0082-planner-availability-evidence.md) — Planner availability evidence & hard DNP exceptions.
+- [ADR 0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md) — 2026-27 transitional PR gate & live capture.
 - [ADR 0076](0076-s2-two-path-non-inferiority-and-forecast-fidelity-gate.md) — Layer 1 `S-2` two-path Historical Filter.
 - [ADR 0075](0075-bundle-pool-admission-and-subset-selection.md) — Bundle Pool admission & subset selection.
-- [ADR 0074](0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md) — Evaluation reform, `[35m, 65m]` Risk Ramp & tiered guards.
+- [ADR 0074](0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md) — Evaluation reform, `[35m, 65m]` Risk Ramp & guards.
 - [ADR 0073](0073-internal-minutes-baseline-v2-and-causal-availability-history.md) — Internal Minutes Baseline v2 & Causal Availability History.
 - [ADR 0071](0071-certified-solver-budget-and-milp-qualification-calibration.md) — Certified `600s` solver budget.
-- [ADR 0070](0070-weekly-planner-selection-and-champion-adoption.md) — Weekly planner selection & Champion adoption ([ADR 0077](0077-champion-adoption-gate9-pilot-attestation.md)).
+- [ADR 0070](0070-weekly-planner-selection-and-champion-adoption.md) — Weekly planner selection & adoption ([ADR 0077](0077-champion-adoption-gate9-pilot-attestation.md)).
 - [ADR 0069](0069-annual-rolling-validation-and-dual-tier-promotion.md) — Annual rolling validation & Dual-Tier promotion.
 - [ADR 0068](0068-two-axis-pre-execution-candidate-review.md) — Two-axis pre-execution candidate review.
 - [ADR 0066](0066-backtesting-and-promotion-foundation.md) — Backtesting & promotion foundation.
