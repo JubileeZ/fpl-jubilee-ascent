@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Availability Evidence Receipt v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "season",
+    "target_gw",
+    "horizon",
+    "evaluated_at",
+    "deadline_at",
+    "source_policy_version",
+    "resolver_version",
+    "snapshots",
+    "revision",
+    "parent_digest",
+    "reviewed_player_ids",
+    "reviews",
+    "observations",
+    "rejections",
+    "resolutions",
+    "input_digest",
+    "evidence_digest",
+    "resolution_digest"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "season": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$"},
+    "target_gw": {"type": "integer", "minimum": 1, "maximum": 38},
+    "horizon": {"type": "integer", "minimum": 1, "maximum": 38},
+    "evaluated_at": {"$ref": "#/$defs/timestamp"},
+    "deadline_at": {"$ref": "#/$defs/timestamp"},
+    "source_policy_version": {"type": "string", "minLength": 1},
+    "resolver_version": {"type": "string", "minLength": 1},
+    "snapshots": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fixtures", "availability", "review_list", "source_policy", "role_history"],
+      "properties": {
+        "fixtures": {"$ref": "#/$defs/digest"},
+        "availability": {"$ref": "#/$defs/digest"},
+        "review_list": {"$ref": "#/$defs/digest"},
+        "source_policy": {"$ref": "#/$defs/digest"},
+        "role_history": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "revision": {"enum": [0,1]},
+    "parent_digest": {"anyOf": [{"$ref": "#/$defs/digest"},{"type": "null"}]},
+    "reviewed_player_ids": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1, "uniqueItems": true},
+    "reviews": {"type": "array", "items": {"$ref": "#/$defs/review"}, "minItems": 1, "uniqueItems": true},
+    "observations": {"type": "array", "items": {"$ref": "#/$defs/observation"}, "minItems": 0, "uniqueItems": true},
+    "rejections": {"type": "array", "items": {"$ref": "#/$defs/rejection"}, "minItems": 0, "uniqueItems": true},
+    "resolutions": {"type": "array", "items": {"$ref": "#/$defs/resolution"}, "minItems": 0, "uniqueItems": true},
+    "input_digest": {"$ref": "#/$defs/digest"},
+    "evidence_digest": {"$ref": "#/$defs/digest"},
+    "resolution_digest": {"$ref": "#/$defs/digest"}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,6})?Z$"
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["player_id", "search", "outcome", "reason_codes", "added_for"],
+      "properties": {
+        "player_id": {"type": "integer", "minimum": 1},
+        "search": {"enum": ["complete", "incomplete", "failed"]},
+        "outcome": {"enum": ["resolved", "no_change", "unresolved"]},
+        "reason_codes": {"type": "array", "items": {"$ref": "#/$defs/reason"}, "minItems": 1, "uniqueItems": true},
+        "added_for": {"enum": ["initial", "solution_player", "required_counterpart"]}
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "earliest", "latest", "event_id"],
+      "properties": {
+        "kind": {"enum": ["exact", "estimate", "interval", "event", "unknown"]},
+        "earliest": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+        "latest": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+        "event_id": {"anyOf": [{"type": "string", "minLength": 1},{"type": "null"}]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"enum": ["exact", "estimate", "interval"]}}},
+          "then": {
+            "properties": {"earliest": {"type": "string"}, "latest": {"type": "string"}, "event_id": {"type": "null"}}
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"enum": ["event"]}}},
+          "then": {
+            "properties": {"event_id": {"type": "string"}, "earliest": {"type": "null"}, "latest": {"type": "null"}}
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"enum": ["unknown"]}}},
+          "then": {
+            "properties": {"event_id": {"type": "null"}, "earliest": {"type": "null"}, "latest": {"type": "null"}}
+          }
+        }
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "player_id",
+        "source_id",
+        "source_url",
+        "origin_id",
+        "published_at",
+        "stated_at",
+        "fixture_ids",
+        "claim",
+        "certainty",
+        "return_window",
+        "excerpt",
+        "absence_reason",
+        "scope",
+        "dimension"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "player_id": {"type": "integer", "minimum": 1},
+        "source_id": {"type": "string", "minLength": 1},
+        "source_url": {"type": "string", "format": "uri", "pattern": "^https://[^\\s/?#]+(?:[/?#]\\S*)?$"},
+        "origin_id": {"type": "string", "minLength": 1},
+        "published_at": {"$ref": "#/$defs/timestamp"},
+        "stated_at": {"anyOf": [{"$ref": "#/$defs/timestamp"},{"type": "null"}]},
+        "fixture_ids": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 0, "uniqueItems": true},
+        "claim": {
+          "enum": [
+            "fixture_ruled_out",
+            "absence_expected",
+            "return_timeline",
+            "training_individual",
+            "training_group",
+            "training_full",
+            "training_unspecified",
+            "not_ready",
+            "available_for_selection",
+            "workload_restricted",
+            "fully_fit",
+            "assessment_pending",
+            "chance_25",
+            "chance_50",
+            "chance_75",
+            "start_ready",
+            "start_confirmed",
+            "start_expected",
+            "rotation_risk",
+            "bench_confirmed",
+            "role_lost",
+            "suspended",
+            "ineligible",
+            "restriction_lifted",
+            "ambiguous",
+            "availability_possible"
+          ]
+        },
+        "certainty": {"enum": ["confirmed", "expected", "possible"]},
+        "return_window": {"anyOf": [{"$ref": "#/$defs/window"},{"type": "null"}]},
+        "excerpt": {"type": "string", "minLength": 1},
+        "absence_reason": {"anyOf": [{"$ref": "#/$defs/absence_reason"},{"type": "null"}]},
+        "scope": {"enum": ["named", "next", "continuing"]},
+        "dimension": {"enum": ["availability", "selection", "both"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"claim": {"enum": ["start_confirmed", "bench_confirmed", "fixture_ruled_out"]}}},
+          "then": {"properties": {"certainty": {"const": "confirmed"}, "fixture_ids": {"minItems": 1}}}
+        },
+        {
+          "if": {"properties": {"claim": {"enum": ["return_timeline"]}}},
+          "then": {"properties": {"return_window": {"type": "object"}}}
+        },
+        {
+          "if": {"properties": {"scope": {"enum": ["continuing"]}}},
+          "then": {"properties": {"fixture_ids": {"maxItems": 0}}}
+        },
+        {
+          "if": {"properties": {"scope": {"enum": ["next"]}}},
+          "then": {"properties": {"fixture_ids": {"minItems": 1, "maxItems": 1}}}
+        },
+        {
+          "if": {"properties": {"scope": {"enum": ["named"]}}},
+          "then": {"properties": {"fixture_ids": {"minItems": 1}}}
+        },
+        {
+          "if": {"properties": {"claim": {"enum": ["fixture_ruled_out", "not_ready", "absence_expected"]}}},
+          "then": {"properties": {"absence_reason": {"type": "string"}}}
+        },
+        {
+          "if": {"properties": {"claim": {"enum": ["suspended"]}}},
+          "then": {"properties": {"absence_reason": {"const": "suspension"}}}
+        },
+        {
+          "if": {"properties": {"claim": {"enum": ["ineligible"]}}},
+          "then": {"properties": {"absence_reason": {"const": "ineligible"}}}
+        }
+      ]
+    },
+    "rejection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "player_id", "raw_digest", "reason", "dimension", "fixture_ids"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "player_id": {"anyOf": [{"type": "integer", "minimum": 1},{"type": "null"}]},
+        "raw_digest": {"$ref": "#/$defs/digest"},
+        "reason": {
+          "enum": [
+            "invalid_source",
+            "invalid_time",
+            "invalid_identity",
+            "invalid_claim",
+            "invalid_scope",
+            "invalid_format"
+          ]
+        },
+        "dimension": {"enum": ["availability", "selection", "both", "unbound"]},
+        "fixture_ids": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 0, "uniqueItems": true}
+      }
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "player_id",
+        "gameweek_id",
+        "fixture_id",
+        "availability",
+        "selection",
+        "outcome",
+        "return_window",
+        "supporting_ids",
+        "rejected_ids",
+        "reason_codes",
+        "hard_dnp_exception",
+        "absence_reason"
+      ],
+      "properties": {
+        "player_id": {"type": "integer", "minimum": 1},
+        "gameweek_id": {"type": "integer", "minimum": 1, "maximum": 38},
+        "fixture_id": {"type": "integer", "minimum": 1},
+        "availability": {
+          "enum": [
+            "unchanged",
+            "ruled_out_until",
+            "ruled_out_unknown",
+            "absence_expected",
+            "training_not_ready",
+            "comeback_managed",
+            "comeback_ready",
+            "minor_doubt_25",
+            "minor_doubt_50",
+            "minor_doubt_75",
+            "doubt_unspecified",
+            "available",
+            "unresolved"
+          ]
+        },
+        "selection": {
+          "enum": [
+            "starter_confirmed",
+            "starter_plausible",
+            "rotation_risk",
+            "bench_confirmed",
+            "tactical_dropped",
+            "unchanged",
+            "unresolved"
+          ]
+        },
+        "outcome": {"enum": ["resolved", "no_change", "unresolved"]},
+        "return_window": {"anyOf": [{"$ref": "#/$defs/window"},{"type": "null"}]},
+        "supporting_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 0, "uniqueItems": true},
+        "rejected_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 0, "uniqueItems": true},
+        "reason_codes": {"type": "array", "items": {"$ref": "#/$defs/reason"}, "minItems": 1, "uniqueItems": true},
+        "hard_dnp_exception": {"type": "array", "items": {"enum": ["injury_clearance", "authority_clearance"]}, "uniqueItems": true},
+        "absence_reason": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/absence_reason"}}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"hard_dnp_exception": {"minItems": 1}}},
+          "then": {"properties": {"supporting_ids": {"minItems": 1}}}
+        },
+        {
+          "if": {"properties": {"outcome": {"enum": ["no_change"]}}},
+          "then": {"properties": {"availability": {"const": "unchanged"}, "selection": {"const": "unchanged"}}}
+        }
+      ]
+    },
+    "reason": {
+      "enum": [
+        "no_signal",
+        "direct_evidence",
+        "training_only",
+        "estimated_return",
+        "boundary_reached",
+        "role_history",
+        "corroborated",
+        "injury_cover",
+        "expired",
+        "conflict",
+        "ambiguous",
+        "insufficient",
+        "search_failed",
+        "superseded",
+        "lower_tier",
+        "duplicate_origin",
+        "protected_dnp",
+        "clearance",
+        "blank",
+        "no_admissible_evidence",
+        "incomplete_search",
+        "later_setback",
+        "selection_conflict",
+        "continuing_restriction",
+        "fixture_priority",
+        "tactical_rest"
+      ]
+    },
+    "absence_reason": {
+      "enum": ["injury", "illness", "suspension", "ineligible", "tactical_rest", "personal", "other", "unknown"]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"revision": {"enum": [0]}}},
+      "then": {"properties": {"parent_digest": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"revision": {"enum": [1]}}},
+      "then": {"properties": {"parent_digest": {"type": "string"}}}
+    }
+  ]
+}
