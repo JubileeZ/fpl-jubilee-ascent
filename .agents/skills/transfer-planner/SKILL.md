@@ -6,9 +6,9 @@ disable-model-invocation: true
 
 # Transfer Planner
 
-Plan optimal transfers and starting lineups across upcoming Gameweeks via Mixed-Integer Linear Programming (MILP) on the three-tier **Minutes Cascade**: Layer 1 (`resolve_weekly_planner_model`) → Layer 2 (external xMins CSV if supplied in prompt, else **Internal Minutes Baseline** `SP_Soft_Shield_M1`) → Layer 3 (**Broad Pool Shield** + evidence-backed **Targeted Availability Overrides**).
+Plan optimal transfers and starting lineups across upcoming Gameweeks via Mixed-Integer Linear Programming (MILP) on three-tier **Minutes Cascade**: Layer 1 (`resolve_weekly_planner_model`) → Layer 2 (external xMins CSV if supplied in prompt, else **Internal Minutes Baseline** `SP_Soft_Shield_M1`) → Layer 3a (`Availability Evidence Receipt` + `Deterministic Minutes Compiler` producing fixture-grained overrides). Preserve `commands.dashboard` isolation (`ADR 0072`); never auto-load planner receipts or override CSVs in dashboard.
 
-**Operating Rule — Default-and-Go:** Resolve defaults automatically and execute Steps 1–6 end-to-end without asking permission. Pause **only** when a Conflict or Stop Gate triggers.
+**Operating Rule — Default-and-Go:** Resolve defaults automatically and execute Steps 1–6 end-to-end without asking permission. Pause **only** when Conflict or Stop Gate triggers.
 
 ## Defaults
 
@@ -18,16 +18,16 @@ Plan optimal transfers and starting lineups across upcoming Gameweeks via Mixed-
 | `Transfer Plan Horizon` | `10` GWs (`GW{start}`–`GW{min(start+9, 38)}`) | Recommended `<= 12` GWs at `gap=0.0`; hard cap `19` / `GW38` |
 | Solver Arm | `strategic` (`--arm strategic`) | Run `uv run python -m commands.solve --help` for flags & ADR 0081 `F3` controls |
 | Solver Gap | `0.0` (exact proof) | Use `--gap 0.002` only when user selects `13–19` GWs |
-| Minutes Layer 2 | External CSV if path in prompt; else `SP_Soft_Shield_M1` | Never prompt to ask whether an external CSV exists |
+| Minutes Layer 2 | External CSV if path in prompt; else `SP_Soft_Shield_M1` | Never prompt to ask whether external CSV exists |
 | Booked Chips | None | Honor explicit prompt flags (`--use-wc`, `--use-fh`, `--use-bb`, `--use-tc`) |
 
 ## Conflict & Stop Gates
 
-Stop and ask the user **only** when any condition below holds; never run above presetup caps:
+Stop and ask user **only** when condition below holds; never run above presetup caps:
 
 | Trigger | Action |
 |---|---|
-| `horizon > 19` or end GW `> 38` | Refuse run above presetup caps (`MAX_PLANNING_HORIZON = 19`, `GW38`); ask user to pick a horizon within cap |
+| `horizon > 19` or end GW `> 38` | Refuse run above presetup caps (`MAX_PLANNING_HORIZON = 19`, `GW38`); ask user to pick horizon within cap |
 | Booked chip or requested GW outside active 10-GW horizon (e.g., `GW16–25` default vs `WC26`) | Pause; report required horizon + presetup limits (`<=12` GWs at `gap=0.0`, `13–19` GWs with `--gap 0.002`, hard cap `19` / `GW38`); ask which horizon/gap to run |
 | Explicit `13 <= horizon <= 19` with no `--gap` given | Pause; ask whether to run `--gap 0.002` or shorten to `<=12` GWs at `gap=0.0` |
 | Unavailable, duplicate, or same-GW chip conflict | Pause; report `user_chips.parquet` availability (`Chip Set 1` GW1–19 vs `Chip Set 2` GW20–38) |
@@ -39,22 +39,33 @@ Stop and ask the user **only** when any condition below holds; never run above p
 
 ### Step 1 — Live Sync & Conflict Check
 Run `uv run python -m commands.refresh_data [--entry-id <id>]`.
-- If auth fails (or user passed an Entry ID or 15-player squad directly in prompt), follow [squad-fallback.md](squad-fallback.md).
+- If auth fails (or user passed Entry ID or 15-player squad directly in prompt), follow [squad-fallback.md](squad-fallback.md).
 - Inspect `gameweeks.parquet`, `user_picks.parquet`, `user_state.parquet`, `user_chips.parquet`, and `resolve_weekly_planner_model()`.
-- **Done when:** `target_gw`, User Squad, and model preflight are loaded and zero Conflict & Stop Gates trigger.
+- **Done when:** `target_gw`, User Squad, and model preflight loaded and zero Conflict & Stop Gates trigger.
 
 ### Step 2 — Minutes Layering (Layers 1 & 2)
-- **External CSV in prompt:** Validate `ID` and `{target_gw}_xMins` (or `{target_gw}_mins`). Archive a timestamped copy to gitignored `data/external/solio/<season>/gw{target_gw:02d}_{YYYY-MM-DDTHHMM}.csv` (skip if identical SHA-256 exists; never place in `data/archive/` or commit).
+- **External CSV in prompt:** Validate `ID` and `{target_gw}_xMins` (or `{target_gw}_mins`). Archive timestamped copy to gitignored `data/external/solio/<season>/gw{target_gw:02d}_{YYYY-MM-DDTHHMM}.csv` (skip if identical SHA-256 exists; never place in `data/archive/` or commit).
 - **No CSV in prompt:** Proceed silently with `Internal Minutes Baseline` (`SP_Soft_Shield_M1`).
-- **Done when:** Layer 2 source is validated (and archived if external).
+- **Done when:** Layer 2 source validated (and archived if external).
 
-### Step 3 — Layer 3 Minutes Guard & Market Review
-Read [minutes-review.md](minutes-review.md) before running triage.
-1. Run `uv run python -m commands.injury_triage --target_gw <gw> --horizon <h> [--base-csv <path>] --json`.
-2. Scan Premier League club news/lineups ahead of `GW{target_gw}`; write dated HTTPS leads to `.tmp/agent/role_evidence.json` when applicable, else omit `--role-evidence`.
-3. Run `uv run python -m commands.transfer_scouting --target-gw <gw> --horizon <h> [--base-csv <path>] [--role-evidence .tmp/agent/role_evidence.json]` (omit `--model` so scouting uses Confirmed Champion).
-4. Auto-apply **Broad Pool Shield** plus only overrides meeting [minutes-review.md](minutes-review.md) criteria (`--set` / `--set-gw`) into `data/planner/xmins_override.csv`; mark ambiguous cases `unresolved`.
-- **Done when:** `data/planner/xmins_override.csv` is written with Shield + verified overrides.
+### Step 3 — Bounded Review, Receipt Emission & Deterministic Compilation
+Read [minutes-review.md](minutes-review.md) before starting review.
+1. Generate bounded deterministic shortlist:
+   - `uv run python -m commands.injury_triage --target_gw <gw> --horizon <h> [--base-csv <path>] --json`
+   - `uv run python -m commands.transfer_scouting --target-gw <gw> --horizon <h> [--base-csv <path>]` (omit `--model` so scouting uses Confirmed Champion).
+2. Research **only** bounded shortlist (`squad_flagged`, `squad_rotation_risk`, `market_flagged_by_tier`, and `transfer_scouting` `candidate` players, plus `required_counterpart` clubmates on paired role shifts) using approved sources in `config/planner_source_registry.json`.
+3. Write `.tmp/agent/observations_gw{gw}.json` containing `review_list` (per-player `search` state) and closed-enum `observations` per [minutes-review.md](minutes-review.md) — **record factual claims and dates only; output zero numeric minute estimates or override CSV edits**.
+4. Assemble `data/planner/evidence_gw{gw}.json` and compile fixture-grained `data/planner/xmins_override.csv` exclusively via `Deterministic Minutes Compiler`:
+   ```bash
+   uv run python -m commands.injury_triage \
+     --target_gw <gw> --horizon <h> [--base-csv <path>] \
+     --observations-file .tmp/agent/observations_gw{gw}.json \
+     --emit-evidence data/planner/evidence_gw{gw}.json \
+     --output data/planner/xmins_override.csv \
+     --json
+   ```
+   Use `--evidence-file` for deterministic replays without extra `role_history`; omit legacy `--set` and `--set-gw`. If receipt assembly fails and cannot be repaired before deadline, run `commands.injury_triage` without `--observations-file` for `broad_pool_shield_fallback` and label fallback in report.
+- **Done when:** `data/planner/evidence_gw{gw}.json` validates, fixture-grained `data/planner/xmins_override.csv` exists with recorded `compiled_digest`, and `.tmp/agent/observations_gw{gw}.json` holds closed-enum facts only.
 
 ### Step 4 — Solve MILP
 Run:
@@ -66,22 +77,44 @@ uv run python -m commands.solve \
   [--use-wc <gw>] [--use-fh <gw>] [--use-bb <gw>] [--use-tc <gw>] \
   [--scenarios] --force
 ```
-Omit `--rerun` on the initial solve.
+Omit `--rerun` on initial solve.
 - **Done when:** `data/solution.json` exists for `GW{gw}..GW{end}` with exit code `0`.
 
-### Step 5 — Post-Solve Subagent Audit (Max 1 Rerun)
+### Step 5 — Additive, CSV-Hash-Gated Post-Solve Audit (Max 1 Rerun)
 1. Extract manifest: `uv run python -m commands.injury_triage --audit-solution data/solution.json --output data/planner/xmins_override.csv --json`.
-2. Dispatch `self` subagent (`Role: Solution Curve Verifier`) to web-verify `transfers_in`, `free_hit_picks`, `held_flagged`, `held_rotation_risk`, and notable `transfers_out`, returning JSON `{"status": "PASS" | "CORRECTION_NEEDED", "explanation": "...", "corrections": {"<pid>": [...]}}`.
-3. If `CORRECTION_NEEDED`, re-synthesize `data/planner/xmins_override.csv` with `corrections` and run **one** final `commands.solve` passing `--rerun --force` (preserving `meta.reviewed_base_model`).
-- **Done when:** Subagent verdict is `PASS`, or 1 correction rerun completed.
+2. Dispatch `self` subagent (`Role: Solution Curve Verifier`) to web-verify `transfers_in`, `free_hit_picks`, `held_flagged`, `held_rotation_risk`, and notable `transfers_out` using approved `config/planner_source_registry.json` sources, returning closed-enum JSON only (**never raw minute arrays**):
+   ```json
+   {
+     "status": "PASS | CORRECTION_NEEDED",
+     "explanation": "...",
+     "review_additions": [{"player_id": 123, "search": "complete", "added_for": "solution_player"}],
+     "observations": []
+   }
+   ```
+   `review_additions` carries **only** newly surfaced `solution_player` or `required_counterpart` players not in rev-0 (`[]` when appending observations solely for existing rev-0 players; rev-0 reviews stay immutable).
+3. If `CORRECTION_NEEDED`:
+   - Copy rev-0 receipt to `.tmp/agent/evidence_gw{gw}_rev0.json`.
+   - Write `.tmp/agent/observations_gw{gw}_rev1.json` with `"evaluated_at"`, `"review_list": <review_additions>`, and new `"observations"` (fresh unique `id`s; preserve rev-0 `role_history` if any).
+   - Compile append-only revision-1 receipt + fixture CSV:
+     ```bash
+     uv run python -m commands.injury_triage \
+       --target_gw <gw> --horizon <h> [--base-csv <path>] \
+       --observations-file .tmp/agent/observations_gw{gw}_rev1.json \
+       --parent-evidence-file .tmp/agent/evidence_gw{gw}_rev0.json \
+       --emit-evidence data/planner/evidence_gw{gw}.json \
+       --output data/planner/xmins_override.csv \
+       --json
+     ```
+   - **CSV-hash gate:** Run **one** final `commands.solve` passing `--rerun --force` (preserving `meta.reviewed_base_model`) **only** when compiler JSON reports `"csv_changed": true`. When `"csv_changed": false`, skip rerun and retain `data/solution.json`.
+- **Done when:** Subagent verdict is `PASS`, revision-1 compilation yields `"csv_changed": false`, or 1 revision-1 rerun completed.
 
 ### Step 6 — Deliver Report & Cleanup
 Read [report-format.md](report-format.md).
-- Project final post-cascade `ProjectionContract`, build self-contained HTML in `data/planner/`, and verify it opens with working GW selector and complete rows.
-- Delete temporary `.tmp/agent/` scratch files before final response.
+- Project final post-cascade `ProjectionContract`, build self-contained HTML in `data/planner/`, and verify it opens with working GW selector, receipt provenance cards, fixture-grained DGW cells, and complete rows.
+- Keep `data/planner/evidence_gw{gw}.json` and `data/planner/xmins_override.csv` strictly local/gitignored (never commit or sync across devices); delete `.tmp/agent/` scratch files before final response.
 - **Done when:** Report delivered per client mode (`report-format.md`) and `.tmp/agent/` cleaned.
 
 ## References (Load on Demand)
 - [squad-fallback.md](squad-fallback.md) — No-credentials Entry ID / manual 15-player squad resolution (load only when `refresh_data` auth fails or squad passed manually).
-- [minutes-review.md](minutes-review.md) — Layer 3 evidence rules, `transfer_scouting` queue, role-evidence schema, and `--shadow` mode.
-- [report-format.md](report-format.md) — 6-section output contract, HTML/CLI delivery, and projection table columns.
+- [minutes-review.md](minutes-review.md) — Bounded shortlist, source-tier rubric, closed fact-state observation format, Deterministic Minutes Compiler rules, and `--shadow` mode.
+- [report-format.md](report-format.md) — 6-section output contract, receipt/provenance tables, HTML/CLI delivery, and projection columns.
