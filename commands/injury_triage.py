@@ -7,22 +7,28 @@ import json
 import logging
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 import pandas as pd
 
-from features.builder import resolve_operational_processed_dir
+from features.builder import load_xmins_override, resolve_operational_processed_dir
 from features.injury_triage import (
     build_broad_pool_shield,
     select_scouting_targets,
     synthesize_xmins_override,
+    validate_legacy_targeted_overrides,
 )
 from solver.utils import DEFAULT_PLANNING_HORIZON
 
 logger = logging.getLogger(__name__)
 
 
-def _compute_native_mins_map(proc: Path, target_gw: int, horizon: int) -> dict[tuple[int, int], float] | None:
-    """Project Model Champion native GW xMins for Soft Shield & Internal Baseline scaling."""
+def _compute_native_fixture_mins_map(
+    proc: Path,
+    target_gw: int,
+    horizon: int,
+) -> dict[tuple[int, int, int], float] | None:
+    """Project Model Champion native per-fixture xMins for Deterministic Compiler & Shield scaling."""
     required = ("clubs.parquet", "gameweeks.parquet", "player_performances.parquet")
     if not all((proc / fname).exists() for fname in required):
         return None
@@ -33,14 +39,32 @@ def _compute_native_mins_map(proc: Path, target_gw: int, horizon: int) -> dict[t
         feat = build_features(proc, target_gw, horizon=horizon)
         model = get_model(resolve_model_or_champion("champion"))
         hist = load_fit_history(proc, target_gw)
-        if hist is not None and hasattr(model, "fit"):
-            model.fit(hist)
+        fit_fn = getattr(model, "fit", None)
+        if hist is not None and callable(fit_fn):
+            fit_fn(hist)
         preds = model.predict(feat, horizon)
-        agg = preds.groupby(["player_id", "gameweek_id"])["projected_minutes"].sum()
-        return {(int(pid), int(gw)): float(val) for (pid, gw), val in agg.items()}
+        out: dict[tuple[int, int, int], float] = {}
+        for row in preds.to_dict("records"):
+            fid = int(cast(Any, row["fixture_id"]))
+            if fid > 0:
+                out[(int(cast(Any, row["player_id"])), int(cast(Any, row["gameweek_id"])), fid)] = float(
+                    cast(Any, row["projected_minutes"])
+                )
+        return out
     except Exception as exc:  # pragma: no cover - defensive fallback for incomplete dirs
         logger.warning("Native Champion projection failed during triage (%s); using healthy baseline fallback.", exc)
         return None
+
+
+def _compute_native_mins_map(proc: Path, target_gw: int, horizon: int) -> dict[tuple[int, int], float] | None:
+    """Project Model Champion native GW xMins for Soft Shield & Internal Baseline scaling."""
+    fix_map = _compute_native_fixture_mins_map(proc, target_gw, horizon)
+    if fix_map is None:
+        return None
+    gw_map: dict[tuple[int, int], float] = {}
+    for (pid, gw, _fid), mins in fix_map.items():
+        gw_map[(pid, gw)] = gw_map.get((pid, gw), 0.0) + float(mins)
+    return gw_map
 
 
 def main() -> None:
@@ -61,7 +85,25 @@ def main() -> None:
     )
     parser.add_argument(
         "--set-gw", action="append", default=[], metavar="PID:GW:MINUTES",
-        help="Override one player Gameweek without changing the other weeks",
+        help="Override one player Gameweek without changing the other weeks (deprecated manual fallback)",
+    )
+    parser.add_argument(
+        "--evidence-file",
+        type=str,
+        default=None,
+        help="Path to Availability Evidence Receipt JSON for Deterministic Minutes Compiler",
+    )
+    parser.add_argument(
+        "--source-registry",
+        type=str,
+        default=None,
+        help="Optional path to versioned planner source registry JSON",
+    )
+    parser.add_argument(
+        "--parent-evidence-file",
+        type=str,
+        default=None,
+        help="Optional parent revision-0 receipt JSON when verifying a revision-1 receipt",
     )
     parser.add_argument(
         "--output",
@@ -131,6 +173,9 @@ def main() -> None:
     horizon = args.horizon
     planning_gws = list(range(target_gw, target_gw + horizon))
 
+    if args.evidence_file and (args.overrides or args.set_gw):
+        parser.error("--set and --set-gw cannot be used alongside --evidence-file")
+
     # Parse targeted overrides from CLI e.g. "12:0,30,65,85"
     targeted_map: dict[tuple[int, int], float] = {}
     if args.overrides:
@@ -156,19 +201,7 @@ def main() -> None:
             parser.error(f"--set-gw requires a positive player ID, a planning Gameweek and 0–270 minutes: {item!r}")
         targeted_map[(pid, gw)] = minutes
 
-    native_mins_map = _compute_native_mins_map(proc, target_gw=target_gw, horizon=horizon)
-
-    # 1. Soft Empirical Broad Pool Shield
-    shield = build_broad_pool_shield(
-        proc,
-        target_gw=target_gw,
-        horizon=horizon,
-        native_mins_map=native_mins_map,
-        filter_depressed_only=args.base_csv is None,
-    )
-    unique_shield_pids = {pid for (pid, _gw) in shield.keys()}
-
-    # 2. Scouting Targets
+    # Scouting Targets
     picks_path = proc / "user_picks.parquet"
     user_squad_ids: set[int] = set()
     if picks_path.exists():
@@ -184,11 +217,129 @@ def main() -> None:
         base_csv_path=args.base_csv,
     )
 
+    out_path = Path(args.output)
+    if args.evidence_file:
+        from features.availability_evidence import (
+            EvidenceValidationError,
+            load_receipt_json,
+            load_source_registry,
+        )
+        from features.availability_snapshots import load_availability_history_parquet
+        from features.builder import _archive_processed_dir
+        from features.minutes_compiler import (
+            CompilerInvariantError,
+            compile_deterministic_minutes,
+            load_compiled_context_tables,
+        )
+
+        ev_path = Path(args.evidence_file)
+        if not ev_path.exists():
+            parser.error(f"Evidence file not found: {ev_path}")
+        try:
+            receipt = load_receipt_json(ev_path)
+            registry = load_source_registry(Path(args.source_registry) if args.source_registry else None)
+            parent_receipt = None
+            parent_bytes = None
+            if args.parent_evidence_file:
+                p_path = Path(args.parent_evidence_file)
+                if not p_path.exists():
+                    parser.error(f"Parent evidence file not found: {p_path}")
+                parent_bytes = p_path.read_bytes()
+                parent_receipt = load_receipt_json(p_path)
+
+            df_players, df_fixtures, df_perfs, df_clubs, ref = load_compiled_context_tables(proc, target_gw, horizon)
+            avail_hist = load_availability_history_parquet(proc, target_gw)
+            native_fix_map = _compute_native_fixture_mins_map(proc, target_gw=target_gw, horizon=horizon)
+            base_csv_map = load_xmins_override(args.base_csv, planning_gws) if args.base_csv else None
+
+            seed_dir = _archive_processed_dir(proc, None)
+            seed_perfs = (
+                pd.read_parquet(seed_dir / "player_performances.parquet")
+                if seed_dir is not None and (seed_dir / "player_performances.parquet").exists()
+                else None
+            )
+            seed_players = (
+                pd.read_parquet(seed_dir / "players.parquet")
+                if seed_dir is not None and (seed_dir / "players.parquet").exists()
+                else None
+            )
+
+            compiled = compile_deterministic_minutes(
+                receipt=receipt,
+                players_df=df_players,
+                fixtures_df=df_fixtures,
+                perfs_df=df_perfs,
+                clubs_df=df_clubs,
+                target_gw=target_gw,
+                horizon=horizon,
+                base_csv_map=base_csv_map,
+                native_fixture_mins_map=native_fix_map,
+                reference_date=ref,
+                availability_history=avail_hist,
+                seed_perfs=seed_perfs,
+                seed_players=seed_players,
+                parent_receipt=parent_receipt,
+                parent_receipt_bytes=parent_bytes,
+                registry=registry,
+                verify=True,
+            )
+        except (EvidenceValidationError, CompilerInvariantError, ValueError) as exc:
+            parser.error(str(exc))
+
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(compiled.csv_text, encoding="utf-8")
+
+        if args.json:
+            payload = {
+                "mode": "deterministic_compiler",
+                "target_gw": target_gw,
+                "horizon": horizon,
+                "planning_gws": planning_gws,
+                "compiled_rows": len(compiled.fixture_minutes),
+                "compiled_digest": compiled.compiled_digest,
+                "input_digest": receipt["input_digest"],
+                "evidence_digest": receipt["evidence_digest"],
+                "resolution_digest": receipt["resolution_digest"],
+                "squad_flagged": targets["squad_flagged"],
+                "squad_rotation_risk": targets["squad_rotation_risk"],
+                "market_flagged_by_tier": targets["market_flagged_by_tier"],
+                "output_csv": str(out_path),
+            }
+            print(json.dumps(payload, indent=2, default=str))
+            return
+
+        print("\n" + "=" * 65)
+        print(f"DETERMINISTIC MINUTES COMPILER (GW{target_gw}–GW{target_gw + horizon - 1})")
+        print("=" * 65)
+        print(f"  ✓ Verified receipt: {ev_path}")
+        print(f"  ✓ Compiled {len(compiled.fixture_minutes)} fixture-grained rows (SHA-256: {compiled.compiled_digest[:16]}...)")
+        print(f"  ✓ Synthesized fixture-grained override saved to: {out_path}")
+        print("=" * 65 + "\n")
+        return
+
+    if targeted_map:
+        logger.warning("--set and --set-gw are deprecated manual fallbacks; prefer --evidence-file.")
+        try:
+            validate_legacy_targeted_overrides(proc, target_gw=target_gw, horizon=horizon, targeted_map=targeted_map)
+        except ValueError as exc:
+            parser.error(str(exc))
+
+    native_mins_map = _compute_native_mins_map(proc, target_gw=target_gw, horizon=horizon)
+
+    # 1. Soft Empirical Broad Pool Shield
+    shield = build_broad_pool_shield(
+        proc,
+        target_gw=target_gw,
+        horizon=horizon,
+        native_mins_map=native_mins_map,
+        filter_depressed_only=args.base_csv is None,
+    )
+    unique_shield_pids = {pid for (pid, _gw) in shield.keys()}
+
     # 3. Synthesize override CSV
     from features.builder import _archive_processed_dir
 
     seed_dir = _archive_processed_dir(proc, None)
-    out_path = Path(args.output)
     saved_path = synthesize_xmins_override(
         processed_dir=proc,
         target_gw=target_gw,
@@ -203,6 +354,7 @@ def main() -> None:
 
     if args.json:
         payload = {
+            "mode": "broad_pool_shield_fallback",
             "target_gw": target_gw,
             "horizon": horizon,
             "planning_gws": planning_gws,
@@ -219,6 +371,7 @@ def main() -> None:
     # User-facing summary table
     print("\n" + "=" * 65)
     print(f"INJURY & AVAILABILITY TRIAGE (GW{target_gw}–GW{target_gw + horizon - 1})")
+    print("  [FALLBACK] No valid --evidence-file supplied; using existing baseline and Broad Pool Shield.")
     print("=" * 65)
 
     print("\n[YOUR SQUAD - FLAGGED PLAYERS]")
