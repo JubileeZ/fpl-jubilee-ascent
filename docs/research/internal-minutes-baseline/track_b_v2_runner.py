@@ -175,7 +175,10 @@ ARM_CONFIGS: dict[str, InternalMinutesV2Config] = {
 }
 
 
-def _prepare_gw_layer1(season: str, gw: int, deadline: str, seed_dir_str: str, cache_root: Path) -> int:
+def _prepare_gw_layer1(
+    season: str, gw: int, deadline: str, seed_dir_str: str, cache_root: Path,
+    *, model_class: type[DefXgShrinkChallengerModel] = DefXgShrinkChallengerModel,
+) -> int:
     season_dir = cache_root / season
     l1_dir = season_dir / "layer1_cache" / f"gw{gw:02d}"
     feat_path = l1_dir / "df_feat_base.parquet"
@@ -207,7 +210,7 @@ def _prepare_gw_layer1(season: str, gw: int, deadline: str, seed_dir_str: str, c
     if not history.empty:
         assert int(history["gameweek_id"].max()) < gw
 
-    model = DefXgShrinkChallengerModel()
+    model = model_class()
     model.fit(history)
     pred_l1 = model.predict(df_feat_base, horizon)
     agg_l1 = pred_l1.groupby(["player_id", "gameweek_id"], as_index=False)["projected_minutes"].sum()

@@ -1,0 +1,4 @@
+season,arm,paired_gws,delta_realized,delta_process,delta_blend50,nonzero_gws,p_harm_blend50,hgw_decayed_blend50,paired_pass
+2025-26,fringe_cap,38,0.0,0.0,0.0,0,1.0,0.0,False
+2025-26,tenure_floor,38,-10.0,-2.470000000000013,-6.234999999999999,3,0.17170690459728352,6.74785445987979,False
+2025-26,starter_floor,38,0.0,-0.030000000000001137,-0.015000000000000568,1,0.15424818117862665,-0.7597252307567572,False
