@@ -516,6 +516,332 @@ def test_injury_triage_cli_evidence_file_and_legacy_guards(tmp_path: Path, monke
     assert fb_payload["mode"] == "broad_pool_shield_fallback"
 
 
+def _setup_cli_processed_dir(tmp_path: Path) -> Path:
+    """Write minimal operational processed parquet tables for CLI tests."""
+    players, fixtures, perfs, clubs = _horizon_tables(target_gw=10, horizon=3)
+    players["selected_by_percent"] = 15.0
+    proc = tmp_path / "processed"
+    proc.mkdir(exist_ok=True)
+    clubs.to_parquet(proc / "clubs.parquet", index=False)
+    players.to_parquet(proc / "players.parquet", index=False)
+    fixtures.to_parquet(proc / "fixtures.parquet", index=False)
+    perfs.to_parquet(proc / "player_performances.parquet", index=False)
+    pd.DataFrame([
+        {"id": 9, "deadline_time": "2026-10-24T10:00:00Z", "finished": True},
+        {"id": 10, "deadline_time": "2026-10-31T11:00:00Z", "finished": False},
+        {"id": 11, "deadline_time": "2026-11-07T11:00:00Z", "finished": False},
+        {"id": 12, "deadline_time": "2026-11-14T11:00:00Z", "finished": False},
+    ]).to_parquet(proc / "gameweeks.parquet", index=False)
+    return proc
+
+
+def test_cli_observations_file_revision_0_and_replay_hash_gating(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import hashlib
+    import json
+    from commands import injury_triage as cli
+    from features.availability_evidence import validate_receipt_schema
+
+    proc = _setup_cli_processed_dir(tmp_path)
+    monkeypatch.setattr(cli, "resolve_operational_processed_dir", lambda _root: proc)
+
+    obs_path = tmp_path / "observations_gw10.json"
+    emit_path = tmp_path / "evidence_gw10.json"
+    out_csv = tmp_path / "xmins_override.csv"
+    obs_path.write_text(
+        json.dumps({
+            "evaluated_at": "2026-10-30T14:00:00Z",
+            "review_list": [{"player_id": 10, "search": "complete"}],
+            "observations": [_obs("o1", 10, "available_for_selection", fixture_ids=[101])],
+        }),
+        encoding="utf-8",
+    )
+
+    # 1. Mutual exclusion & flag guards exit non-zero
+    for bad_argv in (
+        ["injury_triage", "--target_gw", "10", "--horizon", "3", "--observations-file", str(obs_path), "--evidence-file", str(emit_path)],
+        ["injury_triage", "--target_gw", "10", "--horizon", "3", "--observations-file", str(obs_path), "--set", "10:80"],
+        ["injury_triage", "--target_gw", "10", "--horizon", "3", "--observations-file", str(obs_path), "--set-gw", "10:10:80"],
+        ["injury_triage", "--target_gw", "10", "--horizon", "3", "--emit-evidence", str(emit_path)],
+    ):
+        monkeypatch.setattr("sys.argv", bad_argv)
+        with pytest.raises(SystemExit) as exc_info:
+            cli.main()
+        assert exc_info.value.code != 0
+
+    # 2. Assemble revision-0 receipt + compile fixture CSV
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "injury_triage",
+            "--target_gw",
+            "10",
+            "--horizon",
+            "3",
+            "--observations-file",
+            str(obs_path),
+            "--emit-evidence",
+            str(emit_path),
+            "--output",
+            str(out_csv),
+            "--json",
+        ],
+    )
+    cli.main()
+    res_rev0 = json.loads(capsys.readouterr().out)
+    assert res_rev0["mode"] == "deterministic_compiler"
+    assert res_rev0["revision"] == 0
+    assert res_rev0["csv_changed"] is True
+    assert res_rev0["previous_compiled_digest"] is None
+    assert emit_path.exists()
+    assert out_csv.exists()
+    assert res_rev0["compiled_digest"] == hashlib.sha256(out_csv.read_bytes()).hexdigest()
+
+    receipt_obj = json.loads(emit_path.read_text(encoding="utf-8"))
+    validate_receipt_schema(receipt_obj)
+    assert receipt_obj["season"] == "2026-27"
+    assert receipt_obj["revision"] == 0
+    assert receipt_obj["input_digest"] == res_rev0["input_digest"]
+
+    # 3. Replay assembled receipt via --evidence-file reports unchanged CSV digest
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "injury_triage",
+            "--target_gw",
+            "10",
+            "--horizon",
+            "3",
+            "--evidence-file",
+            str(emit_path),
+            "--output",
+            str(out_csv),
+            "--json",
+        ],
+    )
+    cli.main()
+    res_replay = json.loads(capsys.readouterr().out)
+    assert res_replay["csv_changed"] is False
+    assert res_replay["previous_compiled_digest"] == res_rev0["compiled_digest"]
+    assert res_replay["compiled_digest"] == res_rev0["compiled_digest"]
+
+
+def test_cli_observations_file_revision_1_append_only_and_hash_toggle(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import hashlib
+    import json
+    from commands import injury_triage as cli
+
+    proc = _setup_cli_processed_dir(tmp_path)
+    monkeypatch.setattr(cli, "resolve_operational_processed_dir", lambda _root: proc)
+
+    obs0_path = tmp_path / "obs_rev0.json"
+    ev0_path = tmp_path / "evidence_rev0.json"
+    out_csv = tmp_path / "xmins_override.csv"
+    obs0_path.write_text(
+        json.dumps({
+            "evaluated_at": "2026-10-30T14:00:00Z",
+            "review_list": [{"player_id": 10, "search": "complete"}],
+            "observations": [_obs("o1", 10, "available_for_selection", fixture_ids=[101])],
+        }),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "injury_triage",
+            "--target_gw",
+            "10",
+            "--horizon",
+            "3",
+            "--observations-file",
+            str(obs0_path),
+            "--emit-evidence",
+            str(ev0_path),
+            "--output",
+            str(out_csv),
+            "--json",
+        ],
+    )
+    cli.main()
+    res0 = json.loads(capsys.readouterr().out)
+    parent_sha = hashlib.sha256(ev0_path.read_bytes()).hexdigest()
+
+    # Case A: Attempt to alter existing rev-0 player review in rev-1 must fail
+    obs1_bad_path = tmp_path / "obs_rev1_bad.json"
+    obs1_bad_path.write_text(
+        json.dumps({
+            "evaluated_at": "2026-10-30T14:04:00Z",
+            "review_list": [{"player_id": 10, "search": "incomplete"}],
+            "observations": [],
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "injury_triage",
+            "--target_gw",
+            "10",
+            "--horizon",
+            "3",
+            "--observations-file",
+            str(obs1_bad_path),
+            "--parent-evidence-file",
+            str(ev0_path),
+            "--output",
+            str(out_csv),
+        ],
+    )
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main()
+    assert exc_info.value.code != 0
+
+    # Case B: Append new observation for existing player 10 with empty review_list -> valid rev-1
+    obs1_existing_path = tmp_path / "obs_rev1_existing.json"
+    ev1_existing_path = tmp_path / "evidence_rev1_existing.json"
+    obs1_existing_path.write_text(
+        json.dumps({
+            "evaluated_at": "2026-10-30T14:05:00Z",
+            "review_list": [],
+            "observations": [_obs("o1_bench", 10, "bench_confirmed", fixture_ids=[101], dimension="selection")],
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "injury_triage",
+            "--target_gw",
+            "10",
+            "--horizon",
+            "3",
+            "--observations-file",
+            str(obs1_existing_path),
+            "--parent-evidence-file",
+            str(ev0_path),
+            "--emit-evidence",
+            str(ev1_existing_path),
+            "--output",
+            str(out_csv),
+            "--json",
+        ],
+    )
+    cli.main()
+    res1_existing = json.loads(capsys.readouterr().out)
+    assert res1_existing["revision"] == 1
+    assert res1_existing["csv_changed"] is True
+    ev1_ex_obj = json.loads(ev1_existing_path.read_text(encoding="utf-8"))
+    assert ev1_ex_obj["reviewed_player_ids"] == [10]
+    assert [o["id"] for o in ev1_ex_obj["observations"]] == ["o1", "o1_bench"]
+
+    # Case C: Append solution_player 12 with no_change relative to rev-0 -> CSV digest unchanged (csv_changed=False)
+    # Re-compile rev-0 baseline first so out_csv holds res0 digest
+    monkeypatch.setattr(
+        "sys.argv",
+        ["injury_triage", "--target_gw", "10", "--horizon", "3", "--evidence-file", str(ev0_path), "--output", str(out_csv), "--json"],
+    )
+    cli.main()
+    _ = capsys.readouterr()
+
+    obs1_noop_path = tmp_path / "obs_rev1_noop.json"
+    ev1_noop_path = tmp_path / "evidence_rev1_noop.json"
+    obs1_noop_path.write_text(
+        json.dumps({
+            "evaluated_at": "2026-10-30T14:06:00Z",
+            "review_list": [{"player_id": 12, "search": "complete", "added_for": "solution_player"}],
+            "observations": [],
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "injury_triage",
+            "--target_gw",
+            "10",
+            "--horizon",
+            "3",
+            "--observations-file",
+            str(obs1_noop_path),
+            "--parent-evidence-file",
+            str(ev0_path),
+            "--emit-evidence",
+            str(ev1_noop_path),
+            "--output",
+            str(out_csv),
+            "--json",
+        ],
+    )
+    cli.main()
+    res1_noop = json.loads(capsys.readouterr().out)
+    assert res1_noop["revision"] == 1
+    assert res1_noop["csv_changed"] is False
+    assert res1_noop["compiled_digest"] == res0["compiled_digest"]
+    ev1_noop_obj = json.loads(ev1_noop_path.read_text(encoding="utf-8"))
+    assert ev1_noop_obj["parent_digest"] == parent_sha
+    assert ev1_noop_obj["reviewed_player_ids"] == [10, 12]
+    assert [o["id"] for o in ev1_noop_obj["observations"]] == ["o1"]
+
+    # Case D: Append solution_player 20 clearing fixture 201 -> CSV digest changes (csv_changed=True)
+    obs1_chg_path = tmp_path / "obs_rev1_chg.json"
+    ev1_chg_path = tmp_path / "evidence_rev1_chg.json"
+    obs1_chg_path.write_text(
+        json.dumps({
+            "evaluated_at": "2026-10-30T14:10:00Z",
+            "review_list": [{"player_id": 20, "search": "complete", "added_for": "solution_player"}],
+            "observations": [
+                _obs(
+                    "o2",
+                    20,
+                    "available_for_selection",
+                    source_id="club_official_liverpool",
+                    source_url="https://www.liverpoolfc.com/news",
+                    fixture_ids=[201],
+                )
+            ],
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "injury_triage",
+            "--target_gw",
+            "10",
+            "--horizon",
+            "3",
+            "--observations-file",
+            str(obs1_chg_path),
+            "--parent-evidence-file",
+            str(ev0_path),
+            "--emit-evidence",
+            str(ev1_chg_path),
+            "--output",
+            str(out_csv),
+            "--json",
+        ],
+    )
+    cli.main()
+    res1_chg = json.loads(capsys.readouterr().out)
+    assert res1_chg["revision"] == 1
+    assert res1_chg["csv_changed"] is True
+    assert res1_chg["previous_compiled_digest"] == res0["compiled_digest"]
+    assert res1_chg["compiled_digest"] != res0["compiled_digest"]
+    assert res1_chg["hard_dnp_exceptions_count"] >= 1
+    ev1_chg_obj = json.loads(ev1_chg_path.read_text(encoding="utf-8"))
+    assert ev1_chg_obj["parent_digest"] == parent_sha
+    assert ev1_chg_obj["reviewed_player_ids"] == [10, 20]
+    assert [o["id"] for o in ev1_chg_obj["observations"]] == ["o1", "o2"]
+
+
 def test_unreviewed_protected_exclusion_survives_base_csv_and_prior_injury_triggers_ramp() -> None:
     players, fixtures, perfs, clubs = _horizon_tables(target_gw=10, horizon=4)
     players_mod = players.copy()
