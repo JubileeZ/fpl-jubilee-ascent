@@ -727,12 +727,41 @@ def _compute_position_price_priors(df_perf: pd.DataFrame, df_players: pd.DataFra
     return priors_by_band, priors_by_position
 
 
-def load_xmins_override(csv_path: Path | str, planning_gws: list[int]) -> dict[tuple[int, int], float]:
-    """Parse external xMins CSV into (player_id, gameweek_id) -> float map."""
+def load_xmins_override(
+    csv_path: Path | str,
+    planning_gws: list[int],
+) -> dict[tuple[int, int], float] | dict[tuple[int, int, int], float]:
+    """Parse external xMins CSV into `(player_id, gw)` or fixture-grained `(player_id, gw, fixture_id)` map."""
     path = Path(csv_path)
     if not path.exists():
         raise FileNotFoundError(f"xMins override file not found: {path}")
     df = pd.read_csv(path)
+    if {"gameweek_id", "fixture_id"}.issubset(df.columns):
+        id_col = "player_id" if "player_id" in df.columns else ("ID" if "ID" in df.columns else "id")
+        val_col = next((c for c in ("xmins", "external_xmins", "xMins", "minutes") if c in df.columns), None)
+        if id_col not in df.columns or val_col is None:
+            raise ValueError(f"Fixture-grained xMins override CSV missing player/xmins columns: {path}")
+        work = df.copy()
+        work[id_col] = pd.to_numeric(work[id_col], errors="coerce")
+        work["gameweek_id"] = pd.to_numeric(work["gameweek_id"], errors="coerce")
+        work["fixture_id"] = pd.to_numeric(work["fixture_id"], errors="coerce")
+        work[val_col] = pd.to_numeric(work[val_col], errors="coerce")
+        work = work.dropna(subset=[id_col, "gameweek_id", "fixture_id", val_col])
+        gw_set = {int(gw) for gw in planning_gws}
+        out_fix: dict[tuple[int, int, int], float] = {}
+        for pid_raw, gw_raw, fid_raw, val in zip(
+            work[id_col], work["gameweek_id"], work["fixture_id"], work[val_col], strict=True
+        ):
+            pid, gw, fid = int(pid_raw), int(gw_raw), int(fid_raw)
+            if fid <= 0:
+                raise ValueError(f"Fixture-grained override requires positive fixture_id, got {fid} in {path}")
+            key = (pid, gw, fid)
+            if key in out_fix:
+                raise ValueError(f"Duplicate fixture-grained override key {key} in {path}")
+            if gw in gw_set:
+                out_fix[key] = float(val)
+        return out_fix
+
     id_col = "ID" if "ID" in df.columns else ("id" if "id" in df.columns else "player_id")
     if id_col not in df.columns:
         raise ValueError(f"xMins override CSV missing 'ID' column: {path}")
@@ -754,9 +783,9 @@ def load_xmins_override(csv_path: Path | str, planning_gws: list[int]) -> dict[t
 
 def attach_external_xmins(
     df_feat: pd.DataFrame,
-    xmins_map: Mapping[tuple[int, int], float],
+    xmins_map: Mapping[Any, float],
 ) -> pd.DataFrame:
-    """Attach sparse `(player_id, gameweek_id) -> external_xmins` onto a copy of `df_feat`."""
+    """Attach sparse `(player_id, gw)` or `(player_id, gw, fixture_id)` overrides onto a copy of `df_feat`."""
     out = df_feat.copy()
     if out.empty or not xmins_map or not {"player_id", "gameweek_id"}.issubset(out.columns):
         return out
@@ -782,6 +811,13 @@ def attach_external_xmins(
         fix_counts,
         strict=True,
     ):
+        if fid >= 0 and (pid, gw, fid) in xmins_map:
+            val = xmins_map.get((pid, gw, fid))
+            if val is None or pd.isna(val):
+                ext_vals.append(float("nan"))
+            else:
+                ext_vals.append(min(90.0, max(0.0, float(val))))
+            continue
         val = xmins_map.get((pid, gw))
         if val is None or pd.isna(val):
             ext_vals.append(float("nan"))

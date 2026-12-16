@@ -361,3 +361,85 @@ def test_attach_external_xmins_handles_dgw_bgw_clamps_and_non_mutation() -> None
     assert "external_xmins" not in missing_out.columns
     pd.testing.assert_frame_equal(missing_out, missing_cols)
 
+
+def test_load_xmins_override_fixture_grained_and_duplicate_rejection(tmp_path: Path) -> None:
+    csv_file = tmp_path / "fixture_override.csv"
+    csv_file.write_text(
+        "player_id,gameweek_id,fixture_id,xmins\n"
+        "10,7,101,0.0\n"
+        "10,7,102,75.0\n"
+        "10,8,103,85.0\n",
+        encoding="utf-8",
+    )
+    loaded = load_xmins_override(csv_file, [7])
+    assert loaded == {(10, 7, 101): 0.0, (10, 7, 102): 75.0}
+
+    dup_file = tmp_path / "dup_fixture_override.csv"
+    dup_file.write_text(
+        "player_id,gameweek_id,fixture_id,xmins\n"
+        "10,7,101,0.0\n"
+        "10,7,101,75.0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Duplicate"):
+        load_xmins_override(dup_file, [7])
+
+
+def test_attach_external_xmins_fixture_grained_asymmetric_dgw() -> None:
+    df = pd.DataFrame([
+        {"player_id": 10, "gameweek_id": 7, "fixture_id": 101},
+        {"player_id": 10, "gameweek_id": 7, "fixture_id": 102},
+        {"player_id": 10, "gameweek_id": 8, "fixture_id": -1},  # BGW -> 0.0 even if map had entry
+    ])
+    out = attach_external_xmins(df, {(10, 7, 101): 0.0, (10, 7, 102): 82.0})
+    assert list(out["external_xmins"])[:2] == [0.0, 82.0]
+    assert pd.isna(out["external_xmins"].iloc[2])
+
+
+def test_build_features_and_hybrid_model_asymmetric_dgw_keeps_excluded_first_fixture_zero(tmp_path: Path) -> None:
+    processed = tmp_path / "processed"
+    processed.mkdir()
+
+    pd.DataFrame([
+        {"id": 1, "name": "Arsenal", "short_name": "ARS", "strength": 5, "strength_overall_home": 1300, "strength_overall_away": 1300, "strength_attack_home": 1300, "strength_attack_away": 1300, "strength_defence_home": 1300, "strength_defence_away": 1300},
+        {"id": 2, "name": "Chelsea", "short_name": "CHE", "strength": 4, "strength_overall_home": 1200, "strength_overall_away": 1200, "strength_attack_home": 1200, "strength_attack_away": 1200, "strength_defence_home": 1200, "strength_defence_away": 1200},
+        {"id": 3, "name": "Wolves", "short_name": "WOL", "strength": 3, "strength_overall_home": 1100, "strength_overall_away": 1100, "strength_attack_home": 1100, "strength_attack_away": 1100, "strength_defence_home": 1100, "strength_defence_away": 1100},
+    ]).to_parquet(processed / "clubs.parquet", index=False)
+
+    pd.DataFrame([
+        {"id": 10, "web_name": "Saka", "position_id": 3, "club_id": 1, "now_cost": 100, "status": "i", "chance_of_playing_next_round": 0.0, "news": "Hamstring"},
+    ]).to_parquet(processed / "players.parquet", index=False)
+
+    pd.DataFrame([
+        {"id": 6, "name": "Gameweek 6", "deadline_time": "2026-10-01T10:00:00Z", "finished": True},
+        {"id": 7, "name": "Gameweek 7", "deadline_time": "2026-10-10T10:00:00Z", "finished": False},
+    ]).to_parquet(processed / "gameweeks.parquet", index=False)
+
+    pd.DataFrame([
+        {"id": 90, "gameweek_id": 6, "home_club_id": 1, "away_club_id": 2, "finished": True, "finished_provisional": True, "kickoff_time": "2026-10-01T15:00:00Z", "team_h_difficulty": 3, "team_a_difficulty": 3},
+        {"id": 101, "gameweek_id": 7, "home_club_id": 1, "away_club_id": 2, "finished": False, "finished_provisional": False, "kickoff_time": "2026-10-10T15:00:00Z", "team_h_difficulty": 3, "team_a_difficulty": 3},
+        {"id": 102, "gameweek_id": 7, "home_club_id": 3, "away_club_id": 1, "finished": False, "finished_provisional": False, "kickoff_time": "2026-10-14T19:45:00Z", "team_h_difficulty": 2, "team_a_difficulty": 2},
+    ]).to_parquet(processed / "fixtures.parquet", index=False)
+
+    pd.DataFrame([
+        {"player_id": 10, "gameweek_id": 6, "fixture_id": 90, "minutes": 85, "starts": 1, "total_points": 8, "expected_goals": 0.4, "expected_assists": 0.3, "expected_goals_conceded": 0.9, "goals_scored": 1, "assists": 0, "clean_sheets": 1, "goals_conceded": 0, "saves": 0, "bps": 30, "bonus": 2, "yellow_cards": 0, "red_cards": 0, "defensive_contribution": 4, "was_home": True, "opponent_club_id": 2},
+    ]).to_parquet(processed / "player_performances.parquet", index=False)
+
+    override_csv = tmp_path / "asymmetric_dgw.csv"
+    override_csv.write_text(
+        "player_id,gameweek_id,fixture_id,xmins\n"
+        "10,7,101,0.0\n"
+        "10,7,102,75.0\n",
+        encoding="utf-8",
+    )
+
+    df_feat = build_features(processed, 7, horizon=1, xmins_override=override_csv)
+    assert len(df_feat) == 2
+    model = ParticipationStateHybridModel()
+    preds = model.predict(df_feat, horizon=1).set_index("fixture_id")
+
+    assert float(preds.loc[101, "projected_minutes"]) == pytest.approx(0.0, abs=1e-9)
+    assert float(preds.loc[101, "projected_points"]) == pytest.approx(0.0, abs=1e-9)
+    assert float(preds.loc[102, "projected_minutes"]) == pytest.approx(75.0, abs=1e-4)
+    assert float(preds.loc[102, "projected_points"]) > 1.0
+
