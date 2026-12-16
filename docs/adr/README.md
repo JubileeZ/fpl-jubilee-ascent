@@ -1,6 +1,6 @@
 # Governing Architecture Decision Records
 
-Active architectural ADRs by subsystem. Full historical archive (`0001`–`0081`+) lives in `docs/adr/`.
+Active architectural ADRs by subsystem. Full archive in `docs/adr/`.
 
 Evaluation rules → [Eval Canon](../research/EVAL-CANON.md) · System truth → [Current State](../agents/current-state.md).
 
@@ -32,6 +32,7 @@ Evaluation rules → [Eval Canon](../research/EVAL-CANON.md) · System truth →
 
 ## Evaluation, Minutes & Promotion
 
+- [ADR 0082](0082-planner-availability-evidence.md) — Planner availability evidence and fixture-specific hard DNP exceptions.
 - [ADR 0078](0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md) — 2026-27 transitional PR gate & continuous live capture.
 - [ADR 0076](0076-s2-two-path-non-inferiority-and-forecast-fidelity-gate.md) — Layer 1 `S-2` two-path Historical Filter.
 - [ADR 0075](0075-bundle-pool-admission-and-subset-selection.md) — Bundle Pool admission & subset selection.
