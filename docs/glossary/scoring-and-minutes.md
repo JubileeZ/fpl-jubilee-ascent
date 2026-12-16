@@ -216,6 +216,14 @@ _Avoid_: Upward `M4` `890m` club inflation, hard 11-start conservation (`pos_cap
 Sparse player-gameweek minute trajectory for injury recovery ramps or tactical rotation. Top cascade precedence; scales native participation states ($p_{\text{start}}, p_{\text{sub}}, p_{\text{dnp}}, \text{xmins\_if\_start}, p_{60}$) via `scale_states_to_target` (fallback `target_to_states` when native minutes $< 5.0$).
 _Avoid_: Manual points editing, flat 90-minute return assumptions, modifying core model scoring rates
 
+**Availability Evidence Receipt**:
+Record of every reviewed Player’s dated, source-backed observations and resulting classification across availability and selection. Review outcomes distinguish resolved findings, no change, and unresolved evidence.
+_Avoid_: Treating omitted Players as reviewed, inferring selection from medical clearance
+
+**Deterministic Minutes Compiler**:
+Fixed rules mapping resolved availability and selection over time to fixture-specific participation and a Targeted Availability Override where warranted.
+_Avoid_: LLM-authored minute estimates, treating tentative return dates as confirmed
+
 **Broad Pool Shield**:
 Automated Layer 3 availability overlay for the player pool based on Official FPL news, status, and chance of playing. [Status and return-date rules](../../.agents/skills/transfer-planner/minutes-review.md) · [Soft-curve horizon and native fallback](../adr/0072-dashboard-minutes-cascade-and-split-backtesting.md#decisions) · [Recovery fixes](../adr/0073-internal-minutes-baseline-v2-and-causal-availability-history.md#decisions).
 _Avoid_: Point-in-time backtest leakage, searching internet for all 100+ pool injuries, 6-GW hard-zeroing unknown-return knocks or loan flags, overwriting positive Layer 2 steady-state minutes post-return, clamping uncalibrated `soft_curve` multipliers past `step = 5`
