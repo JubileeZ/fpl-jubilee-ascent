@@ -61,6 +61,10 @@
 6. **Disputed-selection guard:** `selection == unresolved` never exceeds `B`.
 7. **Determinism:** Identical frozen inputs and receipt yield bit-for-bit identical output and SHA-256 digest.
 
-## Consequences
+## Rollout verification
 
-Downstream implementation ([Issue #357](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/357)), `/transfer-planner` revamp ([Issue #358](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/358)), and cross-model dry run ([Issue #359](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/359)) execute against this contract without altering Layer 2 `SP_Soft_Shield_M1` or dashboard isolation.
+- [Compiler implementation](https://github.com/JubileeZ/fpl-jubilee-ascent/pull/364) and [bounded receipt-driven workflow](https://github.com/JubileeZ/fpl-jubilee-ascent/pull/365) merged. Dashboard isolation preserved.
+- [Dated Shield diagnostics](../research/internal-minutes-baseline/continuity.md) rejected all three Layer 2 variants at S-1 qualification. Retain `SP_Soft_Shield_M1` defaults and existing unknown-return/doubtful curves. S-2 filter look unspent. Separate calibration outside dated-injury rollout.
+- [Open-deadline consistency dry run](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/359#issuecomment-7770753520) passed on 2026-27 GW16–25. Two model/effort combinations shared frozen inputs and reviewed 47 players independently. Both produced zero non-tenured spikes and zero post-return drops. Same-receipt replays matched byte for byte. All 2,247 fixture rows with matching full-trajectory receipt states matched. All 44 changed rows traced to receipt-state differences.
+- Both Strategic solves certified 0.0% gap. Post-solve reviews passed without receipt revision or rerun. Fresh public FPL data and cached GW15 squad/state. No 2026-27 parameter tuning. Run receipts and fixture audit local/gitignored.
+- [Transfer Planner Minutes Continuity & Deterministic Override Revamp](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/353) tracks decisions and acceptance evidence.
