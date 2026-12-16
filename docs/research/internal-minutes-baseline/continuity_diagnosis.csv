@@ -1,0 +1,5 @@
+arm,fringe_ramp_cells,t0_return_cells,t0_zero_returns,above_native,tenured_post_cells,below_ramp,starter_post_cells,starter_below_ramp,starter_above_steady,t05_changed_xmins,t0_changed_xmins,t0_changed_xp
+shield,312,18,18,283,779,116,401,93,214,0,0,0
+fringe_cap,312,18,18,0,779,116,401,93,214,283,0,0
+tenure_floor,312,18,18,283,779,0,401,0,14,985,0,0
+starter_floor,312,18,18,283,779,23,401,0,14,374,0,0

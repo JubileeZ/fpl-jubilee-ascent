@@ -1,0 +1,5 @@
+season,arm,t0_active_mae,t0_overall_mae,t0_brier,t0_false_start_pct,t0_missed_starter_pct,t0_gkp_mae,t0_def_mae,t0_mid_mae,t0_fwd_mae,t05_active_mae,t05_overall_mae,t05_brier,t05_false_start_pct,t05_gkp_mae,t0_xp_mae,t0_xp_rmse,points_mse_guard,stage1_pass,reasons
+2025-26,shield,17.0511,11.0909,0.2341,15.99,21.297,8.734,18.6389,17.3947,16.3243,20.4913,14.7189,0.30814,27.1,14.8964,0.9022,1.9261,,,
+2025-26,fringe_cap,17.0511,11.0909,0.2341,15.99,21.297,8.734,18.6389,17.3947,16.3243,20.4231,14.6699,0.30698,26.891,14.8964,0.9022,1.9261,PASS,False,t0_active_mae_improved=False
+2025-26,tenure_floor,17.0511,11.0909,0.2341,15.99,21.297,8.734,18.6389,17.3947,16.3243,20.3835,14.6398,0.30569,26.703,14.9013,0.9022,1.9261,PASS,False,t0_active_mae_improved=False
+2025-26,starter_floor,17.0511,11.0909,0.2341,15.99,21.297,8.734,18.6389,17.3947,16.3243,20.4641,14.6994,0.30768,27.101,14.8986,0.9022,1.9261,PASS,False,t0_active_mae_improved=False|t05_false_start_pct_non_degraded=False
