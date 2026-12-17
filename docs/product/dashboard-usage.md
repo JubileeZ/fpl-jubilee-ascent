@@ -41,6 +41,8 @@ Solver runs three policies. Displayed policy selects recommendation to inspect. 
 
 Projected lineup points after Hits and Expected GW Score differ: Expected GW Score includes appearance uncertainty and substitution effects. Missing projections display Unavailable.
 
+Expected GW Score passes the captain multiplier to the vice-captain when the captain misses the entire Gameweek and the vice plays. This includes the full 3× multiplier on Triple Captain. Solver recommendations value the vice-captain using the selected captain’s chance of missing the Gameweek. Refresh projections for the model’s latest availability forecasts, then generate a new plan if a saved recommendation is stale.
+
 ## Inspect and edit Players
 
 Click Player on Starting XI or bench to open inspection dialog. Selected-week projected points/minutes appear first, followed by prices, availability, upcoming fixtures/projections, recent history, and projection components when available.
