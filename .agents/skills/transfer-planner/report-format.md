@@ -4,10 +4,11 @@ Reference for Step 6 final presentation.
 
 ## Delivery Mode
 
-- **Codex desktop (inline viz supported):** Embed report via Visualize content reference AND save self-contained HTML to `data/planner/`.
-- **Codex CLI / unsupported preview:** Lead in plain text with headline transfer, chip, captain, Free Transfers, and key audit summary; then provide absolute HTML path in `data/planner/` and platform browser-open command (`xdg-open` on Linux, `open` on macOS).
+- **Every client:** Include the §2 transfer ledger in the final reply as a Markdown table with one row per solved Gameweek, including roll weeks and chip weeks. State the solved GW range and include captain, projected lineup points, and a clear move or chip action for each row. The ledger accompanies any interactive report or file.
+- **Codex desktop (inline viz supported):** Embed a report with the §3 lineup cards for every solved Gameweek via Visualize content reference. Save the full, self-contained HTML report to `data/planner/`.
+- **Codex CLI / unsupported preview:** Save the full HTML report to `data/planner/`. For a client that can access the file, include its absolute path and a working platform browser-open command (`xdg-open` on Linux, `open` on macOS). If neither an inline report nor an accessible file or preview can show the lineups, include a compact text card for each solved Gameweek with the starting XI, captain, vice-captain, and ordered bench.
 - **Canvas:** Use `.canvas.tsx` only when target client renders Canvas.
-- **Verification before linking:** Verify saved HTML opens cleanly, Gameweek selector switches across `GW{start}..GW{end}`, and all ledger rows, receipt tables, and lineups render.
+- **Verification before delivery:** Check the final solution's `weeks[]` against the expected inclusive horizon. Then check that the reply ledger and lineup cards each cover the same Gameweeks in order, without gaps or duplicates. Verify the HTML opens, its selector reaches each lineup, and the receipt tables render. If the solution has missing weeks, report which weeks are missing and label the result partial.
 
 ## Required Sections (All 6)
 
