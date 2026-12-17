@@ -162,6 +162,7 @@ _Avoid_: lock, exclude, availability flag as a projection edit
 
 **Solver Objective**:
 The decayed quantity the MILP maximises over the Planning Horizon. Distinct from undiscounted Gameweek Projection xP in the solver report.
+Live vice-captain credit = captain Gameweek DNP probability × vice xP (twice on Triple Captain). Gameweek DNP = product of fixture DNP probabilities under independence. Missing DNP forecast falls back to appearance estimated from Gameweek xMins. Explicit fixed weight supported for historical comparisons.
 _Avoid_: xP, score, total_xp, research total_6gw_xp, Explorer Total column
 
 **Free Transfer Value**:

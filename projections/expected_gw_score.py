@@ -65,12 +65,8 @@ def _score_appearance(
     captain = int(captain_id or lineup_ids[0])
     vice = int(vice_id or (lineup_ids[1] if len(lineup_ids) > 1 else lineup_ids[0]))
     decision = LineupDecision(tuple(lineup_ids), tuple(bench_ids), captain, vice)
-    scored = score_lineup(decision, outcomes)
+    scored = score_lineup(decision, outcomes, captain_multiplier=3 if chip in _TC_CHIPS else 2)
     points = scored.points
-    if _norm_chip(chip) in _TC_CHIPS:
-        cap = outcomes.get(captain)
-        if cap and captain in scored.final_starters and cap.minutes > 0:
-            points += cap.points
     if _norm_chip(chip) in _BB_CHIPS:
         in_xi = set(scored.final_starters)
         for pid in bench_ids:
