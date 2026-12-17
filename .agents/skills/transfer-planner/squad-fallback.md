@@ -1,12 +1,25 @@
 # Squad Fallback (Unauthenticated or Manual Input)
 
-Load only when `commands.refresh_data` fails auth or the user supplies an Entry ID / 15-player squad directly. Never silently guess an Entry ID from git authors, repo owners, or test fixtures.
+Use the credential preflight during live sync. Use the squad fallback when refresh cannot authenticate or the user supplies an Entry ID or squad. Never silently guess an Entry ID from git authors, repo owners, or test fixtures.
+
+## Credential preflight
+
+Check the effective credentials from the repository root using the same loader as `commands.refresh_data`. Non-empty process variables take precedence over the repository's optional `.env`.
+
+```bash
+uv run python -c 'import os; from clients.env_loader import load_env; load_env(); print("\n".join(f"{key}: " + ("set" if os.getenv(key, "").strip() else "missing") for key in ("FPL_TOKEN", "FPL_EMAIL", "FPL_PASSWORD", "FPL_ENTRY_ID")))'
+```
+
+- If a token or both email and password are set, let refresh authenticate using them. Presence alone does not establish that login or squad sync succeeded.
+- If credentials are missing in Codex Cloud, check the selected environment under **Settings → Codex Cloud → Environments** and verify that the user-provided variables are available to the current task shell. Credentials configured in Antigravity apply to its shell and do not carry over to Codex Cloud. In either environment, an optional repository-root `.env` is also supported.
+- Print only presence status. Keep email, password and token values out of chat, logs and commits.
 
 ## 1. Entry ID or Squad Missing After Auth Failure
 
 Check `data/planner/preferences.json` and `FPL_ENTRY_ID` (environment / `.env`). Ask **once**:
-- **Saved Entry ID exists:** *"No FPL credentials in environment or `.env`. Found saved Entry ID: `#{id}`. Use this Entry ID, enter another Entry ID, or paste your 15-player User Squad?"*
-- **No saved Entry ID:** *"FPL credentials are not configured. Provide either your **FPL Entry ID** (`fantasy.premierleague.com/entry/{id}/event/...`) or your **15-player User Squad** (plus optional Bank ITB, Free Transfers, and selling prices)."*
+- State whether the preflight found a complete credential set and, if it did, what prevented authenticated squad sync.
+- **Saved Entry ID exists** — Ask whether to use the saved Entry ID, another Entry ID, or a 15-player User Squad.
+- **No saved Entry ID** — Ask for the FPL Entry ID (`fantasy.premierleague.com/entry/{id}/event/...`) or the 15-player User Squad with optional Bank ITB, Free Transfers, and selling prices.
 
 ## 2. Entry ID Provided or Confirmed
 
