@@ -111,9 +111,9 @@ Omit `--rerun` on initial solve.
 
 ### Step 6 — Deliver Report & Cleanup
 Read [report-format.md](report-format.md).
-- Project final post-cascade `ProjectionContract`, build self-contained HTML in `data/planner/`, and verify it opens with working GW selector, receipt provenance cards, fixture-grained DGW cells, and complete rows.
+- Project the final post-cascade `ProjectionContract` and deliver the full report directly in chat. Offer an interactive HTML version and generate it only on request.
 - Keep `data/planner/evidence_gw{gw}.json` and `data/planner/xmins_override.csv` strictly local/gitignored (never commit or sync across devices); delete `.tmp/agent/` scratch files before final response.
-- **Done when:** Report delivered per client mode (`report-format.md`) and `.tmp/agent/` cleaned.
+- **Done when:** The chat report shows the ledger and lineup for every solved Gameweek (`report-format.md`), any requested HTML version is verified, and `.tmp/agent/` is cleaned.
 
 ## References (Load on Demand)
 - [squad-fallback.md](squad-fallback.md) — No-credentials Entry ID / manual 15-player squad resolution (load only when `refresh_data` auth fails or squad passed manually).

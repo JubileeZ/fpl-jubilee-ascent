@@ -4,10 +4,9 @@ Reference for Step 6 final presentation.
 
 ## Delivery Mode
 
-- **Codex desktop (inline viz supported):** Embed report via Visualize content reference AND save self-contained HTML to `data/planner/`.
-- **Codex CLI / unsupported preview:** Lead in plain text with headline transfer, chip, captain, Free Transfers, and key audit summary; then provide absolute HTML path in `data/planner/` and platform browser-open command (`xdg-open` on Linux, `open` on macOS).
-- **Canvas:** Use `.canvas.tsx` only when target client renders Canvas.
-- **Verification before linking:** Verify saved HTML opens cleanly, Gameweek selector switches across `GW{start}..GW{end}`, and all ledger rows, receipt tables, and lineups render.
+- **Chat by default:** Deliver all six sections as Markdown in the final reply, including on Codex Cloud. State the solved GW range. Include one ledger row per solved Gameweek, including rolls and chips, with the move or chip action, captain, and projected lineup points. Include a compact lineup card per Gameweek with the starting XI, captain, vice-captain, and ordered bench. The reply must be usable without opening a file, preview, or embedded visualization.
+- **Optional interactive HTML:** After the chat report, offer an HTML version for exploring the plan. Generate it only on explicit request and use the existing verified solution for that run. Save self-contained HTML to `data/planner/`, verify the selector reaches every lineup and the receipt tables and fixture-grained rows render, and use an opening method supported by the client. On Codex Cloud, a workspace file path alone does not provide a reader.
+- **Verification before delivery:** Check the final solution's `weeks[]` against the expected inclusive horizon. Check that the chat ledger and lineup cards each cover the same Gameweeks in order, without gaps or duplicates. If the solution has missing weeks, report which weeks are missing and label the result partial.
 
 ## Required Sections (All 6)
 
