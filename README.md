@@ -49,6 +49,12 @@ CA certificate in PEM format. The sign-in client uses a temporary Firefox profil
 trusts the CA only in that profile, and removes the profile after sign-in. HTTPS
 verification stays enabled. Leave the variable unset for the standard Chromium flow.
 
+For Codex Cloud, the transfer-planner skill uses the system Chromium and the
+provided proxy CA when available. For direct CLI refreshes, set
+`FPL_PLAYWRIGHT_BROWSER=chromium`, `FPL_PLAYWRIGHT_CA_CERT` to the trusted
+Cloud proxy CA, and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the system browser.
+This mode uses OpenSSL to pin the CA public key for the login browser process.
+
 The complete locked dependency set is defined in [pyproject.toml](pyproject.toml)
 and [uv.lock](uv.lock).
 
