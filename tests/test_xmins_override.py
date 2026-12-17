@@ -198,10 +198,10 @@ def test_dgw_and_bgw_xmins_override_grain(tmp_path: Path):
     # export_projections sums them back to the gameweek total.
     pred_df = pd.DataFrame([
         # Player 100 has Double GW (fixtures 10 and 11 in GW20) with 45m each -> 90m total
-        {"player_id": 100, "gameweek_id": 20, "fixture_id": 10, "projected_points": 4.5, "projected_minutes": 45.0},
-        {"player_id": 100, "gameweek_id": 20, "fixture_id": 11, "projected_points": 4.5, "projected_minutes": 45.0},
+        {"player_id": 100, "gameweek_id": 20, "fixture_id": 10, "projected_points": 4.5, "projected_minutes": 45.0, "p_dnp": 0.5},
+        {"player_id": 100, "gameweek_id": 20, "fixture_id": 11, "projected_points": 4.5, "projected_minutes": 45.0, "p_dnp": 0.25},
         # Player 200 has Blank GW (fixture -1 in GW20) -> 0m
-        {"player_id": 200, "gameweek_id": 20, "fixture_id": -1, "projected_points": 0.0, "projected_minutes": 0.0},
+        {"player_id": 200, "gameweek_id": 20, "fixture_id": -1, "projected_points": 0.0, "projected_minutes": 0.0, "p_dnp": 1.0},
     ])
     players_df = pd.DataFrame([
         {"id": 100, "web_name": "DGW_Player", "position_id": 4, "now_cost": 80, "club_id": 1},
@@ -219,8 +219,10 @@ def test_dgw_and_bgw_xmins_override_grain(tmp_path: Path):
     p200 = res[res["ID"] == 200].iloc[0]
     assert p100["20_xMins"] == 90.0
     assert p100["20_Pts"] == 9.0
+    assert p100["20_p_dnp"] == 0.125
     assert p200["20_xMins"] == 0.0
     assert p200["20_Pts"] == 0.0
+    assert p200["20_p_dnp"] == 1.0
 
 
 def test_scale_states_to_target_preserves_conditional_uncertainty() -> None:

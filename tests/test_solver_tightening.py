@@ -171,6 +171,7 @@ def test_v3_plus_tightening_exact_parity_and_golden_oracle(
     # Reproduce the pre-V3 objective that generated the frozen golden scores.
     base_opts.update(
         ft_objective_mode="legacy_diff",
+        vcap_weight=0.1,
         ft_value=1.5,
         ft_overflow_penalty=0.0,
         itb_value=0.08,
@@ -416,6 +417,7 @@ def test_exact_k_domination_prune_interior_ramp_parity(
     ]
     opts = {
         **base_opts,
+        "vcap_weight": 0.1,  # Isolate xMins ramp pruning under the historical objective.
         "fpl_bootstrap": bootstrap,
         "projections_path": str(proj_path),
         "strategic_mode": True,

@@ -16,6 +16,7 @@ from projections.expected_gw_score import expected_gw_score, player_gw_from_dash
 from solver.scenarios import (
     ARM_NAMES,
     DEFAULT_STRATEGIC_OPTIONS,
+    LIVE_OBJECTIVE_REVISION,
     LIVE_WEEKLY_HIT_LIMIT,
     NO_HIT_WEEKLY_HIT_LIMIT,
     STRATEGIC_WEEKLY_HIT_LIMIT,
@@ -216,6 +217,7 @@ class Planner:
                     "edits_digest": digest(self.state["edits"]),
                     "chips_digest": digest(self.state["chips"]),
                     "strategic_digest": strat_digest,
+                    "objective_revision": LIVE_OBJECTIVE_REVISION,
                     "model": self.state.get("model"),
                 }
         return applicable
@@ -226,6 +228,8 @@ class Planner:
                 and rec["start"] == self.state["start"] and rec["end"] == self.state["end"]):
             return False
         if "model" in rec and rec["model"] != self.state.get("model"):
+            return False
+        if rec.get("objective_revision") != LIVE_OBJECTIVE_REVISION:
             return False
         if self.state["scenario"] == "strategic" and "strategic_digest" in rec:
             return rec["strategic_digest"] == self._strategic_policy_digest()

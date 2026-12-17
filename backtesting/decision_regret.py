@@ -72,6 +72,8 @@ def resolve_autosubs(
 def score_lineup(
     decision: LineupDecision,
     outcomes: Mapping[int, PlayerOutcome],
+    *,
+    captain_multiplier: int = 2,
 ) -> ScoredLineup:
     final_starters = resolve_autosubs(decision, outcomes)
     points = sum(outcomes.get(player_id, PlayerOutcome(player_id, 0, 0.0, 0.0)).points for player_id in final_starters)
@@ -81,9 +83,9 @@ def score_lineup(
         PlayerOutcome(decision.vice_captain, 0, 0.0, 0.0),
     )
     if decision.captain in final_starters and captain.minutes > 0:
-        points += captain.points
+        points += (captain_multiplier - 1) * captain.points
     elif decision.vice_captain in final_starters and vice_captain.minutes > 0:
-        points += vice_captain.points
+        points += (captain_multiplier - 1) * vice_captain.points
     return ScoredLineup(float(points), final_starters)
 
 
