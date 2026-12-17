@@ -15,6 +15,7 @@ from solver.xmins_risk import DEFAULT_XMINS_RAMP_WIDTH
 ARM_STRATEGIC = "strategic"
 ARM_UNCONSTRAINED = "unconstrained"
 ARM_NO_HIT = "no_hit"
+LIVE_OBJECTIVE_REVISION = "captain_dnp"
 
 # Legacy backward-compatibility aliases
 ARM_OPTIMAL = ARM_UNCONSTRAINED
@@ -432,6 +433,7 @@ def compute_scenarios_digest(
         ),
         "gap": float(gap),
         "ft_policy": DEFAULT_FT_OPTIONS,
+        "objective_revision": LIVE_OBJECTIVE_REVISION,
         "strategic_weekly_hit_limit": STRATEGIC_WEEKLY_HIT_LIMIT,
         "strategic_options": normalize_strategic_options(strategic_options),
     }

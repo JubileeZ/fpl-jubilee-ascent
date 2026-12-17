@@ -173,6 +173,27 @@ def _build_audit_fixture(
     return data, options
 
 
+@pytest.mark.parametrize(
+    ("captain_dnp", "triple_captain", "expected"),
+    [(None, False, 61.0), (0.0, False, 60.0), (0.5, True, 74.0)],
+)
+def test_vice_credit_depends_on_selected_captains_dnp(
+    tmp_path: Path, captain_dnp: float | None, triple_captain: bool, expected: float,
+) -> None:
+    data, options = _build_audit_fixture(tmp_path, next_gw=38, horizon=1)
+    options.pop("vcap_weight")
+    options.update(force_captain_gws=[(13, 38)], force_vice_gws=[(8, 38)])
+    data["merged_data"].loc[13, "38_xMins"] = 67.5
+    if captain_dnp is not None:
+        data["merged_data"].loc[13, "38_p_dnp"] = captain_dnp
+    if triple_captain:
+        options.update(chip_limits={"tc": 1}, forced_chip_gws={"tc": [38]})
+
+    solution = solve_multi_period_fpl(data, options)[0]
+
+    assert solution["score"] == pytest.approx(expected)
+
+
 def test_invalid_ft_objective_mode_raises(tmp_path: Path) -> None:
     data, options = _build_audit_fixture(tmp_path, horizon=1)
     options["ft_objective_mode"] = "bogus_mode"

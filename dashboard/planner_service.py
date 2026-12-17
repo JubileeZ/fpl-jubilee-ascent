@@ -24,7 +24,7 @@ from models.planner_selection import (
 )
 from models.selection import dual_tier_models, eligible_slate_models, load_model_selection
 from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS, apply_live_scenario_arm, compute_live_scenarios_digest
-from solver.scenarios import ARM_NAMES, DEFAULT_STRATEGIC_OPTIONS, STRATEGIC_WEEKLY_HIT_LIMIT
+from solver.scenarios import ARM_NAMES, DEFAULT_STRATEGIC_OPTIONS, LIVE_OBJECTIVE_REVISION, STRATEGIC_WEEKLY_HIT_LIMIT
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -69,6 +69,7 @@ def source_digest(paths: PlannerPaths) -> str:
     return digest({
         "files": file_hashes,
         "ft_policy": DEFAULT_LIVE_FT_OPTIONS,
+        "objective_revision": LIVE_OBJECTIVE_REVISION,
         "strategic_policy": {"weekly_hit_limit": STRATEGIC_WEEKLY_HIT_LIMIT, "defaults": DEFAULT_STRATEGIC_OPTIONS},
     })
 

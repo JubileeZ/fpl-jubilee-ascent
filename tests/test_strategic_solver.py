@@ -1200,6 +1200,7 @@ def test_f3_outfield_unified_cover_excludes_gk_and_enforces_positional_min_plus_
     sol_a, _ = _solve_f3_synthetic(
         tmp_path / "case_a",
         xmins_by_id=case_a_xmins,
+        pts_by_id={2: 0.0, 7: 0.0, 12: 0.0},
         extra_opts={"num_transfers": 0},
     )
     audit_a = sol_a["strategic_audit"]

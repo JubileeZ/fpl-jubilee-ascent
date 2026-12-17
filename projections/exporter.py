@@ -24,6 +24,7 @@ def export_projections(
         - gameweek_id (int)
         - projected_points (float)
         - projected_minutes (float)
+        - p_dnp (float, optional)
     """
     # 1. Map player details
     pos_map = {1: "G", 2: "D", 3: "M", 4: "F"}
@@ -52,6 +53,12 @@ def export_projections(
     
     # Merge pivots
     df_pivoted = df_pivot_pts.join(df_pivot_mins)
+    if "p_dnp" in predictions_df:
+        # Missing the entire Gameweek requires missing each fixture.
+        dnp = predictions_df.groupby(["player_id", "gameweek_id"])["p_dnp"].prod(min_count=1)
+        df_pivot_dnp = dnp.unstack("gameweek_id")
+        df_pivot_dnp.columns = [f"{gw}_p_dnp" for gw in df_pivot_dnp.columns]
+        df_pivoted = df_pivoted.join(df_pivot_dnp)
     df_pivoted = df_pivoted.reset_index().rename(columns={"player_id": "ID"})
     
     # 3. Merge metadata with pivoted predictions

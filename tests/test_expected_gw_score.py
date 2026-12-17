@@ -1,5 +1,7 @@
 """Expected GW Score: probabilistic Official-style GW points minus Hits."""
 
+import pytest
+
 from projections.expected_gw_score import PlayerGw, auto_captain_alternatives, expected_gw_score
 
 
@@ -45,7 +47,10 @@ def test_expected_gw_score_autosubs_dnp_starter_from_bench() -> None:
     assert score == 26.0
 
 
-def test_expected_gw_score_chains_captain_to_vice_when_captain_dnps() -> None:
+@pytest.mark.parametrize(("chip", "expected"), [(None, 25.0), ("tc", 27.0)])
+def test_expected_gw_score_chains_captain_to_vice_when_captain_dnps(
+    chip: str | None, expected: float,
+) -> None:
     players = {p.player_id: p for p in _xi()}
     players[1] = PlayerGw(1, 1, xp=8.0, p_appear=0.0)
     players[2] = PlayerGw(2, 1, xp=3.0, p_appear=1.0)
@@ -56,9 +61,10 @@ def test_expected_gw_score_chains_captain_to_vice_when_captain_dnps() -> None:
         vice_id=10,
         players=players,
         hits=0,
+        chip=chip,
     )
-    # XI: bench GK 3 + 10 × 2 = 23; C DNP so VC extra 2
-    assert score == 25.0
+    # XI: bench GK 3 + 10 × 2 = 23; C DNP so VC extra 2 (or 4 on TC).
+    assert score == expected
 
 
 def test_expected_gw_score_bench_boost_includes_appearing_bench() -> None:
