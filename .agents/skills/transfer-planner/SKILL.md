@@ -38,7 +38,8 @@ Stop and ask user **only** when condition below holds; never run above presetup 
 ## Workflow
 
 ### Step 1 — Live Sync & Conflict Check
-Run `uv run python -m commands.refresh_data [--entry-id <id>]`.
+Run from the repository root. Before falling back to an Entry ID or manual squad, use the [credential preflight](squad-fallback.md#credential-preflight) in the same shell as the refresh. Codex Cloud and Antigravity can supply credentials through process environment variables even when the checkout has no `.env`.
+- Run `uv run python -m commands.refresh_data [--entry-id <id>]` with the inherited environment. When credentials are present but squad sync fails, report the specific failure with secret values omitted.
 - If auth fails (or user passed Entry ID or 15-player squad directly in prompt), follow [squad-fallback.md](squad-fallback.md).
 - Inspect `gameweeks.parquet`, `user_picks.parquet`, `user_state.parquet`, `user_chips.parquet`, and `resolve_weekly_planner_model()`.
 - **Done when:** `target_gw`, User Squad, and model preflight loaded and zero Conflict & Stop Gates trigger.
