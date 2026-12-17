@@ -1,6 +1,37 @@
 import json
+from pathlib import Path
 import pytest
 from unittest.mock import AsyncMock, patch
+
+
+@pytest.mark.asyncio
+async def test_login_ca_is_imported_into_a_temporary_firefox_profile(tmp_path, monkeypatch):
+    from clients.fpl_auth import _login_browser_context
+
+    certificate = tmp_path / "proxy.pem"
+    certificate.touch()
+    monkeypatch.setenv("FPL_PLAYWRIGHT_CA_CERT", str(certificate))
+    playwright = AsyncMock()
+
+    with patch("clients.fpl_auth.shutil.which", return_value="/usr/bin/certutil"), \
+         patch("clients.fpl_auth.subprocess.run") as run:
+        async with _login_browser_context(playwright) as context:
+            profile = Path(playwright.firefox.launch_persistent_context.call_args.args[0])
+            assert profile.is_dir()
+            database = f"sql:{profile}"
+            assert run.call_args_list[0].args[0] == [
+                "/usr/bin/certutil", "-N", "--empty-password", "-d", database,
+            ]
+            assert run.call_args_list[1].args[0] == [
+                "/usr/bin/certutil", "-A", "-d", database,
+                "-n", "FPL login CA", "-t", "C,,", "-i", str(certificate),
+            ]
+            playwright.firefox.launch_persistent_context.assert_awaited_once_with(
+                str(profile), headless=True,
+            )
+        context.close.assert_awaited_once()
+        assert not profile.exists()
+        playwright.chromium.launch.assert_not_called()
 
 def mock_is_jwt_expired(token):
     return token == "expired_token"

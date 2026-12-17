@@ -4,6 +4,9 @@ import json
 import shutil
 import time
 import logging
+import subprocess
+import tempfile
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 from playwright.async_api import async_playwright
@@ -151,6 +154,38 @@ def is_jwt_expired(token: str) -> bool:
         return True
 
 
+@asynccontextmanager
+async def _login_browser_context(playwright: Any, **options: Any):
+    ca_path = os.getenv("FPL_PLAYWRIGHT_CA_CERT", "").strip()
+    if not ca_path:
+        browser = await _launch_chromium(playwright)
+        try:
+            yield await browser.new_context(**options)
+        finally:
+            await browser.close()
+        return
+
+    ca = Path(ca_path).expanduser().resolve(strict=True)
+    certutil = shutil.which("certutil")
+    if not certutil:
+        raise RuntimeError("FPL_PLAYWRIGHT_CA_CERT requires NSS certutil.")
+
+    with tempfile.TemporaryDirectory(prefix="fpl-firefox-") as profile:
+        database = f"sql:{profile}"
+        subprocess.run([certutil, "-N", "--empty-password", "-d", database], check=True)
+        subprocess.run(
+            [certutil, "-A", "-d", database, "-n", "FPL login CA", "-t", "C,,", "-i", str(ca)],
+            check=True,
+        )
+        context = await playwright.firefox.launch_persistent_context(
+            profile, headless=True, **options,
+        )
+        try:
+            yield context
+        finally:
+            await context.close()
+
+
 async def async_login() -> str:
     """Automate login via Playwright to retrieve the x-api-authorization JWT token."""
     email, password = _read_fpl_credentials()
@@ -160,12 +195,10 @@ async def async_login() -> str:
 
     logger.info("Initializing Playwright browser login (headless=True)...")
     async with async_playwright() as p:
-        browser = await _launch_chromium(p)
-        try:
-            context = await browser.new_context(
-                user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                viewport={"width": 1280, "height": 720}
-            )
+        options = {"viewport": {"width": 1280, "height": 720}}
+        if not os.getenv("FPL_PLAYWRIGHT_CA_CERT", "").strip():
+            options["user_agent"] = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        async with _login_browser_context(p, **options) as context:
             page = await context.new_page()
 
             found_auth = None
@@ -273,8 +306,6 @@ async def async_login() -> str:
 
             logger.info("Successfully captured session token.")
             return found_auth
-        finally:
-            await browser.close()
 
 
 async def get_jwt_token(force_refresh: bool = False) -> str:
