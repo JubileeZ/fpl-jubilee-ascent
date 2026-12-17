@@ -959,7 +959,7 @@ def main() -> None:
         if val is not None:
             strategic_cli_overrides[k] = val
     selected_arm = ARM_NO_HIT if args.no_hit else normalize_arm_key(args.arm)
-    ft_options = {key: dynamic_options[key] for key in DEFAULT_LIVE_FT_OPTIONS if key in dynamic_options}
+    ft_options = {key: dynamic_options[key] for key in (*DEFAULT_LIVE_FT_OPTIONS, "itb_value", "no_opposing_play", "opposing_play_penalty") if key in dynamic_options}
     if args.spare_ft_hold_weight is not None:
         ft_options["spare_ft_hold_weight"] = args.spare_ft_hold_weight
     options = apply_live_scenario_arm(

@@ -218,7 +218,7 @@ def test_solve_cli_arm_flags(capsys: pytest.CaptureFixture[str]) -> None:
         opts = mock_exec.call_args.args[0]
         assert opts["strategic_mode"] is True
         assert opts["weekly_hit_limit"] == 2
-        assert opts["strategic_options"] == {**DEFAULT_STRATEGIC_OPTIONS, "ft_overflow_penalty": 0.50}
+        assert opts["strategic_options"] == DEFAULT_STRATEGIC_OPTIONS
 
     # 2. Explicit arm unconstrained
     with patch("commands.solve.load_settings", return_value={"datasource": "linear_baseline", "horizon": 5}), \
@@ -405,11 +405,11 @@ def test_milp_rules_1_to_5_and_waivers(tmp_path: Path) -> None:
     assert len(audit["def_stack_breaches"]) == 1
     assert audit["total_slack_penalty"] > 0.0
 
-    # Rule 5: Book GK transfer (buy id=17, sell id=1) without chip -> penalized; with Wildcard -> waived!
+    # A booked GK transfer has zero friction with and without Wildcard.
     gk_normal_opts = apply_scenario_arm(base_options, ARM_STRATEGIC)
     gk_normal_opts["booked_transfers"] = [{"gw": 6, "transfer_in": 17, "transfer_out": 1}]
     gk_normal_sol = solve_multi_period_fpl(prep_data(my_data, gk_normal_opts), gk_normal_opts)[0]
-    assert len(gk_normal_sol["strategic_audit"]["gk_transfers_penalized"]) == 1
+    assert gk_normal_sol["strategic_audit"]["gk_transfers_penalized"] == []
 
     gk_wc_opts = apply_scenario_arm(base_options, ARM_STRATEGIC)
     gk_wc_opts["use_wc"] = [6]
@@ -818,6 +818,7 @@ def test_strategic_chip_weeks_preserve_ft_zero_hold_credit_and_refund_fh(tmp_pat
         abs=1e-3,
     )
 
+    no_tr_extra["ft_overflow_penalty"] = 0.50
     plan_ft5_hold = _run_chip_solve("none", extra_opts={**no_tr_extra, "spare_ft_hold_weight": 0.15}, limit=5, made=0)
     plan_ft5_zero = _run_chip_solve("none", extra_opts={**no_tr_extra, "spare_ft_hold_weight": 0.0}, limit=5, made=0)
     assert plan_ft5_hold["meta"]["solver_objective"] == pytest.approx(
@@ -1240,7 +1241,7 @@ def test_f3_outfield_unified_cover_excludes_gk_and_enforces_positional_min_plus_
     assert audit_c["bench_cover_shortfalls"][0]["pos_shortfalls"] == {"FWD": 1.0}
 
 
-def test_f3_gk_starter_risk_and_injured_gk_friction_waiver(tmp_path: Path) -> None:
+def test_f3_gk_starter_risk_without_transfer_friction(tmp_path: Path) -> None:
     # 1. Starting GK at 50m incurs 2.0 penalty while 0m bench GK incurs 0.0 on normal week
     sol_norm, _ = _solve_f3_synthetic(
         tmp_path / "gk_norm",
@@ -1290,7 +1291,7 @@ def test_f3_gk_starter_risk_and_injured_gk_friction_waiver(tmp_path: Path) -> No
         extra_opts={"booked_transfers": [{"gw": 6, "transfer_in": 17, "transfer_out": 1}]},
     )
     assert sol_penalized["strategic_audit"]["parameters"]["gk_waived_next_gw"] is False
-    assert len(sol_penalized["strategic_audit"]["gk_transfers_penalized"]) == 1
+    assert sol_penalized["strategic_audit"]["gk_transfers_penalized"] == []
 
 
 def test_f3_chip_waivers_bb_and_fh_fixed_and_variable_windows(tmp_path: Path) -> None:
@@ -1563,7 +1564,7 @@ def test_f3_cli_underscore_and_legacy_aliases_preserve_existing_live_settings() 
         assert opts["strategic_options"]["starter_xmins_penalty"] == 8.0
         assert opts["strategic_options"]["bench_cover_min"] == 13
         assert opts["strategic_options"]["hit_friction"] == pytest.approx(2.5 * opts["horizon_scale"], rel=1e-3)
-        assert opts["strategic_options"]["gk_transfer_friction"] == pytest.approx(2.0 * opts["horizon_scale"], rel=1e-3)
+        assert opts["strategic_options"]["gk_transfer_friction"] == 0.0
 
     # 2. --scenarios CLI forwards underscore/legacy overrides + chips intact
     scenarios_payload = {
