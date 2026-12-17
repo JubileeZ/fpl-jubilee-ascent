@@ -42,6 +42,13 @@ Read [dashboard usage guide](docs/product/dashboard-usage.md) for complete workf
     - `FPL_PASSWORD`: FPL account password (required for Playwright login)
     - `FPL_TOKEN`: optional direct JWT bearer token (bypasses Playwright until expired)
 
+For a managed environment that provides an HTTPS proxy CA, install Playwright Firefox
+with `uv run playwright install firefox` and make NSS `certutil` available on `PATH`.
+Set `FPL_PLAYWRIGHT_CA_CERT` to the absolute path of the trusted, administrator-provided
+CA certificate in PEM format. The sign-in client uses a temporary Firefox profile,
+trusts the CA only in that profile, and removes the profile after sign-in. HTTPS
+verification stays enabled. Leave the variable unset for the standard Chromium flow.
+
 The complete locked dependency set is defined in [pyproject.toml](pyproject.toml)
 and [uv.lock](uv.lock).
 
