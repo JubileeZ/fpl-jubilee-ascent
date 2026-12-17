@@ -1,5 +1,6 @@
 import os
 import base64
+import hashlib
 import json
 import shutil
 import time
@@ -9,6 +10,7 @@ import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 from playwright.async_api import async_playwright
 
 logger = logging.getLogger(__name__)
@@ -106,17 +108,17 @@ def _discover_fallback_chromium_executables() -> list[str]:
     return deduped
 
 
-async def _launch_chromium(playwright: Any) -> Any:
+async def _launch_chromium(playwright: Any, **launch_options: Any) -> Any:
     explicit = (os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH") or "").strip()
     if explicit:
         explicit_path = Path(explicit)
         if not explicit_path.is_file():
             raise FileNotFoundError(f"PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH does not exist: {explicit_path}")
         logger.info("Launching Playwright Chromium via PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: %s", explicit_path)
-        return await playwright.chromium.launch(headless=True, executable_path=str(explicit_path))
+        return await playwright.chromium.launch(headless=True, executable_path=str(explicit_path), **launch_options)
 
     try:
-        return await playwright.chromium.launch(headless=True)
+        return await playwright.chromium.launch(headless=True, **launch_options)
     except Exception as primary_exc:
         if not _is_missing_browser_error(primary_exc):
             raise
@@ -124,12 +126,12 @@ async def _launch_chromium(playwright: Any) -> Any:
         for candidate in _discover_fallback_chromium_executables():
             try:
                 logger.info("Launching Playwright Chromium fallback executable: %s", candidate)
-                return await playwright.chromium.launch(headless=True, executable_path=candidate)
+                return await playwright.chromium.launch(headless=True, executable_path=candidate, **launch_options)
             except Exception as exc:
                 logger.warning("Fallback Chromium launch failed for %s: %s", candidate, exc)
         try:
             logger.info("Launching Playwright Chromium via system channel='chrome'...")
-            return await playwright.chromium.launch(headless=True, channel="chrome")
+            return await playwright.chromium.launch(headless=True, channel="chrome", **launch_options)
         except Exception as exc:
             logger.warning("Fallback Chromium launch failed for channel='chrome': %s", exc)
         raise primary_exc
@@ -154,11 +156,33 @@ def is_jwt_expired(token: str) -> bool:
         return True
 
 
+def _chromium_ca_options(ca_path: str) -> dict[str, Any]:
+    ca = Path(ca_path).expanduser().resolve(strict=True)
+    if not ca.is_file():
+        raise ValueError("FPL_PLAYWRIGHT_CA_CERT must point to a PEM certificate file.")
+    public_key = subprocess.run(
+        ["openssl", "x509", "-in", str(ca), "-pubkey", "-noout"],
+        capture_output=True, check=True, timeout=10,
+    ).stdout
+    spki = subprocess.run(
+        ["openssl", "pkey", "-pubin", "-outform", "DER"],
+        input=public_key, capture_output=True, check=True, timeout=10,
+    ).stdout
+    pin = base64.b64encode(hashlib.sha256(spki).digest()).decode("ascii")
+    return {"args": [f"--ignore-certificate-errors-spki-list={pin}"], "timeout": 15000}
+
+
 @asynccontextmanager
 async def _login_browser_context(playwright: Any, **options: Any):
     ca_path = os.getenv("FPL_PLAYWRIGHT_CA_CERT", "").strip()
-    if not ca_path:
-        browser = await _launch_chromium(playwright)
+    browser_mode = os.getenv("FPL_PLAYWRIGHT_BROWSER", "").strip()
+    if browser_mode not in {"", "chromium", "firefox"}:
+        raise ValueError("FPL_PLAYWRIGHT_BROWSER must be chromium or firefox.")
+    if browser_mode == "firefox" and not ca_path:
+        raise ValueError("FPL_PLAYWRIGHT_BROWSER=firefox requires FPL_PLAYWRIGHT_CA_CERT.")
+    if not ca_path or browser_mode == "chromium":
+        launch_options = _chromium_ca_options(ca_path) if ca_path else {}
+        browser = await _launch_chromium(playwright, **launch_options)
         try:
             yield await browser.new_context(**options)
         finally:
@@ -196,7 +220,7 @@ async def async_login() -> str:
     logger.info("Initializing Playwright browser login (headless=True)...")
     async with async_playwright() as p:
         options = {"viewport": {"width": 1280, "height": 720}}
-        if not os.getenv("FPL_PLAYWRIGHT_CA_CERT", "").strip():
+        if not os.getenv("FPL_PLAYWRIGHT_CA_CERT", "").strip() or os.getenv("FPL_PLAYWRIGHT_BROWSER", "").strip() == "chromium":
             options["user_agent"] = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         async with _login_browser_context(p, **options) as context:
             page = await context.new_page()
@@ -204,7 +228,8 @@ async def async_login() -> str:
             found_auth = None
             async def handle_request(request):
                 nonlocal found_auth
-                if "/api/" in request.url:
+                url = urlsplit(request.url)
+                if url.scheme == "https" and url.hostname == "fantasy.premierleague.com" and url.path.startswith("/api/"):
                     try:
                         headers = await request.all_headers()
                         auth = headers.get("x-api-authorization") or headers.get("X-Api-Authorization")
@@ -261,6 +286,9 @@ async def async_login() -> str:
             # Fill credentials
             logger.info("Filling credentials...")
             await page.locator("#username").wait_for(state="visible", timeout=10000)
+            login_url = urlsplit(page.url)
+            if login_url.scheme != "https" or login_url.hostname != "account.premierleague.com":
+                raise RuntimeError("FPL login redirected away from the Premier League account site.")
             await page.locator("#username").fill(email)
             await page.locator("#password").fill(password)
             await page.wait_for_timeout(500)
