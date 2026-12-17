@@ -1,4 +1,7 @@
+import base64
+import hashlib
 import json
+from subprocess import CompletedProcess
 from pathlib import Path
 import pytest
 from unittest.mock import AsyncMock, patch
@@ -32,6 +35,39 @@ async def test_login_ca_is_imported_into_a_temporary_firefox_profile(tmp_path, m
         context.close.assert_awaited_once()
         assert not profile.exists()
         playwright.chromium.launch.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_cloud_chromium_pins_only_configured_ca(tmp_path, monkeypatch):
+    from clients.fpl_auth import _login_browser_context
+
+    certificate = tmp_path / "proxy.pem"
+    certificate.touch()
+    executable = tmp_path / "chromium"
+    executable.touch()
+    monkeypatch.setenv("FPL_PLAYWRIGHT_BROWSER", "chromium")
+    monkeypatch.setenv("FPL_PLAYWRIGHT_CA_CERT", str(certificate))
+    monkeypatch.setenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH", str(executable))
+    playwright = AsyncMock()
+    spki = b"proxy-public-key-der"
+    pin = base64.b64encode(hashlib.sha256(spki).digest()).decode("ascii")
+
+    with patch("clients.fpl_auth.subprocess.run", side_effect=[
+        CompletedProcess([], 0, stdout=b"proxy-public-key-pem"),
+        CompletedProcess([], 0, stdout=spki),
+    ]) as run:
+        async with _login_browser_context(playwright) as context:
+            assert context is playwright.chromium.launch.return_value.new_context.return_value
+        assert run.call_args_list[0].args[0] == [
+            "openssl", "x509", "-in", str(certificate), "-pubkey", "-noout",
+        ]
+        playwright.chromium.launch.assert_awaited_once_with(
+            headless=True, executable_path=str(executable),
+            args=[f"--ignore-certificate-errors-spki-list={pin}"], timeout=15000,
+        )
+        playwright.chromium.launch.return_value.close.assert_awaited_once()
+        playwright.firefox.launch_persistent_context.assert_not_called()
+
 
 def mock_is_jwt_expired(token):
     return token == "expired_token"
