@@ -8,7 +8,7 @@
   "evaluator_code_hash": "6f43164d9d6d2985bed75fcb850e3e31381aa1be89e985491c43acdeca854f69",
   "first_blocked_gw": 1,
   "gap_status": "transient_gap",
-  "generated_at": "2026-12-17T02:09:42.399066+00:00",
+  "generated_at": "2026-12-17T09:31:47.225685+00:00",
   "model_runtime_bindings": {
     "bundle_310_all3": {
       "class_qualname": "Bundle310All3Model",
@@ -34,7 +34,7 @@
     "missing_gw:1"
   ],
   "schema_version": 1,
-  "scorecard_hash": "a327c84790f4dd8526432e072e2042831bb1dde3cda7010acdeb374a46899ab1",
+  "scorecard_hash": "9975f11ffe341a35b12d30d8830e7482d6a0e818884e54cef9e40fb47daa5cc5",
   "season": "2026-27",
   "serving_model_closure_hash": "dcad047b7b0cbd450b3e293c5c608db54a687ba55feca0f74df1233ef33956d4",
   "settled_through_gw": 0,
