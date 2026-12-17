@@ -19,6 +19,7 @@ import highspy
 import numpy as np
 import pandas as pd
 
+from projections.expected_gw_score import appearance_probability
 from solver.data_parser import read_data
 from solver.ft_policy import DEFAULT_FT_OPTIONS, FT_OBJECTIVE_MODES, cumulative_terminal_ft_values
 from solver.planning import chip_set_for_gw
@@ -215,6 +216,21 @@ def _validate_bench_cover_modes(bench_cover_mode: str, fh_bench_cover_mode: str)
         )
 
 
+def _gameweek_dnp_probabilities(
+    projections: pd.DataFrame, players: list[int], gws: list[int],
+) -> dict[tuple[int, int], float]:
+    probabilities: dict[tuple[int, int], float] = {}
+    for w in gws:
+        xmins = projections[f"{w}_xMins"].to_dict()
+        explicit_dnp = projections.get(f"{w}_p_dnp", pd.Series(dtype=float)).to_dict()
+        for p in players:
+            dnp = explicit_dnp.get(p)
+            probabilities[p, w] = 1.0 - appearance_probability(
+                0.0, float(xmins[p]), float(dnp) if pd.notna(dnp) else None,
+            )
+    return probabilities
+
+
 def _exact_k_domination_prune(
     data: dict[str, Any],
     options: dict[str, Any],
@@ -297,6 +313,7 @@ def _exact_k_domination_prune(
     team_map = merged_data["name"].to_dict()
     pts = {p: tuple(float(merged_data.at[p, f"{w}_Pts"]) for w in gws) for p in players}
     mins = {p: tuple(float(merged_data.at[p, f"{w}_xMins"]) for w in gws) for p in players}
+    dnp = _gameweek_dnp_probabilities(merged_data, players, gws) if options.get("vcap_weight") is None else {}
     floor_pen_vec = (
         {
             p: tuple(
@@ -340,6 +357,9 @@ def _exact_k_domination_prune(
             return False
         pa, pb = pts[a], pts[b]
         if any(xa < xb for xa, xb in zip(pa, pb)):
+            return False
+        # Equal captain DNP probabilities preserve vice-captain credit under substitution.
+        if dnp and any(dnp[a, w] != dnp[b, w] for w in gws):
             return False
         if check_floor:
             fa, fb = floor_pen_vec[a], floor_pen_vec[b]
@@ -516,6 +536,7 @@ def prep_data(my_data, options):
         extra = []
         for pid in missing:
             row = {**dict.fromkeys(data.columns, 0), "ID": pid, "Pos": pos_by_id[pid]}
+            row.update(dict.fromkeys((column for column in data.columns if column.endswith("_p_dnp")), 1.0))
             if "code" in data.columns:
                 row["code"] = code_by_id.get(pid, 0)
             extra.append(row)
@@ -1602,14 +1623,28 @@ def solve_multi_period_fpl(data, options):
 
     # Objectives
     hit_cost = options.get("hit_cost", 4)
-    vcap_weight = options.get("vcap_weight", 0.1)
+    vcap_weight = options.get("vcap_weight")
+    if vcap_weight is None:
+        dnp = _gameweek_dnp_probabilities(merged_data, players, gws)
+        vice_fallback = cont_vars(players, gws, name="vice_fallback", lb=0)
+        for w in gws:
+            # Only the selected vice receives the captain's DNP mass. TC doubles that mass.
+            captain_dnp = sum_(
+                dnp[p, w] * (captain[p, w] + (use_tc[p, w] if tc_active else 0))
+                for p in players
+            )
+            max_dnp = max(dnp[p, w] for p in players) * (2 if tc_active else 1)
+            m.addConstr(sum_(vice_fallback[p, w] for p in players) == captain_dnp)
+            m.addConstrs([vice_fallback[p, w] <= max_dnp * vicecap[p, w] for p in players])
+    else:
+        vice_fallback = {(p, w): float(vcap_weight) * vicecap[p, w] for p in players for w in gws}
     gw_xp = {
         w: sum_(
             points_player_week[p, w]
             * (
                 lineup[p, w]
                 + captain[p, w]
-                + vcap_weight * vicecap[p, w]
+                + vice_fallback[p, w]
                 + (use_tc[p, w] if tc_active else 0)
                 + sum_(bench_weights[o] * bench[p, w, o] for o in order if (p, w, o) in bench)
             )

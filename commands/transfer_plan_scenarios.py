@@ -13,8 +13,7 @@ from commands.export_dashboard import load_owned_picks, load_user_chips, load_us
 from commands.solve import execute_transfer_plan, transfer_plan_options_for_dashboard
 from models import get_active_transfer_plan_model_name, get_default_model_name
 from models.planner_selection import strip_external_xmins_suffix
-from models.participation_state_hybrid import target_to_states
-from projections.expected_gw_score import _POS_ID, PlayerGw, player_gw_from_dashboard
+from projections.expected_gw_score import _POS_ID, PlayerGw, appearance_probability, player_gw_from_dashboard
 from solver.parallelism import recommended_live_solver_threads
 from solver.paths import DATA_DIR
 from solver.planning import available_chips, clamp_planning_horizon, planning_gameweeks
@@ -282,8 +281,8 @@ def execute_transfer_plan_scenarios(
                 for gw in gws:
                     pts = float(r.get(f"{gw}_Pts") or 0.0)
                     xmins = float(r.get(f"{gw}_xMins") or 0.0)
-                    p_start, p_sub_in, _p_dnp, _sm, _subm = target_to_states(xmins)
-                    p_app = max(0.0, min(1.0, p_start + p_sub_in))
+                    dnp = r.get(f"{gw}_p_dnp")
+                    p_app = appearance_probability(pts, xmins, float(dnp) if pd.notna(dnp) else None)
                     lookup[(pid, gw)] = PlayerGw(player_id=pid, position_id=pos_id, xp=pts, p_appear=p_app)
     arms = feasible_scenario_arms(free_transfers)
     completed: dict[str, dict[str, Any]] = {}

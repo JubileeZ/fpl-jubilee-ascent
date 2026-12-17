@@ -28,7 +28,6 @@ def load_settings():
         comp_path.write_text(json.dumps({
             "decay_base": 0.9,
             **DEFAULT_FT_OPTIONS,
-            "vcap_weight": 0.1,
             "bench_weights": {"0": 0.03, "1": 0.21, "2": 0.06, "3": 0.002},
             "itb_value": 0.0,
             "itb_loss_per_transfer": 0.05,
@@ -56,7 +55,7 @@ def load_settings():
     with open(comp_path) as f:
         options = json.load(f)
     with open(user_path) as f:
-        options = {**options, **DEFAULT_FT_OPTIONS, "itb_value": 0.0, **json.load(f)}
+        options = {**options, **DEFAULT_FT_OPTIONS, "itb_value": 0.0, "vcap_weight": None, **json.load(f)}
     options["ft_value_list"] = dict(options["ft_value_list"] or {})
 
     return options
