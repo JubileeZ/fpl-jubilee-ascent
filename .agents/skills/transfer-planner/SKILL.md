@@ -111,11 +111,11 @@ Omit `--rerun` on initial solve.
 
 ### Step 6 — Deliver Report & Cleanup
 Read [report-format.md](report-format.md).
-- Project the final post-cascade `ProjectionContract` and deliver the full report directly in chat. Offer an interactive HTML version and generate it only on request.
+- Prepare local, run-scoped appendix data from the final post-cascade `ProjectionContract` and verified solution before cleanup. Deliver the deadline card, horizon roadmap, audit outcome, and appendix menu in chat. Render requested appendices from saved run data without refreshing or solving. Generate interactive HTML only on request.
 - Keep `data/planner/evidence_gw{gw}.json` and `data/planner/xmins_override.csv` strictly local/gitignored (never commit or sync across devices); delete `.tmp/agent/` scratch files before final response.
-- **Done when:** The chat report shows the ledger and lineup for every solved Gameweek (`report-format.md`), any requested HTML version is verified, and `.tmp/agent/` is cleaned.
+- **Done when:** The chat roadmap covers every solved Gameweek, the current deadline card includes the complete XI and bench, saved appendix data covers the same horizon, any requested HTML version is verified, and `.tmp/agent/` is cleaned.
 
 ## References (Load on Demand)
 - [squad-fallback.md](squad-fallback.md) — No-credentials Entry ID / manual 15-player squad resolution (load only when `refresh_data` auth fails or squad passed manually).
 - [minutes-review.md](minutes-review.md) — Bounded shortlist, source-tier rubric, closed fact-state observation format, Deterministic Minutes Compiler rules, and `--shadow` mode.
-- [report-format.md](report-format.md) — 6-section output contract, receipt/provenance tables, HTML/CLI delivery, and projection columns.
+- [report-format.md](report-format.md) — Deadline report, appendix retrieval, receipt/provenance, and position tables.

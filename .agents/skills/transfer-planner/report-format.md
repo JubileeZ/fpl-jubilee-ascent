@@ -4,11 +4,15 @@ Reference for Step 6 final presentation.
 
 ## Delivery Mode
 
-- **Chat by default:** Deliver all six sections as Markdown in the final reply, including on Codex Cloud. State the solved GW range. Include one ledger row per solved Gameweek, including rolls and chips, with the move or chip action, captain, and projected lineup points. Include a compact lineup card per Gameweek with the starting XI, captain, vice-captain, and ordered bench. The reply must be usable without opening a file, preview, or embedded visualization.
+- **Chat by default:** Lead with next deadline and time zone, exact moves and prices, FT spent and next-GW allowance, hits, chip, bank after, starting XI, captain, vice-captain, ordered bench, and lineup xPts. Follow with one roadmap row per solved GW showing action, next-GW FTs, modeled bank, and lineup xPts. State recurring captaincy once and show exceptions. Put conditions affecting a later move beside its row. Close with audit verdict, whether first plan stood or was rerun, and appendix menu.
+- **Appendix menu:** “Available on request: **Top 10 projections** · **All lineups** · **Transfer accounting** · **Availability and audit**.” Accept “Top 10 DEF” or any single position. “Top 10” alone returns four separate position tables. “All appendices” returns all saved details. Render only requested views. If request already includes Top 10, deliver it with deadline report.
+- **Save before cleanup:** Keep verified run inputs and report data together in gitignored `data/planner/report-runs/gw<start>-<end>-<evaluated-at-utc>/`. Save solution JSON, player/club/price lookup, fixture-level post-cascade projections with scoring components, evidence receipt and exact compiled CSV, review verdict and source links, plus baseline minutes and provenance needed for audit. Record run horizon and compiled digest. For an earlier run, select matching snapshot. Identify unavailable details if no matching snapshot exists. Keep snapshots local.
 - **Optional interactive HTML:** After the chat report, offer an HTML version for exploring the plan. Generate it only on explicit request and use the existing verified solution for that run. Save self-contained HTML to `data/planner/`, verify the selector reaches every lineup and the receipt tables and fixture-grained rows render, and use an opening method supported by the client. On Codex Cloud, a workspace file path alone does not provide a reader.
-- **Verification before delivery:** Check the final solution's `weeks[]` against the expected inclusive horizon. Check that the chat ledger and lineup cards each cover the same Gameweeks in order, without gaps or duplicates. If the solution has missing weeks, report which weeks are missing and label the result partial.
+- **Verification before delivery:** Check solution weeks, roadmap, saved lineups and projection horizon against expected inclusive range. Validate saved artifacts against final solve and test retrieval of at least one position table from saved data. If a week is missing, name it and label result partial.
 
-## Required Sections (All 6)
+## Appendix Contents
+
+Transfer accounting uses Section 2. All lineups uses Section 3. Top 10 projections uses Section 4. Availability and audit uses Sections 1, 5 and 6.
 
 ### 1. Audit, Triage & Correction Card
 - **Run Parameters & Minutes Stack:** `target_gw`, Planning Horizon, Solver Arm/Gap, Layer 1 preflight (`effective_model`, `selection_reason`, `freshness_status`, settled prefix), Layer 2 source (archived CSV path or `Internal Minutes Baseline`), and fallback squad defaults (`£0.0m` ITB / `1 FT` / `now_cost`, or reconstructed Entry ID summary).
@@ -34,8 +38,20 @@ One card per Gameweek across full horizon:
 - **Ordered Bench (`GK`, `1`, `2`, `3`)** with `xPts`
 
 ### 4. Top 10 Final Projections by Position (`GKP`, `DEF`, `MID`, `FWD`)
-Aggregate post-cascade `ProjectionContract` (`model.predict(df_feat, horizon)` built with `xmins_override="data/planner/xmins_override.csv"`) over `GW{start}..GW{end}`, sorted by `Total xPts` descending, top 10 per position. Use unified `/GW` naming so component rates sum to `xPts/GW` (positive drivers left, deductions `GC/GW`, `Other/GW` last):
-- **Base (all positions):** `Rank`, `Player`, `Club`, `Price`, `GW{start} xPts`, `Total xPts`, `xPts/GW`, `xPts/£m`, `xMins/GW`
+Aggregate saved post-cascade fixture projections over `GW{start}..GW{end}`. Rank within position by unrounded horizon xPts descending, then starting-GW xPts descending, then player ID ascending. Use one table per requested position and rank by row order.
+
+Compact columns for each position: `Player (club)`, `Price (£m)`, `GW{start} xPts`, `GW{start}–{end} xPts`, `xMins/GW`. Include flagged or conditional availability beside name where material. Divide horizon minutes by Gameweeks in requested range, including blanks.
+
+On “Top 10 with drivers” or “projection breakdown”, show these position-specific columns first. Label each as expected points per GW.
+
+- **GKP:** Clean sheets, saves
+- **DEF:** Clean sheets, defensive contributions
+- **MID:** Goals, assists
+- **FWD:** Goals, assists
+
+On “Top 10 value”, rank by horizon xPts divided by snapshot price in £m. Label column `Horizon xPts/£m` and retain price, horizon points and expected minutes. Explain that ratio measures forecast points per unit of current price. Transfer gain requires comparison against existing squad or another plan.
+
+On “full projection components”, include position-specific columns below. Use unified `/GW` naming so components sum to `xPts/GW`.
 - **GKP:** `App/GW`, `CS/GW`, `Save/GW`, `Bonus/GW`, `GC/GW`, `Other/GW`
 - **DEF:** `App/GW`, `CS/GW`, `DefCon/GW`, `Goal/GW`, `Ast/GW`, `Bonus/GW`, `GC/GW`, `Other/GW`
 - **MID:** `App/GW`, `Goal/GW`, `Ast/GW`, `CS/GW`, `DefCon/GW`, `Bonus/GW`, `Other/GW`
