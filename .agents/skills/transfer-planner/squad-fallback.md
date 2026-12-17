@@ -14,6 +14,24 @@ uv run python -c 'import os; from clients.env_loader import load_env; load_env()
 - If credentials are missing in Codex Cloud, check the selected environment under **Settings → Codex Cloud → Environments** and verify that the user-provided variables are available to the current task shell. Credentials configured in Antigravity apply to its shell and do not carry over to Codex Cloud. In either environment, an optional repository-root `.env` is also supported.
 - Print only presence status. Keep email, password and token values out of chat, logs and commits.
 
+## Codex Cloud browser preflight
+
+When `CODEX_ENVIRONMENT_ID` is set and a complete email/password pair is available, prefer the Cloud-provided Chromium and proxy CA in the refresh shell. This avoids the untrusted default Chromium connection and the headless Firefox startup timeout seen in Cloud. Respect an explicitly configured `FPL_PLAYWRIGHT_BROWSER`.
+
+```bash
+if [ -n "${CODEX_ENVIRONMENT_ID:-}" ] && [ -z "${FPL_PLAYWRIGHT_BROWSER:-}" ] \
+  && [ -n "${CODEX_PROXY_CERT:-}" ] && [ -f "$CODEX_PROXY_CERT" ] \
+  && command -v chromium >/dev/null && command -v openssl >/dev/null; then
+  export FPL_PLAYWRIGHT_BROWSER=chromium
+  export FPL_PLAYWRIGHT_CA_CERT="${FPL_PLAYWRIGHT_CA_CERT:-$CODEX_PROXY_CERT}"
+  export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="${PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH:-$(command -v chromium)}"
+fi
+```
+
+Run this before the refresh and reuse the same shell. After a browser certificate error or startup or navigation timeout, use this configuration for one retry before asking for an Entry ID. When Cloud Chromium was already selected and the failure was a timeout, retry once with the same configuration. Keep the browser trust exception scoped to the configured CA.
+
+Record the refresh start time. Before treating authenticated sync as successful, check that `data/raw/me.json`, its entry's `data/raw/my_team_<entry>.json`, and `data/processed/user_picks.parquet` were rewritten by that run. Check that the raw and processed picks match for the same entry and contain 15 distinct players. Report the verification without exposing account credentials or tokens.
+
 ## 1. Entry ID or Squad Missing After Auth Failure
 
 Check `data/planner/preferences.json` and `FPL_ENTRY_ID` (environment / `.env`). Ask **once**:
