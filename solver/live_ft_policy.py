@@ -24,12 +24,23 @@ def apply_live_scenario_arm(
     arm: str,
     *,
     ft_options: Mapping[str, Any] | None = None,
+    historical_comparison: bool = False,
     **arm_options: Any,
 ) -> dict[str, Any]:
     """Apply one FT policy across arms while retaining arm-specific risk settings."""
     options = apply_scenario_arm(base_options, arm, **arm_options)
     ft_policy = {**DEFAULT_LIVE_FT_OPTIONS, **(ft_options or {})}
+    if options["strategic_mode"]:
+        for key in ("ft_use_penalty", "ft_overflow_penalty"):
+            if key not in (ft_options or {}):
+                ft_policy[key] = options[key]
     ft_policy["ft_value_list"] = dict(ft_policy["ft_value_list"])
+    if not options["strategic_mode"]:
+        if not historical_comparison and ft_policy["ft_objective_mode"] != "legacy_diff":
+            for key in ("ft_use_penalty", "ft_overflow_penalty"):
+                ft_policy[key] = DEFAULT_LIVE_FT_OPTIONS[key]
+        for key in ("itb_value", "no_opposing_play", "opposing_play_penalty"):
+            ft_policy.pop(key, None)
     options.update(ft_policy)
     if options["strategic_mode"]:
         options["strategic_options"].update(

@@ -38,6 +38,10 @@ Keep arm-specific hit limits, risk settings, native season caps and planning hor
 - New replay solver identity for policy G. Compare candidates and Champion under same identity. Preserve prior evidence with originating revision. Explicit `legacy_diff` for historical comparisons.
 - Rationale: shared valuation, [short-horizon comparison](../research/ft-policy-validation/phase3-sensitivity-grid.md). [Season replays](../research/ft-policy-validation/phase4b-arm-followup.md) vs LEGACY_S0: Strategic inconclusive, Unconstrained and No Hit failed adoption criteria. Operator accepted trade-off.
 
+### Neutral objective defaults (2026-12-17)
+
+Shared live and native replay defaults set the FT overflow penalty, weekly bank reward, and direct FT-use fee to zero. Opposing-player penalties are off by default. Live Strategic arms can opt into these terms. Goalkeeper transfer friction stays zero in Strategic arms, including when older settings supply a value. The five-FT cap, terminal FT valuation, squad budget, and paid hits still apply. Explicit historical FT presets retain their recorded coefficients. Replay runs under the new defaults have a new evaluation identity.
+
 **Status:** Accepted. Policy G adopted `2026-12-15` (`#329`). Prior amendments `2026-11-24` (`#231`), `2026-12-06` (`m3c_zero_v24_u4`), `2026-12-13` ([ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md)). Amends ADR 0061.
 
 **Considered:**

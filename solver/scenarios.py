@@ -60,7 +60,7 @@ DEFAULT_STRATEGIC_OPTIONS: dict[str, Any] = {
     "bench_cover_penalty": 1.5,
     "def_stack_cap": 2,
     "def_stack_penalty": 1.2,
-    "gk_transfer_friction": 1.5,
+    "gk_transfer_friction": 0.0,
     "gk_waive_if_injured": True,
     "bb_waive_bench_cover": True,
     "fh_bench_cover_mode": "light_outfield",
@@ -172,6 +172,7 @@ def normalize_strategic_options(raw: Mapping[str, Any] | None) -> dict[str, Any]
             out[canon] = int(val)
         else:
             out[canon] = float(val)
+    out["gk_transfer_friction"] = 0.0
     out["xmins_ramp_width"] = max(0.0, float(out["xmins_ramp_width"]))
     out["fh_bench_cover_penalty"] = max(0.0, float(out["fh_bench_cover_penalty"]))
     out["bench_cover_min"] = max(0, int(out["bench_cover_min"]))
@@ -239,7 +240,6 @@ def scenario_arm_overrides(
     scale = effective_horizon_scale(horizon, decay_base=decay_base)
 
     scaled_hit_friction = round(float(strat.get("hit_friction", 1.8)) * scale, 4)
-    scaled_gk_friction = round(float(strat.get("gk_transfer_friction", 1.5)) * scale, 4)
 
     raw_ft = strategic_ft_schedule or DEFAULT_STRATEGIC_FT_SCHEDULE
     ft_schedule = {str(k): round(float(v), 4) for k, v in raw_ft.items()}
@@ -255,7 +255,7 @@ def scenario_arm_overrides(
 
     strat_scaled = dict(strat)
     strat_scaled["hit_friction"] = scaled_hit_friction
-    strat_scaled["gk_transfer_friction"] = scaled_gk_friction
+    strat_scaled["gk_transfer_friction"] = 0.0
     strat_scaled["spare_ft_hold_weight"] = resolved_hold_weight
     strat_scaled["ft_overflow_penalty"] = resolved_overflow_pen
 
@@ -286,9 +286,13 @@ def apply_scenario_arm(
 ) -> dict[str, Any]:
     norm_arm = normalize_arm_key(arm)
     options = dict(base_options)
+    options.setdefault("itb_value", 0.0)
     options.pop("num_transfers", None)
     options.pop("no_transfer_gws", None)
     if norm_arm != ARM_STRATEGIC:
+        options["itb_value"] = 0.0
+        if options.get("no_opposing_play") == "penalty":
+            options.pop("no_opposing_play")
         options.pop("ft_value_list", None)
         options.pop("horizon_scale", None)
         options.pop("spare_ft_hold_weight", None)
@@ -300,8 +304,6 @@ def apply_scenario_arm(
     if old_scale > 0 and abs(old_scale - 1.0) > 1e-4 and not strategic_options:
         if "hit_friction" in active_strategic:
             active_strategic["hit_friction"] = float(active_strategic["hit_friction"]) / old_scale
-        if "gk_transfer_friction" in active_strategic:
-            active_strategic["gk_transfer_friction"] = float(active_strategic["gk_transfer_friction"]) / old_scale
     if strategic_options:
         active_strategic.update(dict(strategic_options))
     if (
@@ -324,6 +326,8 @@ def apply_scenario_arm(
         spare_ft_hold_weight=spare_ft_hold_weight,
     )
     options.update(overrides)
+    if norm_arm == ARM_STRATEGIC and base_options.get("ft_use_penalty") is not None:
+        options["ft_use_penalty"] = base_options["ft_use_penalty"]
     return options
 
 

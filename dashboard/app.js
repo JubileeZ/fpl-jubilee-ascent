@@ -678,7 +678,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const itbBuffer = Number(document.getElementById("strategy-itb-buffer")?.value || 0);
       const decayBase = Number(document.getElementById("strategy-decay")?.value || 0.85);
       const ftVal = Number(document.getElementById("strategy-ft-val")?.value || 1.5);
-      const itbVal = Number(document.getElementById("strategy-itb-val")?.value || 0.08);
+      const itbVal = Number(document.getElementById("strategy-itb-val")?.value || 0);
       const benchW1 = Number(document.getElementById("strategy-bench-w1")?.value || 0.21);
       const benchW2 = Number(document.getElementById("strategy-bench-w2")?.value || 0.06);
 
