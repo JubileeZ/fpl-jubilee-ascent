@@ -54,7 +54,7 @@ def test_adr_0065_strategic_options_and_post_transfer_ft_parity() -> None:
     assert opts["ft_use_penalty"] == 0.0
     assert opts["ft_objective_mode"] == "terminal_v2"
     assert opts["spare_ft_hold_weight"] == 0.0
-    assert opts["ft_overflow_penalty"] == 0.5
+    assert opts["ft_overflow_penalty"] == 0.0
     assert opts["ft_value_list"] == {"2": 1.6, "3": 0.7, "4": 0.2, "5": 0.0}
     id1 = replay_evaluation_identity(
         model_name="m",
@@ -140,10 +140,15 @@ def test_adr_0065_strategic_options_and_post_transfer_ft_parity() -> None:
     assert cert_5ft_waived.objective == pytest.approx(cert_5ft_zero_w.objective, abs=1e-6)
 
     # Native ft_overflow_penalty deducts 0.5 on GW2 and 0.5 * 0.85 on GW3 for 5->5 cap overflow vs ft_overflow_penalty=0.0
-    _, cert_5ft_no_ov = native_strategic_solve(
-        st_5ft, 2, no_upgrade_forecasts, {**h2_opts, "ft_overflow_penalty": 0.0}
+    _, cert_5ft_with_overflow = native_strategic_solve(
+        st_5ft, 2, no_upgrade_forecasts, {**h2_opts, "ft_overflow_penalty": 0.5}
     )
-    assert cert_5ft_no_ov.objective - cert_5ft_zero_w.objective == pytest.approx(0.5 * (1.0 + 0.85), abs=1e-6)
+    assert cert_5ft_zero_w.objective - cert_5ft_with_overflow.objective == pytest.approx(0.5 * (1.0 + 0.85), abs=1e-6)
+
+    _, cert_5ft_itb_reward = native_strategic_solve(
+        st_5ft, 2, no_upgrade_forecasts, {**h2_opts, "itb_value": 0.08}
+    )
+    assert cert_5ft_itb_reward.objective - cert_5ft_zero_w.objective == pytest.approx(0.08 * (1.0 + 0.85))
 
     # With no eligible purchases, a 1 -> 3 bank earns one terminal credit only.
     _, banked = native_strategic_solve(state, 2, no_upgrade_forecasts, h2_opts)

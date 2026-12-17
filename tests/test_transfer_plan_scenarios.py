@@ -55,7 +55,7 @@ def test_strategic_applies_variance_defaults_and_hit_hurdle() -> None:
     assert overrides["ft_objective_mode"] == "terminal_v2"
     assert overrides["ft_use_penalty"] == 0.0
     assert overrides["spare_ft_hold_weight"] == 0.0
-    assert overrides["ft_overflow_penalty"] == 0.5
+    assert overrides["ft_overflow_penalty"] == 0.0
     assert overrides["strategic_options"] == DEFAULT_STRATEGIC_OPTIONS
     assert overrides["ft_value_list"] == DEFAULT_STRATEGIC_FT_SCHEDULE
 
@@ -63,10 +63,10 @@ def test_strategic_applies_variance_defaults_and_hit_hurdle() -> None:
     overrides_h10 = scenario_arm_overrides(ARM_STRATEGIC, start_gw=5, free_transfer_bank=2, horizon=10)
     scale_10 = effective_horizon_scale(10, decay_base=0.85, base_horizon=5)
     assert overrides_h10["hit_friction"] == pytest.approx(1.8 * scale_10, rel=1e-3)
-    assert overrides_h10["gk_transfer_friction"] == pytest.approx(1.5 * scale_10, rel=1e-3)
+    assert overrides_h10["gk_transfer_friction"] == 0.0
     assert overrides_h10["ft_value_list"] == DEFAULT_STRATEGIC_FT_SCHEDULE
     assert overrides_h10["spare_ft_hold_weight"] == 0.0
-    assert overrides_h10["ft_overflow_penalty"] == 0.5
+    assert overrides_h10["ft_overflow_penalty"] == 0.0
 
     # Weekly penalties & F3 modes remain unscaled
     assert overrides_h10["starter_xmins_floor"] == 65.0
@@ -135,7 +135,7 @@ def test_apply_scenario_arm_idempotent_scaling_and_isolation() -> None:
         assert options["ft_objective_mode"] == "terminal_v2"
         assert options["ft_value_list"] == DEFAULT_STRATEGIC_FT_SCHEDULE
         assert options["spare_ft_hold_weight"] == 0.0
-        assert options["ft_overflow_penalty"] == 0.5
+        assert options["ft_overflow_penalty"] == 0.0
         assert options["ft_use_penalty"] == 0.0
         for key in DEFAULT_STRATEGIC_OPTIONS.keys() - {"spare_ft_hold_weight", "ft_overflow_penalty"}:
             assert options.get(key) is None
@@ -369,12 +369,15 @@ def test_execute_transfer_plan_scenarios_reuses_cache(tmp_path: Path) -> None:
 def test_live_ft_defaults_and_legacy_preset(arm: str) -> None:
     from solver.live_ft_policy import LEGACY_S0, apply_live_scenario_arm
 
-    options = apply_live_scenario_arm({"horizon": 10, "ft_value": 1.5, "ft_use_penalty": 0.2}, arm)
+    options = apply_live_scenario_arm({"horizon": 10, "ft_value": 1.5}, arm)
     assert options["ft_value"] == 0.0
     assert options["ft_value_list"] == {"2": 1.60, "3": 0.70, "4": 0.20, "5": 0.00}
     assert options["ft_use_penalty"] == 0.0
     assert options["ft_objective_mode"] == "terminal_v2"
-    assert options["ft_overflow_penalty"] == 0.50
+    assert options["ft_overflow_penalty"] == 0.0
+    assert options.get("itb_value", 0.0) == 0.0
+    assert options.get("no_opposing_play", False) is False
+    assert options.get("gk_transfer_friction", 0.0) == 0.0
     assert options["spare_ft_hold_weight"] == 0.0
     assert options["weekly_hit_limit"] == (0 if arm == ARM_NO_HIT else (2 if arm == ARM_STRATEGIC else 1))
 
@@ -382,3 +385,31 @@ def test_live_ft_defaults_and_legacy_preset(arm: str) -> None:
     assert legacy["ft_objective_mode"] == "legacy_diff"
     assert legacy["ft_value_list"] == {"2": 2.4, "3": 1.44, "4": 0.72, "5": 0.24}
     assert legacy["ft_use_penalty"] == legacy["ft_overflow_penalty"] == 0.4
+
+
+@pytest.mark.parametrize("arm", [ARM_STRATEGIC, ARM_UNCONSTRAINED, ARM_NO_HIT])
+def test_objective_modifiers_require_strategic_opt_in(arm: str) -> None:
+    from solver.live_ft_policy import apply_live_scenario_arm
+
+    options = apply_live_scenario_arm(
+        {"itb_value": 0.08, "ft_use_penalty": 0.15, "no_opposing_play": "penalty"},
+        arm,
+        strategic_options={"ft_overflow_penalty": 0.5, "gk_transfer_friction": 2.0},
+    )
+    strategic = arm == ARM_STRATEGIC
+    assert options["itb_value"] == (0.08 if strategic else 0.0)
+    assert options["ft_use_penalty"] == (0.15 if strategic else 0.0)
+    assert options["ft_overflow_penalty"] == (0.5 if strategic else 0.0)
+    assert (options.get("no_opposing_play") == "penalty") is strategic
+    assert options.get("gk_transfer_friction", 0.0) == 0.0
+    assert options["hit_cost"] == 4.0
+
+
+def test_terminal_ft_comparison_can_preserve_historical_coefficients() -> None:
+    from solver.live_ft_policy import apply_live_scenario_arm
+
+    settings = {"ft_use_penalty": 0.15, "ft_overflow_penalty": 0.50}
+    live = apply_live_scenario_arm({}, ARM_NO_HIT, ft_options=settings)
+    historical = apply_live_scenario_arm({}, ARM_NO_HIT, ft_options=settings, historical_comparison=True)
+    assert live["ft_use_penalty"] == live["ft_overflow_penalty"] == 0.0
+    assert all(historical[key] == value for key, value in settings.items())

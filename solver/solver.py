@@ -226,7 +226,7 @@ def _exact_k_domination_prune(
         or options.get("double_defense_pick") is True
         or options.get("no_transfer_by_position")
         or options.get("num_transfers") is not None
-        or float(options.get("itb_value", 0.08) or 0.0) < 0.0
+        or float(options.get("itb_value", 0.0) or 0.0) < 0.0
         or int(options.get("num_iterations", 1) or 1) > 1
     ):
         return data
@@ -704,7 +704,7 @@ def solve_multi_period_fpl(data, options):
     ft_objective_mode = str(options.get("ft_objective_mode") or DEFAULT_FT_OPTIONS["ft_objective_mode"]).strip().lower()
     if ft_objective_mode not in FT_OBJECTIVE_MODES:
         raise ValueError(f"Invalid ft_objective_mode {ft_objective_mode!r}; expected one of {FT_OBJECTIVE_MODES}")
-    itb_value = options.get("itb_value", 0.08)
+    itb_value = options.get("itb_value", 0.0)
     initial_ft = max(0, data.get("ft", 1))
     raw_ft_base = data.get("ft_base")
     default_ft_base = max(1, initial_ft) if ft_objective_mode == "terminal_v2" else 1
@@ -1425,7 +1425,7 @@ def solve_multi_period_fpl(data, options):
     bench_cover_penalty = float(_resolve_strategic_param(options, strategic_opts, "bench_cover_penalty", 1.5 if strategic_enabled else 0.0))
     def_stack_cap = int(_resolve_strategic_param(options, strategic_opts, "def_stack_cap", 2 if strategic_enabled else 5))
     def_stack_penalty = float(_resolve_strategic_param(options, strategic_opts, "def_stack_penalty", 1.2 if strategic_enabled else 0.0))
-    gk_transfer_friction = float(_resolve_strategic_param(options, strategic_opts, "gk_transfer_friction", 1.5 if strategic_enabled else 0.0))
+    gk_transfer_friction = float(_resolve_strategic_param(options, strategic_opts, "gk_transfer_friction", 0.0))
     gk_waive_if_injured = bool(_resolve_strategic_param(options, strategic_opts, "gk_waive_if_injured", bool(strategic_enabled)))
     bb_waive_bench_cover = bool(_resolve_strategic_param(options, strategic_opts, "bb_waive_bench_cover", bool(strategic_enabled)))
     fh_bench_cover_mode = str(

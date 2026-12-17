@@ -453,7 +453,7 @@ def strategic_options_panel(planner: Planner, store: PlanStore | None = None) ->
             "GK transfer friction (pts)",
             min_value=0.0,
             max_value=10.0,
-            value=float(strat.get("gk_transfer_friction", 1.5)),
+            value=0.0, disabled=True,
             step=0.5,
             key="strat-gk-friction",
         )

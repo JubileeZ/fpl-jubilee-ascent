@@ -156,7 +156,7 @@ def test_optin_default_parity_and_hold_cap_state(tmp_path: Path) -> None:
         hold_opts = {**base_opts, "spare_ft_hold_weight": 0.15}
 
         sol_omitted = solve_multi_period_fpl(prep_data(my_data, dict(hold_opts)), dict(hold_opts))[0]
-        explicit_default = {**hold_opts, "spare_ft_hold_cap_state": None, "ft_overflow_penalty": 0.50}
+        explicit_default = {**hold_opts, "spare_ft_hold_cap_state": None, "ft_overflow_penalty": 0.0}
         sol_default = solve_multi_period_fpl(prep_data(my_data, explicit_default), explicit_default)[0]
         assert sol_default["score"] == pytest.approx(sol_omitted["score"], abs=1e-9)
 
@@ -194,7 +194,8 @@ def test_optin_ft_overflow_penalty_prevents_terminal_5ft_waste(tmp_path: Path) -
         assert plan_base["weeks"][-1]["ft"] == 5.0
         assert plan_base["weeks"][-1]["transfer_count"] == 0.0
 
-        sol_pen = solve_multi_period_fpl(prep_data(my_data, dict(base_opts)), dict(base_opts))[0]
+        penalty_opts = {**base_opts, "ft_overflow_penalty": 0.5}
+        sol_pen = solve_multi_period_fpl(prep_data(my_data, penalty_opts), penalty_opts)[0]
         plan_pen = serialize_transfer_plan(
             sol_pen,
             champion="test_model",

@@ -598,6 +598,7 @@ def build_solver_inputs_for_state(
         base_options,
         arm,
         ft_options=policy.to_ft_options(),
+        historical_comparison=True,
         horizon=horizon,
         decay_base=DEFAULT_DECAY_BASE,
     )
