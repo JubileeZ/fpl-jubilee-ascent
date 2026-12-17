@@ -7,7 +7,7 @@ DEFAULT_FT_OPTIONS: dict[str, Any] = {
     "ft_value": 0.0,
     "ft_value_list": {"2": 1.60, "3": 0.70, "4": 0.20, "5": 0.00},
     "ft_use_penalty": 0.0,
-    "ft_overflow_penalty": 0.50,
+    "ft_overflow_penalty": 0.0,
     "spare_ft_hold_weight": 0.0,
 }
 

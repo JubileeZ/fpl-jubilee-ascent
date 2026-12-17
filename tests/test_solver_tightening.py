@@ -169,7 +169,13 @@ def test_v3_plus_tightening_exact_parity_and_golden_oracle(
 ) -> None:
     my_data, base_opts, _ = _build_synthetic_solver_inputs(tmp_path, horizon=3, ft=2, ft_base=2, extra_players=25)
     # Reproduce the pre-V3 objective that generated the frozen golden scores.
-    base_opts.update(ft_objective_mode="legacy_diff", ft_value=1.5, ft_overflow_penalty=0.0)
+    base_opts.update(
+        ft_objective_mode="legacy_diff",
+        ft_value=1.5,
+        ft_overflow_penalty=0.0,
+        itb_value=0.08,
+        gk_transfer_friction=1.5 if extra_opts.get("strategic_mode") else 0.0,
+    )
 
     if case_name == "force_keep_booked":
         extra_opts = {

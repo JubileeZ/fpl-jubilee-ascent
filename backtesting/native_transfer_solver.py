@@ -533,7 +533,7 @@ def _build_native_milp(
                 for p in ids
             )
         objective = score - float(options["hit_hurdle"]) * paid
-        objective += 0.008 * bank[gw] - floor_penalty - bcover_pen * cover
+        objective += (float(options.get("itb_value", 0.0)) / 10) * bank[gw] - floor_penalty - bcover_pen * cover
         objective -= abs(float(options["def_stack_penalty"])) * total(stack) + gk_cost
         week_objectives.append(decay ** (gw - state.deadline) * objective)
 
