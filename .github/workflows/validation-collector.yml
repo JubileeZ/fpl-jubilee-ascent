@@ -20,9 +20,8 @@ on:
           - availability
           - bootstrap-s1-baseline
       season:
-        description: "Active validation season"
-        required: true
-        default: "2026-27"
+        description: "Active validation season (blank uses lifecycle config)"
+        required: false
       checkpoint_gw:
         description: "Checkpoint gameweek (15, 30, or 38)"
         required: false
@@ -36,9 +35,8 @@ on:
         required: false
         default: "default-slate"
       development_season:
-        description: "Development (S-1) season for freeze / bootstrap-s1-baseline"
+        description: "Development (S-1) season for freeze / bootstrap-s1-baseline (blank uses lifecycle config)"
         required: false
-        default: "2025-26"
       champion:
         description: "Confirmed Champion model name"
         required: false
@@ -82,14 +80,6 @@ jobs:
       - name: Sync frozen dependencies
         run: uv sync --frozen
 
-      - name: Resolve active season
-        shell: bash
-        run: |
-          if [ -z "${SEASON}" ]; then
-            SEASON=$(python3 -c "import json; print(json.load(open('config/season_lifecycle.json'))['active_season'])")
-            echo "SEASON=$SEASON" >> "$GITHUB_ENV"
-          fi
-
       - name: Hydrate availability-snapshots history
         shell: bash
         run: |
@@ -100,7 +90,7 @@ jobs:
           fi
 
       - name: Capture changed availability package
-        run: uv run python -m commands.capture_availability_snapshot --season "$SEASON" --snapshot-root "$RUNNER_TEMP/availability-snapshots"
+        run: uv run python -m commands.capture_availability_snapshot --season="$SEASON" --snapshot-root "$RUNNER_TEMP/availability-snapshots"
 
       - name: Publish changed availability package to availability-snapshots
         shell: bash
@@ -139,7 +129,7 @@ jobs:
       CHECKPOINT_GW: ${{ github.event.inputs.checkpoint_gw || '15' }}
       BATCH_JSON: ${{ github.event.inputs.batch_json || '' }}
       SLATE_ID: ${{ github.event.inputs.slate_id || '' }}
-      DEV_SEASON: ${{ github.event.inputs.development_season || '2025-26' }}
+      DEV_SEASON: ${{ github.event.inputs.development_season || '' }}
       CHAMPION: ${{ github.event.inputs.champion || 'def_xg_shrink_challenger' }}
       CANDIDATES: ${{ github.event.inputs.candidates || '' }}
       APPROVAL_REF: ${{ github.event.inputs.approval_reference || '' }}
@@ -167,12 +157,16 @@ jobs:
             git archive --format=tar origin/validation-evidence | tar -x -C "$RUNNER_TEMP/validation-evidence"
           fi
 
-      - name: Resolve dynamic active season and slate
+      - name: Resolve seasons and slate
         shell: bash
         run: |
           if [ -z "${SEASON}" ]; then
-            SEASON=$(uv run python -c "from backtesting.season_rules import load_season_lifecycle; print(load_season_lifecycle().season_for_role('active_validation'))")
+            SEASON=$(uv run python -c "from backtesting.season_rules import load_season_lifecycle; print(load_season_lifecycle().active_season)")
             echo "SEASON=$SEASON" >> "$GITHUB_ENV"
+          fi
+          if [[ -z "$DEV_SEASON" && ( "$ACTION" == "freeze" || "$ACTION" == "bootstrap-s1-baseline" ) ]]; then
+            DEV_SEASON=$(uv run python -c "from backtesting.season_rules import load_season_lifecycle; print(load_season_lifecycle().season_for_role('development'))")
+            echo "DEV_SEASON=$DEV_SEASON" >> "$GITHUB_ENV"
           fi
           if [ -z "${SLATE_ID}" ]; then
             SLATE_ID=$(python3 -c "import json, pathlib, sys; p = pathlib.Path(sys.argv[1]); s = sys.argv[2]; d = json.loads(p.read_text(encoding='utf-8')) if p.is_file() else {}; sid = d.get('slate_id') if d.get('season') == s else ''; print(sid.strip() if isinstance(sid, str) and sid.strip() else 'default-slate')" "$RUNNER_TEMP/validation-evidence/slate.json" "$SEASON")
