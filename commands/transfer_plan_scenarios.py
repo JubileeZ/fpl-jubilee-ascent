@@ -195,7 +195,10 @@ def execute_transfer_plan_scenarios(
     ft_options: Mapping[str, Any] | None = None,
     preflight: Any | None = None,
     expected_fpl_scoring: bool = False,
+    bench_swap_proxy: bool | None = None,
 ) -> dict[str, Any]:
+    if bench_swap_proxy is None:
+        bench_swap_proxy = not expected_fpl_scoring
     if expected_fpl_scoring:
         if scenarios_path == SCENARIOS_PATH:
             scenarios_path = SCENARIOS_PATH.with_stem("transfer_plan_scenarios_expected_fpl")
@@ -223,6 +226,7 @@ def execute_transfer_plan_scenarios(
         ft_options=ft_options,
         xmins_override=xmins_override,
         expected_fpl_scoring=expected_fpl_scoring,
+        bench_swap_proxy=bench_swap_proxy,
     )
     if not force:
         cached = load_scenarios_payload(scenarios_path)
@@ -269,6 +273,7 @@ def execute_transfer_plan_scenarios(
         force_keep=force_keep or [],
     )
     base["expected_fpl_scoring"] = expected_fpl_scoring
+    base["bench_swap_proxy"] = bench_swap_proxy
     if datasource:
         base["datasource"] = datasource
     if preflight is not None:

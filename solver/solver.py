@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from projections.expected_gw_score import appearance_probability
-from solver.autosub_objective import expected_autosub_points
+from solver.autosub_objective import expected_autosub_points, reference_bench_weights
 from solver.data_parser import read_data
 from solver.ft_policy import DEFAULT_FT_OPTIONS, FT_OBJECTIVE_MODES, cumulative_terminal_ft_values
 from solver.planning import chip_set_for_gw
@@ -729,6 +729,9 @@ def solve_multi_period_fpl(data, options):
     objective = options.get("objective", "decay")
     decay_base = options.get("decay_base", 0.84)
     expected_scoring = bool(options.get("expected_fpl_scoring", False))
+    bench_swap_proxy = bool(options.get("bench_swap_proxy", False))
+    if expected_scoring and bench_swap_proxy:
+        raise ValueError("Choose either exact expected FPL scoring or the bench swap proxy")
     if expected_scoring and options.get("solver") == "gurobi":
         raise ValueError("Expected FPL scoring is available with the HiGHS solver")
     bench_weights = options.get("bench_weights", {0: 0.03, 1: 0.21, 2: 0.06, 3: 0.002})
@@ -913,6 +916,18 @@ def solve_multi_period_fpl(data, options):
     m.addConstrs([lineup_type_count[t, w] >= squad_min_play[t] for t in el_types for w in gws])
     m.addConstrs([lineup_type_count[t, w] <= squad_max_play[t] + legacy_boost[w] for t in el_types for w in gws])
     m.addConstrs([squad_type_count[t, w] == squad_select[t] for t in el_types for w in gws])
+    submitted_bb = {}
+    if bench_swap_proxy and bb_active:
+        submitted_bb = bin_vars(players, gws, name="submitted_bb")
+        for w in gws:
+            m.addConstr(sum_(submitted_bb[p, w] for p in players) == LINEUP_SIZE * use_bb[w])
+            for p in players:
+                m.addConstr(submitted_bb[p, w] <= lineup[p, w])
+                m.addConstr(captain[p, w] + vicecap[p, w] <= submitted_bb[p, w] + 1 - use_bb[w])
+            for t in el_types:
+                count = sum_(submitted_bb[p, w] for p in players if player_type[p] == t)
+                m.addConstr(count >= squad_min_play[t] * use_bb[w])
+                m.addConstr(count <= squad_max_play[t] * use_bb[w])
     scoring_lineup = lineup
     if expected_scoring and bb_active:
         boosted_bench = cont_vars(players, gws, name="boosted_bench", ub=1)
@@ -1248,7 +1263,13 @@ def solve_multi_period_fpl(data, options):
         for player_id, gw in options.get(option) or []:
             if player_id not in players or gw not in gws:
                 raise ValueError(f"Lineup override Player {player_id} GW{gw} is outside solver pool/horizon")
-            m.addConstr(variable[player_id, gw] == value)
+            if bench_swap_proxy and option == "force_bench_gws":
+                m.addConstr(lineup[player_id, gw] <= use_bb[gw])
+                m.addConstr(captain[player_id, gw] + vicecap[player_id, gw] == 0)
+                if submitted_bb:
+                    m.addConstr(submitted_bb[player_id, gw] == 0)
+            else:
+                m.addConstr(variable[player_id, gw] == value)
 
     if options.get("no_future_transfer", None):
         print("OC - No Future Tr")
@@ -1649,8 +1670,9 @@ def solve_multi_period_fpl(data, options):
     # Objectives
     hit_cost = options.get("hit_cost", 4)
     vcap_weight = None if expected_scoring else options.get("vcap_weight")
-    if vcap_weight is None:
+    if vcap_weight is None or bench_swap_proxy:
         dnp = _gameweek_dnp_probabilities(merged_data, players, gws, validate=expected_scoring)
+    if vcap_weight is None:
         vice_fallback = cont_vars(players, gws, name="vice_fallback", lb=0)
         for w in gws:
             # Only the selected vice receives the captain's DNP mass. TC doubles that mass.
@@ -1678,6 +1700,17 @@ def solve_multi_period_fpl(data, options):
         }
     else:
         autosub = dict.fromkeys(gws, 0)
+    proxy_weights = {}
+    if bench_swap_proxy:
+        minima = (squad_min_play[2], squad_min_play[3], squad_min_play[4])
+        proxy_weights = {
+            (w, slot, pos): weight
+            for w in gws
+            for (slot, pos), weight in reference_bench_weights(
+                initial_squad, player_type, {p: points_player_week[p, w] for p in players},
+                {p: dnp[p, w] for p in players}, minima,
+            ).items()
+        }
     gw_xp = {
         w: sum_(
             points_player_week[p, w]
@@ -1687,7 +1720,8 @@ def solve_multi_period_fpl(data, options):
                 + vice_fallback[p, w]
                 + (use_tc[p, w] if tc_active else 0)
                 + (0 if expected_scoring else
-                   sum_(bench_weights[o] * bench[p, w, o] for o in order if (p, w, o) in bench))
+                   sum_(proxy_weights.get((w, o, player_type[p]), bench_weights[o]) * bench[p, w, o]
+                        for o in order if (p, w, o) in bench))
             )
             for p in players
         ) + autosub[w]
@@ -1864,18 +1898,26 @@ def solve_multi_period_fpl(data, options):
             wc_w = val(use_wc[w]) > BINARY_THRESHOLD if wc_active else False
             bb_w = val(use_bb[w]) > BINARY_THRESHOLD if bb_active else False
             tc_w = val(use_tc_gw[w]) > BINARY_THRESHOLD if tc_active else False
+            bb_bench = {}
+            if bb_w and submitted_bb:
+                reserves = sorted(
+                    (p for p in players if val(lineup[p, w]) > BINARY_THRESHOLD
+                     and val(submitted_bb[p, w]) <= BINARY_THRESHOLD),
+                    key=lambda p: (player_type[p] != 1, -points_player_week[p, w], p),
+                )
+                bb_bench = {p: slot for slot, p in enumerate(reserves)}
             for p in players:
                 sfh_val = val(squad_fh[p, w]) if fh_active else 0.0
                 if val(squad[p, w]) + sfh_val + val(transfer_out[p, w]) > BINARY_THRESHOLD:
                     lp = merged_data.loc[p]
                     is_captain = 1 if val(captain[p, w]) > BINARY_THRESHOLD else 0
                     is_squad = 1 if (not fh_w and val(squad[p, w]) > BINARY_THRESHOLD) or (fh_w and sfh_val > BINARY_THRESHOLD) else 0
-                    is_lineup = 1 if val(lineup[p, w]) > BINARY_THRESHOLD else 0
+                    is_lineup = int(val(lineup[p, w]) > BINARY_THRESHOLD and p not in bb_bench)
                     is_vice = 1 if val(vicecap[p, w]) > BINARY_THRESHOLD else 0
                     is_tc = 1 if (tc_active and val(use_tc[p, w]) > BINARY_THRESHOLD) else 0
                     is_transfer_in = 1 if val(transfer_in[p, w]) > BINARY_THRESHOLD else 0
                     is_transfer_out = 1 if val(transfer_out[p, w]) > BINARY_THRESHOLD else 0
-                    bench_value = -1
+                    bench_value = bb_bench.get(p, -1)
                     for o in order:
                         if (p, w, o) in bench and val(bench[p, w, o]) > BINARY_THRESHOLD:
                             bench_value = o
@@ -1886,7 +1928,7 @@ def solve_multi_period_fpl(data, options):
                         if not is_transfer_out
                         else (sell_price[p] if p in price_modified_players and val(transfer_out_first[p, w]) > BINARY_THRESHOLD else buy_price[p])
                     )
-                    multiplier = int(is_lineup or (expected_scoring and bb_w and is_squad)) + is_captain + is_tc
+                    multiplier = int(is_lineup or (bb_w and is_squad)) + is_captain + is_tc
                     xp_cont = points_player_week[p, w] * multiplier
 
                     if wc_w:
@@ -1997,7 +2039,8 @@ def solve_multi_period_fpl(data, options):
                 entries = type_players.apply(get_display, axis=1)
                 summary_of_actions += "\t" + ", ".join(entries.tolist()) + "\n"
             summary_of_actions += "Bench: \n\t" + ", ".join(bench_players.apply(get_display, axis=1)) + "\n"
-            weekly_xp = val(gw_xp[w]) if expected_scoring else lineup_players["xp_cont"].sum()
+            weekly_xp = (val(gw_xp[w]) if expected_scoring or (bench_swap_proxy and chip_decision == "BB")
+                         else lineup_players["xp_cont"].sum())
             score_label = "Expected FPL points" if expected_scoring else "Lineup xPts"
             summary_of_actions += f"{score_label}: {round(weekly_xp, 2)}\n"
             if w != max(gws):
@@ -2213,6 +2256,7 @@ def solve_multi_period_fpl(data, options):
                 "picks": picks_df,
                 "total_xp": total_xp,
                 **({"scoring_objective": "expected_fpl"} if expected_scoring else {}),
+                **({"scoring_objective": "bench_swap_proxy"} if bench_swap_proxy else {}),
                 "summary": summary_of_actions,
                 "statistics": statistics,
                 "buy": buy_decisions,
