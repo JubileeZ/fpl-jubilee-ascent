@@ -287,7 +287,7 @@ def transfer_plan_options_for_dashboard(
 ) -> dict[str, object]:
     options = load_settings()
     options.pop("expected_fpl_scoring", None)
-    options["bench_swap_proxy"] = True
+    options.pop("bench_swap_proxy", None)
     horizon = clamp_planning_horizon(horizon)
     gws = planning_gameweeks(target_gw, horizon)
     chips = solver_options_from_plan(
@@ -315,7 +315,6 @@ def execute_transfer_plan(
     solution_path: Path,
 ) -> dict:
     """Run MILP and write a JSON-safe Transfer Plan."""
-    options.setdefault("bench_swap_proxy", not options.get("expected_fpl_scoring", False))
     horizon = clamp_planning_horizon(int(options.get("horizon", DEFAULT_PLANNING_HORIZON)))
     options["horizon"] = horizon
     if "gap" not in options:

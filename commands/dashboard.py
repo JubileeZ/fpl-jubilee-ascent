@@ -612,6 +612,7 @@ def run_strategy_solve_job(*, options: dict[str, object], target_gw: int = 1) ->
         solution_path = PROJECT_ROOT / "data" / "strategy_solution.json"
 
         solver_opts = load_settings()
+        solver_opts["bench_swap_proxy"] = True
         solver_opts.update(DEFAULT_LIVE_FT_OPTIONS)
         solver_opts.update(options)
         datasource = options.get("datasource")
@@ -862,6 +863,7 @@ def run_branch_solve_job(*, options: dict[str, object], parent_node_id: str, tar
         solution_path = PROJECT_ROOT / "data" / "branch_solution.json"
 
         solver_opts = load_settings()
+        solver_opts["bench_swap_proxy"] = True
         solver_opts.update(DEFAULT_LIVE_FT_OPTIONS)
         solver_opts.update(options)
 
