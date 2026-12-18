@@ -492,6 +492,13 @@ def test_validation_collector_workflow_contract() -> None:
     assert "ubuntu-latest" not in text
     assert "uv sync --frozen" in text
     assert "group: validation-evidence" in text
+    assert 'cron: "17 * * * *"' in text
+    assert 'cron: "47 * * * *"' in text
+    jobs = text.split("\n  capture-availability-snapshot:\n", maxsplit=1)[1]
+    capture_job, collect_job = jobs.split("\n  collect-and-evaluate:\n", maxsplit=1)
+    assert "group: availability-snapshots" in capture_job
+    assert "cancel-in-progress: false" in capture_job
+    assert "github.event.schedule == '17 * * * *'" in collect_job
     assert "vars.CHAMPION_ADOPTION_LIVE_ENABLED == 'true'" in text
     assert "workflow_dispatch" in text
     assert "commands.produce_validation_evidence" in text
