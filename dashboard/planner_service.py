@@ -183,6 +183,7 @@ def solve_request(request: dict[str, Any], paths: PlannerPaths) -> dict[str, Any
         raise ValueError("Operational inputs changed before solve. Refresh and retry.")
     planner = Planner(request["dataset"], request["state"])
     options = solver_options(planner, paths)
+    options["bench_swap_proxy"] = True
     plans: dict[str, Any] = {}
     errors: dict[str, str] = {}
     run_directory = paths.storage / "solutions" / request["snapshot"]

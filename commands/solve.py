@@ -40,6 +40,7 @@ from solver.planning import (
 from solver.utils import DEFAULT_PLANNING_HORIZON, load_settings
 from solver.solver import prep_data, solve_multi_period_fpl
 from solver.live_ft_policy import DEFAULT_LIVE_FT_OPTIONS, apply_live_scenario_arm
+from solver.lineup_selection import polish_transfer_plan
 from solver.scenarios import (
     ARM_NO_HIT,
     DEFAULT_STRATEGIC_OPTIONS,
@@ -285,6 +286,8 @@ def transfer_plan_options_for_dashboard(
     datasource: str | None = None,
 ) -> dict[str, object]:
     options = load_settings()
+    options.pop("expected_fpl_scoring", None)
+    options.pop("bench_swap_proxy", None)
     horizon = clamp_planning_horizon(horizon)
     gws = planning_gameweeks(target_gw, horizon)
     chips = solver_options_from_plan(
@@ -361,6 +364,8 @@ def execute_transfer_plan(
         base_model=str(options["base_model"]) if options.get("base_model") else None,
         target_gw_deadline=str(options["target_gw_deadline"]) if options.get("target_gw_deadline") else None,
     )
+    if options.get("bench_swap_proxy"):
+        polish_transfer_plan(plan, solver_data, options)
     solution_path.parent.mkdir(parents=True, exist_ok=True)
     with open(solution_path, "w", encoding="utf-8") as f:
         json.dump(plan, f, indent=2)
@@ -617,7 +622,10 @@ def build_my_data_from_parent_state(parent_state: dict[str, Any], processed_dir:
 
 
 def _print_plan_audit(plan: dict[str, Any]) -> None:
-    audit_lines = format_strategic_audit_lines((plan.get("meta") or {}).get("strategic_audit"))
+    meta = plan.get("meta") or {}
+    audit_lines = format_strategic_audit_lines(meta.get("strategic_audit"))
+    if audit_lines and meta.get("strategic_audit_lineup") == "milp_before_lineup_selection":
+        print("Strategic audit uses the lineup from the transfer solve.")
     if audit_lines:
         print("\n".join(audit_lines) + "\n")
 
@@ -635,6 +643,16 @@ def main() -> None:
         type=str,
         help="Projections model name to use as datasource (default: Provisional Active else Confirmed Champion)",
     )
+    scoring = parser.add_mutually_exclusive_group()
+    scoring.add_argument(
+        "--expected-fpl-scoring",
+        action="store_true",
+        help="Experimentally optimize expected legal autosubs and captaincy",
+    )
+    scoring.add_argument("--bench-swap-proxy", action="store_true",
+                         help="Use forecast bench weights and exact lineup selection (default)")
+    scoring.add_argument("--flat-bench-weights", action="store_true",
+                         help="Use legacy flat weights and the solver's submitted lineup")
     parser.add_argument(
         "--champion",
         action="store_true",
@@ -939,6 +957,8 @@ def main() -> None:
     except ValueError as exc:
         parser.error(str(exc))
     options.update(dynamic_options)
+    options["expected_fpl_scoring"] = args.expected_fpl_scoring
+    options["bench_swap_proxy"] = not (args.flat_bench_weights or args.expected_fpl_scoring)
 
     if args.decay_base is not None:
         options["decay_base"] = args.decay_base
@@ -1003,7 +1023,9 @@ def main() -> None:
             target_gw_deadline = None
 
     is_rerun = bool(args.rerun or args.pin_reviewed_model)
-    prior_sol_path = (PROJECT_ROOT / "data" / "solution.json") if is_rerun else None
+    solution_filename = "solution_expected_fpl.json" if args.expected_fpl_scoring else "solution.json"
+    solution_path = PROJECT_ROOT / "data" / solution_filename
+    prior_sol_path = solution_path if is_rerun else None
     try:
         preflight = resolve_weekly_planner_model(
             evidence_dir=args.evidence_dir,
@@ -1061,7 +1083,7 @@ def main() -> None:
                 options,
                 processed_dir=processed_dir,
                 target_gw=target_gw,
-                solution_path=PROJECT_ROOT / "data" / "solution.json",
+                solution_path=solution_path,
             )
         except ValueError as exc:
             logger.error(f"Invalid chip configuration: {exc}")
@@ -1116,6 +1138,10 @@ def main() -> None:
             }
             if ft_options:
                 scenario_kwargs["ft_options"] = ft_options
+            if args.expected_fpl_scoring:
+                scenario_kwargs["expected_fpl_scoring"] = True
+            if args.flat_bench_weights:
+                scenario_kwargs["bench_swap_proxy"] = False
             if any(booked.values()):
                 scenario_kwargs["booked_chips"] = booked
             payload = execute_transfer_plan_scenarios(**scenario_kwargs)
