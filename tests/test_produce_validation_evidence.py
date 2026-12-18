@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
+from textwrap import dedent
 from typing import Any
 
 import pandas as pd
@@ -17,6 +22,7 @@ from backtesting.portable_evidence import (
     verify_checkpoint_snapshot_archive,
 )
 from backtesting.promotion_evidence import GUARD_SEMANTICS
+from backtesting.season_rules import load_season_lifecycle
 from test_empirical_admission import _build_empirical_bundle
 
 
@@ -504,6 +510,65 @@ def test_validation_collector_workflow_contract() -> None:
     assert "commands.produce_validation_evidence" in text
     assert "validation-evidence" in text
     assert "has_passing_snapshot == 'true'" in text
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="GitHub Actions step requires Bash")
+@pytest.mark.parametrize(
+    ("action", "scenario"),
+    [
+        ("collect", "default"),
+        ("freeze", "default"),
+        ("freeze", "missing-development"),
+        ("freeze", "explicit-pair"),
+        ("bootstrap-s1-baseline", "default"),
+        ("bootstrap-s1-baseline", "missing-development"),
+        ("bootstrap-s1-baseline", "explicit-pair"),
+    ],
+)
+def test_validation_collector_dispatch_resolves_season_pair(
+    tmp_path: Path, action: str, scenario: str,
+) -> None:
+    lifecycle = load_season_lifecycle()
+    active_validation = lifecycle.season_for_role("active_validation")
+    development = lifecycle.season_for_role("development")
+    historical_filter = lifecycle.season_for_role("historical_filter")
+    wf_path = Path(".github/workflows/validation-collector.yml")
+    text = wf_path.read_text(encoding="utf-8")
+    step = text.split("      - name: Resolve seasons and slate\n", maxsplit=1)[1]
+    script = dedent(step.split("        run: |\n", maxsplit=1)[1].split("\n      - name:", maxsplit=1)[0])
+    github_env = tmp_path / "github-env"
+    result = subprocess.run(
+        [
+            "bash", "--noprofile", "--norc", "-eo", "pipefail", "-c",
+            'uv() { shift 2; "$TEST_PYTHON" "$@"; }\n' + script,
+        ],
+        env={
+            **os.environ,
+            "TEST_PYTHON": sys.executable,
+            "ACTION": action,
+            "SEASON": "" if scenario == "default" else development,
+            "DEV_SEASON": historical_filter if scenario == "explicit-pair" else "",
+            "SLATE_ID": "",
+            "RUNNER_TEMP": str(tmp_path),
+            "GITHUB_ENV": str(github_env),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if scenario == "missing-development":
+        assert result.returncode != 0
+        assert "development_season" in result.stdout + result.stderr
+        assert not github_env.exists()
+        return
+
+    assert result.returncode == 0, result.stderr
+    updates = github_env.read_text(encoding="utf-8").splitlines()
+    if scenario == "default":
+        assert updates.pop(0) == f"SEASON={active_validation}"
+        if action != "collect":
+            assert updates.pop(0) == f"DEV_SEASON={development}"
+    assert updates == ["SLATE_ID=default-slate"]
 
 
 @pytest.mark.slow
