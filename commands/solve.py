@@ -285,6 +285,7 @@ def transfer_plan_options_for_dashboard(
     datasource: str | None = None,
 ) -> dict[str, object]:
     options = load_settings()
+    options.pop("expected_fpl_scoring", None)
     horizon = clamp_planning_horizon(horizon)
     gws = planning_gameweeks(target_gw, horizon)
     chips = solver_options_from_plan(
@@ -636,6 +637,11 @@ def main() -> None:
         help="Projections model name to use as datasource (default: Provisional Active else Confirmed Champion)",
     )
     parser.add_argument(
+        "--expected-fpl-scoring",
+        action="store_true",
+        help="Experimentally optimize expected legal autosubs and captaincy",
+    )
+    parser.add_argument(
         "--champion",
         action="store_true",
         help="Explicitly use active Confirmed Champion model projections",
@@ -939,6 +945,7 @@ def main() -> None:
     except ValueError as exc:
         parser.error(str(exc))
     options.update(dynamic_options)
+    options["expected_fpl_scoring"] = args.expected_fpl_scoring
 
     if args.decay_base is not None:
         options["decay_base"] = args.decay_base
@@ -1003,7 +1010,8 @@ def main() -> None:
             target_gw_deadline = None
 
     is_rerun = bool(args.rerun or args.pin_reviewed_model)
-    prior_sol_path = (PROJECT_ROOT / "data" / "solution.json") if is_rerun else None
+    solution_path = PROJECT_ROOT / "data" / ("solution_expected_fpl.json" if args.expected_fpl_scoring else "solution.json")
+    prior_sol_path = solution_path if is_rerun else None
     try:
         preflight = resolve_weekly_planner_model(
             evidence_dir=args.evidence_dir,
@@ -1061,7 +1069,7 @@ def main() -> None:
                 options,
                 processed_dir=processed_dir,
                 target_gw=target_gw,
-                solution_path=PROJECT_ROOT / "data" / "solution.json",
+                solution_path=solution_path,
             )
         except ValueError as exc:
             logger.error(f"Invalid chip configuration: {exc}")
@@ -1116,6 +1124,8 @@ def main() -> None:
             }
             if ft_options:
                 scenario_kwargs["ft_options"] = ft_options
+            if args.expected_fpl_scoring:
+                scenario_kwargs["expected_fpl_scoring"] = True
             if any(booked.values()):
                 scenario_kwargs["booked_chips"] = booked
             payload = execute_transfer_plan_scenarios(**scenario_kwargs)
