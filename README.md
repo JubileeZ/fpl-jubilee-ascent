@@ -273,7 +273,9 @@ uv run python -m commands.capture_availability_snapshot
 
 Packages are written below
 `data/availability-snapshots/<season>/GW<gameweek>/`. The scheduled GitHub
-workflow stores changed packages on the `availability-snapshots` branch.
+workflow stores changed packages on the `availability-snapshots` branch. See the
+[collector cadence and verification procedure](docs/testing/operator-workflow.md#availability-snapshot-cadence)
+and the [season rollover checklist](docs/adr/0069-annual-rolling-validation-and-dual-tier-promotion.md#availability-snapshot-rollover-checklist).
 
 We declined a package-age alert for missed runs. Successful checks with
 unchanged inputs leave the same package timestamp as a missed check. Reliable

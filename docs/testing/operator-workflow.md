@@ -152,9 +152,11 @@ The table records the 2026-27 baseline from [availability-snapshots at `29b79540
 | 14 | 5 | 20.52 | 20.52 | 5 | 20.51 |
 | 15 | 3 | 17.46 | 17.46 | 3 | 17.46 |
 
-Verify the first full 48-hour window after rollout on the default branch. Fetch `availability-snapshots` and read `captured_at`, `deadline`, `snapshot_id`, and `content_hash` from every `metadata.json` under `data/availability-snapshots/<season>/GW<gameweek>/` on that ref. Keep UTC times in `[deadline − 48h, deadline)` and sort them. Report the largest difference between consecutive captures, and recompute with the window opening and deadline included. Check for duplicate IDs and per-Gameweek hashes.
+Post-rollout coverage remains pending in [Densify availability snapshot cron](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/342). Verify the first full 48-hour window after rollout on the default branch. Fetch `availability-snapshots` and read `captured_at`, `deadline`, `snapshot_id`, and `content_hash` from every `metadata.json` under `data/availability-snapshots/<season>/GW<gameweek>/` on that ref. Keep UTC times in `[deadline − 48h, deadline)` and sort them. Report the largest difference between consecutive captures, and recompute with the window opening and deadline included. Check for duplicate IDs and per-Gameweek hashes.
 
 List `gh run list --workflow validation-collector.yml --event schedule --created '<UTC-date-range>' --limit 1000 --json databaseId,createdAt,headSha` and filter to the same UTC window and rollout revisions to reproduce the scheduled-run gap. Use `gh run view <run-id> --json jobs` to confirm which runs had a successful `capture-availability-snapshot` job and when its capture step completed. Measure that cadence through both window edges as well. Report the three-hour target against the observed capture and polling gaps separately. A successful unchanged poll produces no package, so a package gap can exceed three hours even when polling meets the target.
+
+For stale-season failures and preseason checks, follow the [Availability snapshot rollover checklist](../adr/0069-annual-rolling-validation-and-dual-tier-promotion.md#availability-snapshot-rollover-checklist).
 
 ### Stage 8: Prospective Review & Rollback
 For deployed champions, prospective shadow replay runs each gameweek:
