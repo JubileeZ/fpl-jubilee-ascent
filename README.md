@@ -275,6 +275,11 @@ Packages are written below
 `data/availability-snapshots/<season>/GW<gameweek>/`. The scheduled GitHub
 workflow stores changed packages on the `availability-snapshots` branch.
 
+Package age is unsuitable for alerting on missed runs. Successful checks with
+unchanged inputs leave the same package timestamp as a missed check. Detecting
+missed runs requires a separate record of successful checks and a monitor that
+runs independently of the capture workflow.
+
 ### 6. Backtest Models
 
 Run a point-in-time walk-forward evaluation over a specified gameweek range.
