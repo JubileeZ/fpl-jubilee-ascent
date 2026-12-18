@@ -126,6 +126,8 @@ def serialize_transfer_plan(
             meta["confirmed_champion"] = str(p_dict["confirmed_champion"])
     if target_gw_deadline is not None:
         meta["target_gw_deadline"] = str(target_gw_deadline)
+    if solution.get("scoring_objective"):
+        meta["scoring_objective"] = str(solution["scoring_objective"])
     if solution.get("strategic_audit"):
         meta["strategic_audit"] = solution["strategic_audit"]
     for cert_key in (

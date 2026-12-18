@@ -9,13 +9,14 @@ from typing import Any, Mapping, Sequence
 
 from projections.expected_gw_score import PlayerGw, auto_captain_alternatives, expected_gw_score
 from solver.ft_policy import DEFAULT_FT_OPTIONS
+from solver.paths import DATA_DIR
 from solver.utils import DEFAULT_PLANNING_HORIZON
 from solver.xmins_risk import DEFAULT_XMINS_RAMP_WIDTH
 
 ARM_STRATEGIC = "strategic"
 ARM_UNCONSTRAINED = "unconstrained"
 ARM_NO_HIT = "no_hit"
-LIVE_OBJECTIVE_REVISION = "captain_dnp"
+LIVE_OBJECTIVE_REVISION = "bench_swap_proxy_exact_lineup_v1"
 
 # Legacy backward-compatibility aliases
 ARM_OPTIMAL = ARM_UNCONSTRAINED
@@ -358,7 +359,8 @@ def annotate_plan_with_egs(
     annotated = dict(plan)
     weeks_out: list[dict[str, Any]] = []
     horizon = 0.0
-    start_gw = int((plan.get("meta") or {}).get("next_gw") or 0)
+    meta = plan.get("meta") or {}
+    start_gw = int(meta.get("next_gw") or 0)
     start_auto: dict[str, object] | None = None
     for week in plan.get("weeks") or []:
         row = dict(week)
@@ -366,16 +368,22 @@ def annotate_plan_with_egs(
         lineup = [int(pid) for pid in row.get("lineup_ids") or []]
         bench = [int(pid) for pid in row.get("bench_ids") or []]
         gw_players = {pid: players[pid, gw] for pid in lineup + bench if (pid, gw) in players}
-        egs = expected_gw_score(
-            lineup_ids=lineup,
-            bench_ids=bench,
-            captain_id=row.get("captain_id"),
-            vice_id=row.get("vice_id"),
-            players=gw_players,
-            hits=float(row.get("hits") or 0),
-            hit_cost=hit_cost,
-            chip=row.get("chip"),
-        )
+        hits = float(row.get("hits") or 0)
+        if meta.get("lineup_selection") == "exact_fixed_squad" and row.get("expected_gw_score") is not None:
+            egs = float(row["expected_gw_score"])
+        elif meta.get("scoring_objective") == "expected_fpl":
+            egs = round(float(row["xp"]) - hits * hit_cost, 4)
+        else:
+            egs = expected_gw_score(
+                lineup_ids=lineup,
+                bench_ids=bench,
+                captain_id=row.get("captain_id"),
+                vice_id=row.get("vice_id"),
+                players=gw_players,
+                hits=hits,
+                hit_cost=hit_cost,
+                chip=row.get("chip"),
+            )
         row["expected_gw_score"] = egs
         horizon += egs
         weeks_out.append(row)
@@ -403,6 +411,8 @@ def compute_scenarios_digest(
     gap: float = 0.0,
     strategic_options: Mapping[str, Any] | None = None,
     xmins_override: Path | str | None = None,
+    expected_fpl_scoring: bool = False,
+    bench_swap_proxy: bool = True,
 ) -> str:
     """Deterministic SHA-256 fingerprint of inputs for cache avoidance (ADR 0057, ADR 0061)."""
     hasher = hashlib.sha256()
@@ -437,5 +447,12 @@ def compute_scenarios_digest(
         "strategic_weekly_hit_limit": STRATEGIC_WEEKLY_HIT_LIMIT,
         "strategic_options": normalize_strategic_options(strategic_options),
     }
+    if expected_fpl_scoring or bench_swap_proxy:
+        projections = DATA_DIR / f"{champion}.csv"
+        hasher.update(projections.read_bytes() if projections.exists() else b"missing")
+    if expected_fpl_scoring:
+        params["objective_revision"] = "expected_fpl_v1"
+    elif not bench_swap_proxy:
+        params["objective_revision"] = "captain_dnp"
     hasher.update(json.dumps(params, sort_keys=True).encode("utf-8"))
     return hasher.hexdigest()

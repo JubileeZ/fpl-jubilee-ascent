@@ -194,7 +194,16 @@ def execute_transfer_plan_scenarios(
     strategic_options: Mapping[str, Any] | None = None,
     ft_options: Mapping[str, Any] | None = None,
     preflight: Any | None = None,
+    expected_fpl_scoring: bool = False,
+    bench_swap_proxy: bool | None = None,
 ) -> dict[str, Any]:
+    if bench_swap_proxy is None:
+        bench_swap_proxy = not expected_fpl_scoring
+    if expected_fpl_scoring:
+        if scenarios_path == SCENARIOS_PATH:
+            scenarios_path = SCENARIOS_PATH.with_stem("transfer_plan_scenarios_expected_fpl")
+        if solution_path == SOLUTION_PATH:
+            solution_path = SOLUTION_PATH.with_stem("solution_expected_fpl")
     owned_ids, _c, _v, _meta = load_owned_picks(processed_dir)
     if not owned_ids:
         raise UserSquadRequired(
@@ -216,6 +225,8 @@ def execute_transfer_plan_scenarios(
         strategic_options=strategic_options,
         ft_options=ft_options,
         xmins_override=xmins_override,
+        expected_fpl_scoring=expected_fpl_scoring,
+        bench_swap_proxy=bench_swap_proxy,
     )
     if not force:
         cached = load_scenarios_payload(scenarios_path)
@@ -261,6 +272,8 @@ def execute_transfer_plan_scenarios(
         target_gw=target_gw,
         force_keep=force_keep or [],
     )
+    base["expected_fpl_scoring"] = expected_fpl_scoring
+    base["bench_swap_proxy"] = bench_swap_proxy
     if datasource:
         base["datasource"] = datasource
     if preflight is not None:
@@ -346,13 +359,15 @@ def execute_transfer_plan_scenarios(
             completed[str(row["id"])] = row
         publish("running")
 
+    arm_file_prefix = ".arm_expected_fpl" if expected_fpl_scoring else ".arm"
+
     def solve_one(arm: str) -> tuple[str, dict[str, Any]]:
         plan = _run_arm_plan(
             execute_plan,
             _build_arm_opts(arm),
             processed_dir,
             target_gw,
-            scenarios_path.parent / f".arm_{arm}.json",
+            scenarios_path.parent / f"{arm_file_prefix}_{arm}.json",
         )
         return arm, plan
 
@@ -367,7 +382,7 @@ def execute_transfer_plan_scenarios(
                     _build_arm_opts(arm),
                     processed_dir,
                     target_gw,
-                    scenarios_path.parent / f".arm_{arm}.json",
+                    scenarios_path.parent / f"{arm_file_prefix}_{arm}.json",
                 ): arm
                 for arm in arms
             }
