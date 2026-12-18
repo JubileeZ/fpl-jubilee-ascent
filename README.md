@@ -268,7 +268,7 @@ Capture immutable, changed-only availability packages during the 48 hours before
 a Gameweek deadline:
 
 ```bash
-uv run python -m commands.capture_availability_snapshot --season 2026-27
+uv run python -m commands.capture_availability_snapshot
 ```
 
 Packages are written below
