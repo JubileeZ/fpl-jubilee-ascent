@@ -128,6 +128,34 @@ uv run python -m commands.evaluate_model_promotion \
 - Protected review & merge: `commands.manage_champion_adoption` + `.github/workflows/champion-adoption-{request,pr-checks,merge}.yml` open one deduplicated `Adoption Review Issue` (`GitHubIssueMailProvider`, zero approval authority) alongside protected GitHub Environment `champion-adoption-approval` review and App `5858656` reserved merge onto protected `main`.
 - Pre-live rollout gates: `#211` scale-free Early-Harm + fresh-seed cert (`243962e5...`) + Gate 8/9/10 hardening delivered; complete `#198`/`#199` positive `>=15`-GW fixture verification, seal `M = 1` default (`M <= 2` max) slate (`#205`), verify `10/10` read-only `production-preflight`, and keep `CHAMPION_ADOPTION_LIVE_ENABLED=false` until explicit operator authorization.
 
+#### Availability Snapshot cadence
+
+The validation collector schedules Availability Snapshot checks at `:17` and `:47` UTC. Scheduled validation evidence collection runs at `:17` when `CHAMPION_ADOPTION_LIVE_ENABLED=true`. The existing `workflow_dispatch` action `availability` also uses the `availability-snapshots` concurrency group and changed-only writer. The configured interval is 30 minutes. Actual coverage depends on GitHub delivering the triggers. [GitHub Actions scheduling guidance](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#scheduled-workflows-running-at-unexpected-times)
+
+The table records the 2026-27 baseline from [availability-snapshots at `29b79540`](https://github.com/JubileeZ/fpl-jubilee-ascent/tree/29b79540b7b9bac5b0ad1963f36ba7a9af13c13d/data/availability-snapshots/2026-27) and the [collector's run history](https://github.com/JubileeZ/fpl-jubilee-ascent/actions/workflows/validation-collector.yml). All 147 in-scope packages had valid in-window timestamps, unique IDs, and unique content hashes within each Gameweek. No scheduled runs of this workflow were visible in GW1–11 windows. The 49 visible scheduled runs through the GW15 deadline had a maximum run-to-run interval of 26.52 hours across the full run history queried.
+
+| GW | Changed packages | Max package-to-package gap (h) | Max package gap incl. window edges (h) | Scheduled runs in window | Max scheduled gap incl. window edges (h) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 29 | 1.55 | 19.03 | — | — |
+| 2 | 6 | 10.95 | 10.95 | — | — |
+| 3 | 13 | 5.33 | 5.33 | — | — |
+| 4 | 14 | 5.09 | 5.09 | — | — |
+| 5 | 13 | 5.75 | 5.75 | — | — |
+| 6 | 8 | 7.80 | 7.80 | — | — |
+| 7 | 12 | 5.23 | 5.23 | — | — |
+| 8 | 11 | 5.78 | 5.78 | — | — |
+| 9 | 9 | 6.86 | 6.86 | — | — |
+| 10 | 8 | 8.17 | 8.17 | — | — |
+| 11 | 6 | 8.65 | 8.65 | — | — |
+| 12 | 6 | 10.14 | 10.14 | 6 | 10.14 |
+| 13 | 4 | 13.49 | 13.49 | 4 | 13.49 |
+| 14 | 5 | 20.52 | 20.52 | 5 | 20.51 |
+| 15 | 3 | 17.46 | 17.46 | 3 | 17.46 |
+
+Verify the first full 48-hour window after rollout on the default branch. Fetch `availability-snapshots` and read `captured_at`, `deadline`, `snapshot_id`, and `content_hash` from every `metadata.json` under `data/availability-snapshots/<season>/GW<gameweek>/` on that ref. Keep UTC times in `[deadline − 48h, deadline)` and sort them. Report the largest difference between consecutive captures, and recompute with the window opening and deadline included. Check for duplicate IDs and per-Gameweek hashes.
+
+List `gh run list --workflow validation-collector.yml --event schedule --created '<UTC-date-range>' --limit 1000 --json databaseId,createdAt,headSha` and filter to the same UTC window and rollout revisions to reproduce the scheduled-run gap. Use `gh run view <run-id> --json jobs` to confirm which runs had a successful `capture-availability-snapshot` job and when its capture step completed. Measure that cadence through both window edges as well. Report the three-hour target against the observed capture and polling gaps separately. A successful unchanged poll produces no package, so a package gap can exceed three hours even when polling meets the target.
+
 ### Stage 8: Prospective Review & Rollback
 For deployed champions, prospective shadow replay runs each gameweek:
 - Tracks provisionally adopted champion and former champion independently.

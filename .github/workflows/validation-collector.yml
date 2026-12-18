@@ -2,7 +2,9 @@ name: Validation evidence collector
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    # Avoid GitHub's top-of-hour load. The second trigger only captures availability.
+    - cron: "17 * * * *"
+    - cron: "47 * * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -124,7 +126,9 @@ jobs:
           git push origin HEAD:availability-snapshots
 
   collect-and-evaluate:
-    if: (github.event_name == 'workflow_dispatch' && github.event.inputs.action != 'availability') || (github.event_name == 'schedule' && vars.CHAMPION_ADOPTION_LIVE_ENABLED == 'true')
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.action != 'availability') ||
+      (github.event_name == 'schedule' && github.event.schedule == '17 * * * *' && vars.CHAMPION_ADOPTION_LIVE_ENABLED == 'true')
     concurrency:
       group: validation-evidence
       cancel-in-progress: false
