@@ -35,7 +35,7 @@ on:
         required: false
         default: "default-slate"
       development_season:
-        description: "Development (S-1) season for freeze / bootstrap-s1-baseline (blank uses lifecycle config)"
+        description: "Development (S-1) season for freeze / bootstrap-s1-baseline (required when season differs from active validation)"
         required: false
       champion:
         description: "Confirmed Champion model name"
@@ -160,11 +160,18 @@ jobs:
       - name: Resolve seasons and slate
         shell: bash
         run: |
+          if [[ -z "$SEASON" || ( -z "$DEV_SEASON" && ( "$ACTION" == "freeze" || "$ACTION" == "bootstrap-s1-baseline" ) ) ]]; then
+            ACTIVE_VALIDATION_SEASON=$(uv run python -c "from backtesting.season_rules import load_season_lifecycle; print(load_season_lifecycle().season_for_role('active_validation'))")
+          fi
           if [ -z "${SEASON}" ]; then
-            SEASON=$(uv run python -c "from backtesting.season_rules import load_season_lifecycle; print(load_season_lifecycle().active_season)")
+            SEASON="$ACTIVE_VALIDATION_SEASON"
             echo "SEASON=$SEASON" >> "$GITHUB_ENV"
           fi
           if [[ -z "$DEV_SEASON" && ( "$ACTION" == "freeze" || "$ACTION" == "bootstrap-s1-baseline" ) ]]; then
+            if [[ "$SEASON" != "$ACTIVE_VALIDATION_SEASON" ]]; then
+              echo "::error::Set development_season when $ACTION targets a season other than $ACTIVE_VALIDATION_SEASON."
+              exit 1
+            fi
             DEV_SEASON=$(uv run python -c "from backtesting.season_rules import load_season_lifecycle; print(load_season_lifecycle().season_for_role('development'))")
             echo "DEV_SEASON=$DEV_SEASON" >> "$GITHUB_ENV"
           fi
