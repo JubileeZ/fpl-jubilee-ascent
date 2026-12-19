@@ -43,6 +43,7 @@ docs/          # Durable project documentation and decision records
 | `uv run pytest` | Run test suite |
 | `bash tests/verify.sh` | Run commit checks |
 | `uv run python -m commands.refresh_data` | Ingest live FPL; pin Official-only Live Season Pin; print hash changed/unchanged; never git commit |
+| `uv run python -m commands.review_lineup` | Generate read-only fixed-squad evidence. See the [lineup skill](.agents/skills/review-fpl-lineup/SKILL.md) for squad options and replay. |
 | `uv run python -m commands.dashboard` | Streamlit dashboard @ `http://127.0.0.1:8000`: Explorer (Watchlist & Dream Team), Research, Model Methodology. Public deployment ready without credentials. Shared heavy-job queue. Apple utility design (ADR 0060). |
 | `uv run python -m commands.solve` | CLI Transfer Plan MILP → `data/solution.json`. Default single-arm no-hit (weekly_hit_limit=0) gap 0.0 with deterministic digest caching; `--scenarios` for 3 arms; `--allow-hits` to permit hits; `--force` to re-solve |
 | `uv run python -m commands.snapshot_season --season <2023-24\|2024-25> --from-vaastav-dir <csv-dir>` | Frozen reconstruct of 2023-24 or 2024-25 Season Archive only |
