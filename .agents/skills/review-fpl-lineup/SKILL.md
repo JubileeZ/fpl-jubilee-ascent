@@ -1,17 +1,19 @@
 ---
 name: review-fpl-lineup
-description: Recommend a no-transfer Fantasy Premier League starting XI, formation, bench order, captain and vice-captain for one Gameweek. Use after transfer-planner for a requested deadline review or independently with a supplied squad.
+description: Recommend a no-transfer Fantasy Premier League starting XI, formation, bench order, captain and vice-captain for one Gameweek. Use a supplied squad, reuse a verified transfer-planner squad, or pull the authenticated FPL squad.
 ---
 
 # Review FPL Lineup
 
-Maximize expected FPL points for one deadline with a fixed 15-player squad. Deliver a recommendation in chat. Keep squad and account changes outside this workflow.
+Maximize expected FPL points for one deadline with a fixed 15-player squad. Read FPL account data only. Deliver recommendations in chat for the user to apply. Never submit transfers, lineups, bench order, captaincy, or chip changes.
 
 ## 1. Resolve Gameweek and squad
 
 - Use the requested season and Gameweek. Otherwise use the first open official deadline. Check the UTC timestamp and show the deadline with its time zone. For a locked Gameweek, label the review retrospective and use only evidence available before its deadline. Mark sources with unknown timing as unavailable for that review.
-- **Supplied squad:** Resolve player IDs or names against the season's official player and position data. Use club or position to disambiguate. Use an explicit squad ahead of all saved squad data. This path needs public data only.
-- **After transfer-planner:** Use the named run or the matching run from the current thread. Read its `solution.json`, player lookup and fixture projections from `data/planner/report-runs/`. Prefer the live authenticated squad when fresh and authorized. Otherwise recover the pre-transfer squad by undoing the opening week's buys and sells from that week's permanent squad. For Free Hit, use a verified permanent squad source. For a later week with intervening hypothetical moves, use a fresh or supplied squad. Use a modeled squad only if the user explicitly asks to review it.
+- **Supplied squad first:** Resolve IDs or names against official player and position data for the season. Use club or position to disambiguate. Use public data only.
+- **Transfer-planner handoff second:** Use the named run or matching run from the current thread. Read its `solution.json`, player lookup and fixture projections from `data/planner/report-runs/`. Reuse the verified input squad when it applies to the requested deadline. If needed, recover it by undoing the opening buys and sells from the opening week's permanent squad. For a modeled Free Hit, use a verified permanent squad source. Use the post-move squad only when the user confirms the moves were made or explicitly requests review of the modeled squad. If intervening moves make the squad uncertain, verify it for the requested deadline.
+- **Authenticated pull by default for the first open deadline:** With neither a supplied squad nor an applicable planner squad, use configured credentials and run `uv run python -m commands.refresh_data` without asking first. Follow transfer-planner's [credential and browser preflight](../transfer-planner/squad-fallback.md#credential-preflight) and verify that the current run returned matching fresh raw and processed picks. If credentials are missing or sync fails, follow the linked Entry ID or manual squad fallback. For a locked deadline, require squad evidence from that deadline.
+- Use the official deadline to identify the target Gameweek. Processed picks carry the official current Gameweek at refresh, which can still be the preceding locked Gameweek. Verify freshness against the authenticated response and refresh time.
 - If needed, ask for the missing or ambiguous names, season, or Gameweek in one question. Confirm two goalkeepers, five defenders, five midfielders and three forwards with 15 distinct IDs. Treat an explicitly active chip under that season's rules.
 
 **Done when** the target deadline, squad source and all 15 player IDs are verified.
