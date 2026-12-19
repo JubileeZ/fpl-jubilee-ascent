@@ -60,6 +60,13 @@ and [uv.lock](uv.lock).
 
 ## How to use
 
+### Review this Gameweek’s lineup
+
+Run `$review-fpl-lineup` with your 15-player squad, or ask for a lineup review
+after running `$transfer-planner`. The review recommends a starting XI,
+formation, bench order and captaincy for one Gameweek with a fixed squad.
+See the [lineup review skill](.agents/skills/review-fpl-lineup/SKILL.md).
+
 ### Weekly loop (product path)
 
 1. Python 3.14 + `uv sync --locked`; configure auth fallback as needed ([Installation](#installation)).
