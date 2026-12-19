@@ -115,6 +115,10 @@ Read [report-format.md](report-format.md).
 - Keep `data/planner/evidence_gw{gw}.json` and `data/planner/xmins_override.csv` strictly local/gitignored (never commit or sync across devices); delete `.tmp/agent/` scratch files before final response.
 - **Done when:** The chat roadmap covers every solved Gameweek, the current deadline card includes the complete XI and bench, saved appendix data covers the same horizon, any requested HTML version is verified, and `.tmp/agent/` is cleaned.
 
+### Optional handoff — Review the deadline lineup
+
+When the user asks for a single-Gameweek, no-transfer lineup review, invoke [review-fpl-lineup](../review-fpl-lineup/SKILL.md) after saving the final run. Pass its snapshot path and the requested Gameweek. Identify any planned opening moves or Free Hit so the review can resolve the actual fixed squad.
+
 ## References (Load on Demand)
 - [squad-fallback.md](squad-fallback.md) — No-credentials Entry ID / manual 15-player squad resolution (load only when `refresh_data` auth fails or squad passed manually).
 - [minutes-review.md](minutes-review.md) — Bounded shortlist, source-tier rubric, closed fact-state observation format, Deterministic Minutes Compiler rules, and `--shadow` mode.
