@@ -62,9 +62,11 @@ and [uv.lock](uv.lock).
 
 ### Review this Gameweek’s lineup
 
-Run `$review-fpl-lineup` with your 15-player squad, or ask for a lineup review
-after running `$transfer-planner`. The review recommends a starting XI,
-formation, bench order and captaincy for one Gameweek with a fixed squad.
+Run `$review-fpl-lineup` to get a starting XI, formation, bench order and
+captaincy for the next deadline. The skill uses a squad you supply, reuses the
+verified squad from a matching `$transfer-planner` run, or pulls your current
+FPL squad with configured credentials. FPL access is read-only. Apply any
+recommended changes yourself in FPL.
 See the [lineup review skill](.agents/skills/review-fpl-lineup/SKILL.md).
 
 ### Weekly loop (product path)
