@@ -1,0 +1,84 @@
+"""Build the private Site's data files from existing dashboard inputs."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+from dashboard.content import PROJECT_ROOT, get_model_methodology, get_research_topics
+from features.expected_role_prior import LIVE_SEASON
+from projections.explorer_slice import COMPONENT_KEYS
+
+PLAYER_FIELDS = (
+    "id", "name", "full_name", "pos", "pos_name", "team", "team_full", "price",
+    "news", "ownership_pct", "actual_goals", "actual_assists", "actual_xg",
+    "actual_xa", "actual_minutes", "actual_clean_sheets",
+)
+META_FIELDS = (
+    "default_model", "target_gw", "unfinished_gameweeks", "planning_gw_ids", "max_horizon",
+    "projection_generated_at", "inputs_updated_at", "global_gameweeks",
+)
+CELL_FIELDS = ("total_xp", "xmins", "fixture_label", "difficulty", *COMPONENT_KEYS)
+
+
+def projection_snapshot(dataset: dict[str, Any]) -> dict[str, Any]:
+    meta = {key: dataset["meta"][key] for key in META_FIELDS}
+    players = []
+    for player in dataset["players"]:
+        row = {key: player.get(key) for key in PLAYER_FIELDS}
+        projections = player.get("models", {}).get(meta["default_model"], player)["projections"]
+        row["weeks"] = {
+            str(gw): {field: cell.get(field) for field in CELL_FIELDS}
+            for gw in meta["unfinished_gameweeks"]
+            if (cell := projections.get(f"gw{gw}")) is not None
+        }
+        players.append(row)
+    return {"meta": meta, "players": players}
+
+
+def write_json(path: Path, value: object) -> None:
+    path.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dataset", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--projection-only", action="store_true")
+    parser.add_argument("--source-sha")
+    parser.add_argument("--source-run", type=int)
+    args = parser.parse_args()
+    dataset = json.loads(args.dataset.read_text(encoding="utf-8"))
+    args.destination.mkdir(parents=True, exist_ok=True)
+    snapshot = projection_snapshot(dataset)
+    if args.source_sha:
+        snapshot["meta"]["source_sha"] = args.source_sha
+        snapshot["meta"]["source_run"] = args.source_run
+        raw = PROJECT_ROOT / "data" / "archive" / LIVE_SEASON / "raw"
+        model = snapshot["meta"]["default_model"]
+        write_json(args.destination / "dream-inputs.json", {
+            "model": model,
+            "unfinished_gameweeks": snapshot["meta"]["unfinished_gameweeks"],
+            "bootstrap": json.loads((raw / "bootstrap_static.json").read_text(encoding="utf-8")),
+            "fixtures": json.loads((raw / "fixtures_all.json").read_text(encoding="utf-8")),
+            "projections_csv": (PROJECT_ROOT / "data" / f"{model}.csv").read_text(encoding="utf-8"),
+        })
+    write_json(args.destination / "projections.json", snapshot)
+    if args.projection_only:
+        return
+    write_json(args.destination / "methodology.json", get_model_methodology())
+    topics = get_research_topics()
+    write_json(args.destination / "research.json", topics)
+    for topic in topics:
+        slug = str(topic["slug"])
+        source = PROJECT_ROOT / "docs" / "research" / slug
+        target = args.destination / "research" / slug
+        target.mkdir(parents=True, exist_ok=True)
+        name = str(topic["file"])
+        (target / name).write_bytes((source / name).read_bytes())
+
+
+if __name__ == "__main__":
+    main()

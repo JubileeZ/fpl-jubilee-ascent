@@ -14,7 +14,7 @@ RAW_CACHE_DIR = PROJECT_ROOT / "data" / "raw"
 BASE_URL = "https://fantasy.premierleague.com/api"
 
 
-def save_raw_cache(filename: str, data: Any) -> None:
+def save_raw_cache(filename: str, data: Any, *, strict: bool = False) -> None:
     """Helper to save raw API responses to the gitignored raw data cache."""
     try:
         RAW_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -23,6 +23,8 @@ def save_raw_cache(filename: str, data: Any) -> None:
             json.dump(data, f, indent=2)
         logger.info(f"Saved raw cache to {path}")
     except Exception as e:
+        if strict:
+            raise
         logger.warning(f"Failed to write to raw cache {filename}: {e}")
 
 
