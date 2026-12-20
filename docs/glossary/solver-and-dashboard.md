@@ -79,7 +79,7 @@ Explorer card for the selected pool Player. Planning Horizon clock xMins and Eve
 _Avoid_: Squad Board 15 totals, treating Appearance xP as xMins
 
 **Explorer**:
-Live product dashboard tab (peer to Transfer Plan Surface). Ranks Feature Contract Players on the Planning Horizon. Layout: Squad Board + Component Profile, toolbar, rank table (Total · /GW · per-GW · /90 · xMins), rotatable Price × Projected Rate or xP per Gameweek × Ownership plot, Player components. Y-axis default xP per Gameweek; switchable to Projected Rate. Same Feature Contract, Primary Projection Model (default Model Champion), and Modified FDR. Dream Team is a pool overlay (chart + table), not a filter. No Role column. Mix vs Mix is not drawn. Differentials Ranking / Top-10k EO retired. Not the Transfer Plan. Champion Trust in the header. Not a Season Window ranking. Standard lead columns: `Player` → `Position` → `Club` → `Price` → `xP` → `xP / GW`, with native pinned identity columns.
+Site tab labeled **Player Explorer**. Ranks Feature Contract Players on the Planning Horizon. Layout: Squad Board + Component Profile, toolbar, rank table (Total · /GW · per-GW · /90 · xMins), rotatable Price × Projected Rate or xP per Gameweek × Ownership plot, Player components. Y-axis default xP per Gameweek; switchable to Projected Rate. Same Feature Contract, Primary Projection Model (default Model Champion), and Modified FDR. Dream Team is a pool overlay (chart + table), not a filter. No Role column. Mix vs Mix is not drawn. Differentials Ranking / Top-10k EO retired. Not the Transfer Plan. Champion Trust in the header. Not a Season Window ranking. Standard lead columns: `Player` → `Position` → `Club` → `Price` → `xP` → `xP / GW`, with native pinned identity columns.
 _Avoid_: Ownership Explorer (legacy tab name), Ownership Value Explorer (research HTML), First-Half Horizon as the product band, Dual-Vector explorer xP, Official Fixture Difficulty as Explorer score, Expected Role as a rank field, Explorer-only as hiding the User Squad, live Mix vs Mix, Dream Team as the table filter, collapsing Transfer Plan Surface into Explorer, README-only legends, shipping Differentials Ranking on overall Own%, Assume 90 Explorer toggle, Top-10k EO crawl product
 
 **Reality Check Triad**:
@@ -90,9 +90,9 @@ _Avoid_: Form vs Fixture toggle, Actual / Expected string cell
 Session-persisted scouting panel on Explorer tracking up to 15 transfer targets. Supports multi-view comparison presets (`Schedule (Heatmap)`, `Overview`, `Reality Check`, `Attacking`, `Defensive`) with 4-tier emerald score heatmap highlighting. Selecting a row activates Top Action Bar inspection. Distinct from Explorer Squad What-If and Dream Team.
 _Avoid_: Wishlist, Transfer Targets sandbox, treating Watchlist as an optimization constraint
 
-**Performance Surface**:
-Peer dashboard workspace (`Performance`, default first page) tracking an entry's realized Gameweek rank, points trajectory, chip timing, and benchmark deltas across finished Gameweeks. Default landing view; prompts for Entry ID when unset.
-_Avoid_: Manager page, History tab, User Tracker, Team view
+**My Season**:
+Dashboard workspace tracking one FPL Entry's realized Gameweek points, rank trajectory, chip usage, and Classic Mini-League standings. Entry History supplies results across finished Gameweeks.
+_Avoid_: Performance (legacy label), Manager page, History tab, User Tracker, Team view
 
 **Entry History**:
 Realized per-Gameweek performance (points, total_points, overall_rank, rank, event_transfers_cost, points_on_bench, value, bank) and played chips fetched lazily from public `/entry/{entry_id}/history/`.
