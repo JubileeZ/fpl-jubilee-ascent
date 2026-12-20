@@ -115,8 +115,11 @@ async function explorer(root) {
   let page = 0;
   const size = 30;
   const allWeeks = meta.unfinished_gameweeks;
-  const first = allWeeks[0];
-  const last = allWeeks.includes(meta.planning_gw_ids.at(-1)) ? meta.planning_gw_ids.at(-1) : allWeeks.at(-1);
+  const singleWeeks = allWeeks.slice(0, 10).map((week) => [week, week]);
+  const firstSavedWeek = singleWeeks[0]?.[0];
+  const lastSavedWeek = singleWeeks.slice(1).findLast(([week]) => data.dream_teams?.[`${firstSavedWeek}-${week}`])?.[0];
+  const horizons = meta.dream_team_horizons ??
+    (lastSavedWeek === undefined ? singleWeeks : [[firstSavedWeek, lastSavedWeek], ...singleWeeks]);
   const lookup = new Map(players.map((p) => [p.id, p]));
   root.innerHTML = `<h1>Explorer</h1>
     <p class="muted">Champion ${escape(meta.default_model)} · Projections generated ${escape(stamp(meta.projection_generated_at))}</p>
@@ -124,8 +127,11 @@ async function explorer(root) {
       <div class="row">
         <label>Search players<input id="search" type="search" placeholder="Player or club"></label>
         <label>Position<select id="position"><option value="">All positions</option>${Object.entries(position).map(([key, label]) => option(key, label)).join("")}</select></label>
-        <label>Horizon Start<select id="start">${allWeeks.map((week) => option(week, `GW ${week}`)).join("")}</select></label>
-        <label>Horizon End<select id="end"></select></label>
+        <label>Planning Horizon<select id="horizon" ${horizons.length ? "" : "disabled"}>${
+          horizons.map(([start, end], index) => option(index, start === end
+            ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`)).join("")
+          || option("", "Waiting for refresh")
+        }</select></label>
       </div>
     </section>
     <section class="card">
@@ -144,8 +150,7 @@ async function explorer(root) {
       <p>FPL inputs updated ${escape(stamp(meta.inputs_updated_at))}.</p>
     </details>
     <dialog id="player-dialog"></dialog>`;
-  const start = el("#start", root);
-  const end = el("#end", root);
+  const horizon = el("#horizon", root);
   const watchStatus = el("#watch-status", root);
   const list = el("#player-list", root);
   const paging = el("#paging", root);
@@ -153,18 +158,10 @@ async function explorer(root) {
   const dreamStatus = el("#dream-status", root);
   const dreamResult = el("#dream-result", root);
   let dreamPlayers = new Set();
-  const weeks = () => allWeeks.filter((week) => week >= Number(start.value) && week <= Number(end.value));
-  const setEnds = (selected = Number(end.value)) => {
-    const ends = [];
-    const firstWeek = Number(start.value);
-    for (let week = firstWeek; week < firstWeek + (meta.max_horizon ?? 19) && allWeeks.includes(week); week++) {
-      ends.push(week);
-    }
-    const next = ends.includes(selected) ? selected : ends.at(-1);
-    end.innerHTML = ends.map((week) => option(week, `GW ${week}`, week === next)).join("");
+  const weeks = () => {
+    const window = horizons[Number(horizon.value)];
+    return window ? allWeeks.filter((week) => week >= window[0] && week <= window[1]) : allWeeks.slice(0, 10);
   };
-  start.value = first ?? "";
-  setEnds(last);
   const columns = [["name", "Player"], ["pos", "Position"], ["team", "Club"], ["price", "Price"],
     ["xp", "xP"], ["perGameweek", "xP / GW"], ["rate", "xP / 90"], ["minutes", "xMins / GW"], ["ownership_pct", "Ownership"]];
   function draw() {
@@ -236,8 +233,7 @@ async function explorer(root) {
   }
   el("#search", root).addEventListener("input", () => { page = 0; draw(); });
   el("#position", root).addEventListener("change", () => { page = 0; draw(); });
-  start.addEventListener("change", () => { setEnds(); page = 0; showDreamTeam(); });
-  end.addEventListener("change", () => { page = 0; showDreamTeam(); });
+  horizon.addEventListener("change", () => { page = 0; showDreamTeam(); });
   for (const name of ["pool", "watchlist"]) el(`#${name}`, root).addEventListener("click", () => { tab = name; page = 0; draw(); });
   function syncVisibleWatchlist() {
     if (!root.isConnected) {

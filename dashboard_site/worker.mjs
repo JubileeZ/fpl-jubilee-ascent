@@ -74,15 +74,9 @@ async function readPayload(request) {
 }
 
 function completeDreamTeams(snapshot, results) {
-  const { unfinished_gameweeks, max_horizon, default_model } = snapshot.meta;
-  const weeks = new Set(unfinished_gameweeks);
+  const { dream_team_horizons, default_model } = snapshot.meta;
   const players = new Set(snapshot.players.map((player) => player.id));
-  const expected = new Set();
-  for (const start of weeks) {
-    for (let end = start; end < start + (max_horizon ?? 19) && weeks.has(end); end++) {
-      expected.add(`${start}-${end}`);
-    }
-  }
+  const expected = new Set(dream_team_horizons.map(([start, end]) => `${start}-${end}`));
   return results.length === expected.size && results.every((result) => {
     const { horizon_start: start, horizon, model, player_ids: ids, budget } = result ?? {};
     return expected.delete(`${start}-${start + horizon - 1}`) && model === default_model &&
@@ -142,9 +136,11 @@ async function automation(request, url, bucket) {
   if (action === "stage") {
     const { snapshot, solver, parts } = data ?? {};
     if (!snapshotValid(snapshot) || !gitSha(snapshot.meta.source_sha) || !validId(snapshot.meta.source_run) ||
-      !validId(parts) || parts > 16 || solver?.model !== snapshot.meta.default_model ||
+      !Array.isArray(snapshot.meta.dream_team_horizons) || snapshot.meta.dream_team_horizons.length > 11 ||
+      !validId(parts) || parts > 4 || solver?.model !== snapshot.meta.default_model ||
       typeof solver.projections_csv !== "string" || !Array.isArray(solver.bootstrap?.elements) ||
       !Array.isArray(solver.fixtures) || solver.max_horizon !== snapshot.meta.max_horizon ||
+      JSON.stringify(solver.dream_team_horizons) !== JSON.stringify(snapshot.meta.dream_team_horizons) ||
       JSON.stringify(solver.unfinished_gameweeks) !== JSON.stringify(snapshot.meta.unfinished_gameweeks)) {
       return json({ error: "Invalid refresh inputs." }, 400);
     }

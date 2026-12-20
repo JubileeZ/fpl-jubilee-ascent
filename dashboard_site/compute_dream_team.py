@@ -11,21 +11,7 @@ from typing import Any
 
 from commands.dream_team import execute_dream_team
 from dashboard_site.export_snapshot import write_json
-from solver.planning import MAX_PLANNING_HORIZON
-
-MAX_SHARDS = 8
-
-
-def valid_horizons(unfinished: list[int], limit: int) -> list[tuple[int, int]]:
-    """Return contiguous unfinished windows, longest first for shard balancing."""
-    options = set(unfinished)
-    windows = []
-    for start in sorted(options):
-        for end in range(start, min(39, start + limit)):
-            if end not in options:
-                break
-            windows.append((start, end))
-    return sorted(windows, key=lambda pair: pair[0] - pair[1])
+MAX_SHARDS = 4
 
 
 def solve_window(bundle_path: Path, window: tuple[int, int]) -> dict[str, Any]:
@@ -54,7 +40,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=3, choices=range(1, 5))
     args = parser.parse_args()
     bundle = json.loads(args.bundle.read_text(encoding="utf-8"))
-    windows = valid_horizons(bundle["unfinished_gameweeks"], bundle.get("max_horizon", MAX_PLANNING_HORIZON))
+    windows = [tuple(window) for window in bundle["dream_team_horizons"]]
     parts = max(1, min(MAX_SHARDS, len(windows)))
     if args.part is None:
         print(json.dumps(list(range(parts)), separators=(",", ":")))

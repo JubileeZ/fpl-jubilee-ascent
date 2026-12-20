@@ -5,7 +5,8 @@ import test from "node:test";
 
 const meta = {
   default_model: "champion", unfinished_gameweeks: [17, 18, 20],
-  planning_gw_ids: [17, 18], max_horizon: 19, projection_generated_at: "2026-12-20T06:23:00Z",
+  planning_gw_ids: [17, 18], max_horizon: 10, dream_team_horizons: [[17, 18], [17, 17], [18, 18], [20, 20]],
+  projection_generated_at: "2026-12-20T06:23:00Z",
   source_sha: "a".repeat(40), source_run: 20,
 };
 const players = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, name: `Player ${index + 1}`, weeks: {} }));
@@ -41,7 +42,8 @@ test("publishes matching Dream Teams only when every valid horizon is complete",
   const owner = { "oai-authenticated-user-id": "fixture-owner" };
   const service = { "X-FPL-Publish-Key": "fixture" };
   const inputs = {
-    model: meta.default_model, unfinished_gameweeks: meta.unfinished_gameweeks, max_horizon: 19,
+    model: meta.default_model, unfinished_gameweeks: meta.unfinished_gameweeks, max_horizon: 10,
+    dream_team_horizons: meta.dream_team_horizons,
     bootstrap: { elements: [] }, fixtures: [], projections_csv: "official CSV",
   };
   const visit = (path, options = {}) => worker.fetch(new Request(origin + path, options), env);

@@ -24,11 +24,24 @@ CELL_FIELDS = ("total_xp", "xmins", "fixture_label", "difficulty", *COMPONENT_KE
 SITE_GAMEWEEK_LIMIT = 10
 
 
+def dream_team_horizons(weeks: list[int]) -> list[list[int]]:
+    if len(weeks) < 2:
+        return [[week, week] for week in weeks]
+    start = end = weeks[0]
+    for week in weeks[1:]:
+        if week != end + 1:
+            break
+        end = week
+    full = [[start, end]] if end > start else []
+    return full + [[week, week] for week in weeks]
+
+
 def projection_snapshot(dataset: dict[str, Any]) -> dict[str, Any]:
     meta = {key: dataset["meta"][key] for key in META_FIELDS}
     meta["unfinished_gameweeks"] = meta["unfinished_gameweeks"][:SITE_GAMEWEEK_LIMIT]
     meta["planning_gw_ids"] = [gw for gw in meta["planning_gw_ids"] if gw in meta["unfinished_gameweeks"]]
     meta["max_horizon"] = min(meta["max_horizon"], SITE_GAMEWEEK_LIMIT)
+    meta["dream_team_horizons"] = dream_team_horizons(meta["unfinished_gameweeks"])
     players = []
     for player in dataset["players"]:
         row = {key: player.get(key) for key in PLAYER_FIELDS}
@@ -66,6 +79,7 @@ def main() -> None:
             "model": model,
             "unfinished_gameweeks": snapshot["meta"]["unfinished_gameweeks"],
             "max_horizon": snapshot["meta"]["max_horizon"],
+            "dream_team_horizons": snapshot["meta"]["dream_team_horizons"],
             "bootstrap": json.loads((raw / "bootstrap_static.json").read_text(encoding="utf-8")),
             "fixtures": json.loads((raw / "fixtures_all.json").read_text(encoding="utf-8")),
             "projections_csv": (PROJECT_ROOT / "data" / f"{model}.csv").read_text(encoding="utf-8"),
