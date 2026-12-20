@@ -2,10 +2,10 @@
 
 [Open FPL Jubilee Ascent](https://fpl-jubilee-ascent.rockysage8192.chatgpt.site) with owning ChatGPT account.
 
-- **Performance** — enter FPL Entry ID once. Entry History and Classic Mini-League standings read from public Official FPL endpoints.
-- **Explorer** — filter and sort Champion projections, inspect fixtures and scoring components, and save up to 15 Players to account-scoped Watchlist. Reopen Explorer or return to its browser tab to pick up changes made on another device.
-- **Research** — search repository research notes; download Markdown and open CSV companion links.
-- **Model Methodology** — view build-time Champion methodology and Candidate Ledger summary.
+- **Performance** — enter FPL Entry ID once. KPI strip (Overall Rank + arrow + Top %, Cumulative Points + league gap, Hits & Bench drag, Chip Swing, Value & Bank), interactive inline-SVG Season Trajectory (Rank w/ log scale, Cumulative Pts, GW Pts + up to 3 mini-league rival overlays), Weekly & Cumulative Δ vs FPL Average combo chart, Set 1/2 Chip Inventory & global chip adoption chart, full GW Attribution table, and enhanced Classic Mini-Leagues.
+- **Explorer** — filter by Search, Position, Club, Max Price, Min xMins, and Availability. Value & Differential scatter plot (`Price` / `Ownership %` × `xP / GW` / `xP / 90`), Table View presets (`Overview`, `Reality Check`, `Attacking`, `Defensive`), 4-tier emerald xP heat cells, FDR fixture pills, Watchlist Schedule Heatmap matrix, Player Detail modal (Selection Verdict, 100% stacked component bar, GW projection bars, actual vs xG/xA bullet bars, `/90` Reality Check), and Dream Team Tactical Pitch View (Starting XI, C/VC, Bench 4, Formation, Budget bar; Pitch/Table toggle).
+- **Research** — search repository research notes with GFM table rendering, status pills, download Markdown, and companion CSV links.
+- **Model Methodology** — build-time 4-layer pipeline flow diagram, expandable formulas, and Candidate Ledger shipped-vs-dead ratio bar.
 
 ## Git refresh and Dream Team setup
 
@@ -23,7 +23,7 @@ Activation requires workflow on `main`, new owner-private Site deployment, and t
 | GitHub Actions secret | `FPL_SITE_SERVICE_TOKEN` | Sites service access for private URL |
 | GitHub Actions and Site secrets | `FPL_SITE_WRITE_KEY` | Same dedicated publishing key on both sides |
 
-Run workflow with task `daily` once. Verify new projection timestamp and saved Dream Teams for multiple horizons in Explorer. Verify first scheduled run publishes complete batch before deprecating local Streamlit. If a batch fails, rerun all jobs. Task `refresh` replays current Git pin without fetching from FPL. Performance fetches Entry History when opened; Research and Model Methodology update on Site publication.
+Run workflow with task `daily` once. Verify new projection timestamp and saved Dream Teams for multiple horizons in Explorer. Local Streamlit UI and skill are retired; credentialed Transfer Planner stays on local CLI. If a batch fails, rerun all jobs. Task `refresh` replays current Git pin without fetching from FPL. Performance fetches Entry History when opened; Research and Model Methodology update on Site publication.
 
 ## Publish UI or bundled content changes
 
