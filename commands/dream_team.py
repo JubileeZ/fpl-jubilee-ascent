@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -85,14 +86,21 @@ def execute_dream_team(
     model_name: str,
     target_gw: int,
     horizon: int,
+    official_raw_dir: Path | None = None,
+    projections_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run MILP for a Dream Team. Does not write the Dashboard Data Contract."""
     options = dream_team_options(model_name, target_gw, horizon)
     horizon = int(options["horizon"])
     options["override_next_gw"] = int(target_gw)
+    if projections_path is not None:
+        options["projections_path"] = str(projections_path)
+    if official_raw_dir is not None:
+        for key, filename in (("fpl_bootstrap", "bootstrap_static.json"), ("fpl_fixtures", "fixtures_all.json")):
+            options[key] = json.loads((official_raw_dir / filename).read_text(encoding="utf-8"))
     budget = dream_team_budget_m(processed_dir)
     my_data = dream_team_my_data(processed_dir)
-    pad_solver_csv_horizon(DATA_DIR / f"{options['datasource']}.csv", int(target_gw), horizon)
+    pad_solver_csv_horizon(projections_path or DATA_DIR / f"{options['datasource']}.csv", int(target_gw), horizon)
     solver_data = prep_data(my_data, options)
     solutions = solve_multi_period_fpl(solver_data, options)
     best_sol = solutions[0] if isinstance(solutions, list) and solutions else {}

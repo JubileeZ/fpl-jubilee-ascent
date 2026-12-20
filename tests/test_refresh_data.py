@@ -6,6 +6,24 @@ from features.season_archive import LiveSeasonPin
 
 
 @pytest.mark.asyncio
+async def test_daily_official_refresh_rejects_missing_player_summary() -> None:
+    from commands.refresh_data import main
+
+    bootstrap = {"events": [{"id": 16, "is_current": True}], "elements": [{"id": 101}]}
+    with (
+        patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=bootstrap)),
+        patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[{"id": 1}])),
+        patch("commands.refresh_data.fetch_element_summary", AsyncMock(side_effect=RuntimeError("timeout"))),
+        patch("commands.refresh_data.get_jwt_token", AsyncMock()) as auth,
+        patch("commands.refresh_data.pin_season_archive") as pin,
+        pytest.raises(RuntimeError, match="Official FPL refresh incomplete"),
+    ):
+        await main(["--official-only"])
+    auth.assert_not_awaited()
+    pin.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_refresh_data_fetches_player_summaries():
     # Mock data
     mock_bootstrap = {
