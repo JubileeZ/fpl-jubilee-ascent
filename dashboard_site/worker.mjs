@@ -40,7 +40,7 @@ async function dreamTeam(request, url, env) {
   const start = Number(url.searchParams.get("start"));
   const end = Number(url.searchParams.get("end"));
   const meta = await snapshotMeta(env.BUCKET);
-  if (!validId(start) || !validId(end) || start > end || end > 38 || end - start >= 19 ||
+  if (!validId(start) || !validId(end) || start > end || end > 38 || end - start >= (meta.max_horizon ?? 19) ||
     !Array.from({ length: end - start + 1 }, (_, step) => start + step).every((gw) => meta.unfinished_gameweeks.includes(gw))) {
     return json({ error: "Choose a contiguous horizon of unfinished Gameweeks." }, 400);
   }
@@ -189,7 +189,7 @@ async function uploadSnapshot(request, bucket, automated = false) {
     (automated && meta.source_run < latestRun)) {
     return json({ error: "This snapshot is older than the one on the Site." }, 409);
   }
-  const { source_sha, projection_generated_at, default_model, unfinished_gameweeks } = meta;
+  const { source_sha, projection_generated_at, default_model, unfinished_gameweeks, max_horizon } = meta;
   const dreamKey = automated ? `dream-inputs/${crypto.randomUUID()}.json` : undefined;
   if (dreamKey) await bucket.put(dreamKey, JSON.stringify(solver));
   let saved;
@@ -197,7 +197,7 @@ async function uploadSnapshot(request, bucket, automated = false) {
     saved = await bucket.put(snapshotKey, JSON.stringify(snapshot), {
       onlyIf: current ? { etagMatches: current.etag } : { etagDoesNotMatch: "*" },
       customMetadata: { meta: JSON.stringify({
-        source_sha, projection_generated_at, default_model, unfinished_gameweeks,
+        source_sha, projection_generated_at, default_model, unfinished_gameweeks, max_horizon,
         last_source_run: automated ? meta.source_run : latestRun, dream_key: dreamKey,
       }) },
     });

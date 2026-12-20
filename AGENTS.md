@@ -42,7 +42,7 @@ docs/          # Durable project documentation and decision records
 | `uv run python -m commands.streamlit_planner` | Alternate launcher for complete Streamlit dashboard @ `http://127.0.0.1:8501`; same app as `commands.dashboard`. Deployment preparation: `docs/product/streamlit-planner-deployment.md`; single manager/process; no deployment performed |
 | `uv run pytest` | Run test suite |
 | `bash tests/verify.sh` | Run commit checks |
-| `uv run python -m commands.refresh_data` | Ingest live FPL; pin Official-only Live Season Pin; print hash changed/unchanged; never git commit |
+| `uv run python -m commands.refresh_data` | Ingest live FPL; pin Official-only Live Season Pin; print hash changed/unchanged; never git commit. `--official-only`: skip squad endpoints, require complete Official cache |
 | `uv run python -m commands.review_lineup` | Generate read-only fixed-squad evidence. See the [lineup skill](.agents/skills/review-fpl-lineup/SKILL.md) for squad options and replay. |
 | `uv run python -m commands.dashboard` | Streamlit dashboard @ `http://127.0.0.1:8000`: Explorer (Watchlist & Dream Team), Research, Model Methodology. Public deployment ready without credentials. Shared heavy-job queue. Apple utility design (ADR 0060). |
 | `uv run python -m commands.solve` | CLI Transfer Plan MILP → `data/solution.json`. Default single-arm no-hit (weekly_hit_limit=0) gap 0.0 with deterministic digest caching; `--scenarios` for 3 arms; `--allow-hits` to permit hits; `--force` to re-solve |

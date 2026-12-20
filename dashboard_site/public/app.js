@@ -159,7 +159,7 @@ async function explorer(root) {
   let dreamPlayers = new Set();
   const weeks = () => allWeeks.filter((week) => week >= Number(start.value) && week <= Number(end.value));
   const setEnds = (selected = Number(end.value)) => {
-    const ends = allWeeks.filter((week) => week >= Number(start.value) && week <= Number(start.value) + 18);
+    const ends = allWeeks.filter((week) => week >= Number(start.value) && week < Number(start.value) + (meta.max_horizon ?? 19));
     const next = ends.includes(selected) ? selected : ends.at(-1);
     end.innerHTML = ends.map((week) => option(week, `GW ${week}`, week === next)).join("");
   };

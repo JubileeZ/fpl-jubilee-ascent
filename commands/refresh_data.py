@@ -27,6 +27,7 @@ from clients.fpl_api import (
     fetch_entry_history,
     fetch_gameweek_picks,
     fetch_entry_transfers,
+    save_raw_cache,
 )
 from clients.fpl_auth import get_jwt_token
 from features.availability_snapshots import sync_availability_history_cache
@@ -273,7 +274,7 @@ async def main(argv: list[str] | None = None) -> None:
     limits = httpx.Limits(max_keepalive_connections=args.concurrency, max_connections=args.concurrency * 2)
     async with httpx.AsyncClient(timeout=30.0, limits=limits) as client:
         logger.info("Fetching public bootstrap-static data...")
-        bootstrap = await fetch_bootstrap_static(client, write_cache=True)
+        bootstrap = await fetch_bootstrap_static(client, write_cache=not args.official_only)
         
         # Determine current gameweek
         events = bootstrap.get("events", [])
@@ -281,12 +282,15 @@ async def main(argv: list[str] | None = None) -> None:
         logger.info(f"Current Gameweek determined as: {current_gw}")
         
         logger.info("Fetching all fixtures...")
-        fixtures = await fetch_gameweek_fixtures(client, write_cache=True)
+        fixtures = await fetch_gameweek_fixtures(client, write_cache=not args.official_only)
         
         # Fetch element summaries for all active players
         elements = bootstrap.get("elements", [])
         if args.official_only and (not elements or not events or not fixtures):
             raise RuntimeError("Official FPL refresh incomplete: missing bootstrap or fixtures.")
+        if args.official_only:
+            save_raw_cache("bootstrap_static.json", bootstrap, strict=True)
+            save_raw_cache("fixtures_all.json", fixtures, strict=True)
         player_ids = [player["id"] for player in elements]
         logger.info(
             f"Fetching element summaries for all {len(player_ids)} players (concurrency limit = {args.concurrency})..."
@@ -301,9 +305,11 @@ async def main(argv: list[str] | None = None) -> None:
             nonlocal completed, failed
             async with semaphore_elements:
                 try:
-                    summary = await fetch_element_summary(client, player_id, write_cache=True)
-                    if args.official_only and (not isinstance(summary, dict) or not isinstance(summary.get("history"), list)):
-                        raise ValueError("Missing player summary history")
+                    summary = await fetch_element_summary(client, player_id, write_cache=not args.official_only)
+                    if args.official_only:
+                        if not isinstance(summary, dict) or not isinstance(summary.get("history"), list):
+                            raise ValueError("Missing player summary history")
+                        save_raw_cache(f"element_summary_{player_id}.json", summary, strict=True)
                 except Exception as e:
                     failed += 1
                     logger.error(f"Failed to fetch summary for player {player_id}: {e}")

@@ -17,7 +17,7 @@ PLAYER_FIELDS = (
     "actual_xa", "actual_minutes", "actual_clean_sheets",
 )
 META_FIELDS = (
-    "default_model", "target_gw", "unfinished_gameweeks", "planning_gw_ids",
+    "default_model", "target_gw", "unfinished_gameweeks", "planning_gw_ids", "max_horizon",
     "projection_generated_at", "inputs_updated_at", "global_gameweeks",
 )
 CELL_FIELDS = ("total_xp", "xmins", "fixture_label", "difficulty", *COMPONENT_KEYS)

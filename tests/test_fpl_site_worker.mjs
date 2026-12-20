@@ -9,7 +9,7 @@ const meta = {
   source_sha: "a".repeat(40), source_run: 20,
 };
 const snapshot = { meta, players: [{ id: 1, name: "Player", weeks: {} }] };
-const source = await readFile(new URL("worker.mjs", import.meta.url), "utf8");
+const source = await readFile(new URL("../dashboard_site/worker.mjs", import.meta.url), "utf8");
 const bootstrap = "const files = " + JSON.stringify({ "/projections.json": JSON.stringify(snapshot) }) + ";\n";
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(bootstrap + source).toString("base64"));
 crypto.subtle.timingSafeEqual = timingSafeEqual;
