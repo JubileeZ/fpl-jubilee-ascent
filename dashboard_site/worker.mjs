@@ -10,8 +10,6 @@ const watchLimit = 15;
 const json = (value, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
 const validId = (id) => Number.isSafeInteger(id) && id > 0;
 const gitSha = (sha) => typeof sha === "string" && /^[a-f0-9]{40}$/.test(sha);
-const actionsUrl = "https://api.github.com/repos/JubileeZ/fpl-jubilee-ascent/actions/workflows/update-fpl-site.yml/dispatches";
-const jobAgeLimit = 20 * 60 * 1000;
 
 function canPublish(request, env) {
   const expected = env.FPL_SITE_WRITE_KEY;
@@ -28,105 +26,6 @@ async function snapshotMeta(bucket) {
   if (current?.customMetadata?.meta) return JSON.parse(current.customMetadata.meta);
   const file = current ? await bucket.get(snapshotKey) : null;
   return file ? (await file.json()).meta : JSON.parse(files["/projections.json"]).meta;
-}
-
-async function jobKey(meta, start, end) {
-  const source = new TextEncoder().encode(JSON.stringify([meta.source_sha, meta.projection_generated_at, start, end]));
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", source));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function dreamTeam(request, url, env) {
-  const start = Number(url.searchParams.get("start"));
-  const end = Number(url.searchParams.get("end"));
-  const meta = await snapshotMeta(env.BUCKET);
-  if (!validId(start) || !validId(end) || start > end || end > 38 || end - start >= (meta.max_horizon ?? 19) ||
-    !Array.from({ length: end - start + 1 }, (_, step) => start + step).every((gw) => meta.unfinished_gameweeks.includes(gw))) {
-    return json({ error: "Choose a contiguous horizon of unfinished Gameweeks." }, 400);
-  }
-  if (url.searchParams.get("snapshot") !== meta.projection_generated_at) {
-    return json({ error: "Projections changed. Reload Explorer before solving." }, 409);
-  }
-  if (!gitSha(meta.source_sha) || !meta.dream_key || !env.FPL_ACTIONS_TOKEN) {
-    return json({ status: "unavailable" });
-  }
-  const key = await jobKey(meta, start, end);
-  const path = `dream-team/${key}.json`;
-  const stored = await env.BUCKET.get(path);
-  const job = stored ? await stored.json() : null;
-  const active = job?.status === "queued" && Date.now() - job.queuedAt < jobAgeLimit;
-  if (active || job?.status === "ready") return json(job);
-  if (request.method === "GET") return json(job?.status === "queued" ? { status: "expired" } : job ?? { status: "idle" });
-
-  const attempt = crypto.randomUUID();
-  const queued = {
-    status: "queued", attempt, queuedAt: Date.now(), start, end,
-    model: meta.default_model, dreamKey: meta.dream_key,
-  };
-  const claimed = await env.BUCKET.put(path, JSON.stringify(queued), {
-    onlyIf: stored ? { etagMatches: stored.etag } : { etagDoesNotMatch: "*" },
-  });
-  if (!claimed) return json({ status: "queued" });
-  let accepted = false;
-  try {
-    const dispatch = await fetch(actionsUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json", Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${env.FPL_ACTIONS_TOKEN}`, "X-GitHub-Api-Version": "2026-03-10",
-        "User-Agent": "FPL-Jubilee-Ascent-Site",
-      },
-      body: JSON.stringify({ ref: "main", inputs: {
-        task: "dream-team", source_sha: meta.source_sha,
-        start: String(start), end: String(end), job_key: key, attempt,
-      } }),
-      signal: AbortSignal.timeout(10000),
-    });
-    accepted = dispatch.ok;
-  } catch {
-    // Keep the failure on the job so the dashboard can retry it.
-  }
-  if (accepted) return json(queued, 202);
-  const failed = { ...queued, status: "failed", error: "GitHub Actions could not start Dream Team. Try again." };
-  await env.BUCKET.put(path, JSON.stringify(failed), { onlyIf: { etagMatches: claimed.etag } });
-  return json(failed);
-}
-
-async function dreamInputs(url, bucket) {
-  const key = url.searchParams.get("key") ?? "";
-  if (!/^[a-f0-9]{64}$/.test(key)) return json({ error: "Invalid Dream Team job." }, 400);
-  const record = await bucket.get(`dream-team/${key}.json`);
-  const job = record ? await record.json() : null;
-  if (job?.status !== "queued" || job.attempt !== url.searchParams.get("attempt")) {
-    return json({ error: "Dream Team request expired." }, 409);
-  }
-  const inputs = await bucket.get(job.dreamKey);
-  return inputs
-    ? new Response(inputs.body, { headers: { "Content-Type": mime.json, "Cache-Control": "private, no-store" } })
-    : json({ error: "Projections changed. Reload Explorer before solving." }, 409);
-}
-
-async function finishDreamTeam(request, bucket) {
-  const data = await request.json().catch(() => null);
-  if (!data || typeof data.key !== "string" || !/^[a-f0-9]{64}$/.test(data.key)) {
-    return json({ error: "Invalid Dream Team job." }, 400);
-  }
-  const path = `dream-team/${data.key}.json`;
-  const current = await bucket.get(path);
-  const job = current ? await current.json() : null;
-  if (!job || job.attempt !== data.attempt) return json({ error: "Dream Team request expired." }, 409);
-  if (job.status !== "queued") return json({ status: job.status });
-  const result = data.result;
-  if (!data.error && (!Array.isArray(result?.player_ids) || new Set(result.player_ids).size !== 15 ||
-    result.player_ids.length !== 15 || !result.player_ids.every(validId) ||
-    result.horizon_start !== job.start || result.horizon !== job.end - job.start + 1 || result.model !== job.model)) {
-    return json({ error: "Result does not match the requested Dream Team." }, 400);
-  }
-  const state = data.error
-    ? { ...job, status: "failed", error: "Dream Team could not be solved. Try again." }
-    : { ...job, status: "ready", result };
-  const saved = await bucket.put(path, JSON.stringify(state), { onlyIf: { etagMatches: current.etag } });
-  return saved ? json({ status: state.status }) : json({ error: "Dream Team request changed." }, 409);
 }
 
 async function preferences(request, bucket, key) {
@@ -158,54 +57,126 @@ async function preferences(request, bucket, key) {
   return json({ error: "Another device updated your dashboard. Try again." }, 409);
 }
 
-async function uploadSnapshot(request, bucket, automated = false) {
-  const maxSize = automated ? 24_000_000 : 8_000_000;
-  if (Number(request.headers.get("Content-Length")) > maxSize) return json({ error: "Projection export is too large." }, 413);
-  const body = await request.text();
-  if (body.length > maxSize) return json({ error: "Projection export is too large." }, 413);
-  const payload = (() => { try { return JSON.parse(body); } catch { return null; } })();
-  const snapshot = automated ? payload?.snapshot : payload;
-  const solver = payload?.solver;
+function snapshotValid(snapshot) {
   const meta = snapshot?.meta;
-  if (!meta || !Number.isFinite(Date.parse(meta.projection_generated_at)) ||
-    (automated && (!gitSha(meta.source_sha) || !validId(meta.source_run) ||
-      solver?.model !== meta.default_model || typeof solver.projections_csv !== "string" ||
-      !Array.isArray(solver.bootstrap?.elements) || !Array.isArray(solver.fixtures) ||
-      JSON.stringify(solver.unfinished_gameweeks) !== JSON.stringify(meta.unfinished_gameweeks))) ||
-    typeof meta.default_model !== "string" || !Array.isArray(meta.unfinished_gameweeks) ||
-    !Array.isArray(meta.planning_gw_ids) || !Array.isArray(snapshot.players) ||
-    !snapshot.players.length || snapshot.players.some((p) => !validId(p?.id) || typeof p.name !== "string" || !p.weeks)) {
-    return json({ error: "Choose a projections.json file produced by the Site exporter." }, 400);
+  return meta && Number.isFinite(Date.parse(meta.projection_generated_at)) &&
+    typeof meta.default_model === "string" && Array.isArray(meta.unfinished_gameweeks) &&
+    Array.isArray(meta.planning_gw_ids) && Array.isArray(snapshot.players) &&
+    snapshot.players.length > 0 && snapshot.players.every((p) => validId(p?.id) && typeof p.name === "string" && p.weeks);
+}
+
+async function readPayload(request) {
+  const maximum = 24_000_000;
+  if (Number(request.headers.get("Content-Length")) > maximum) return null;
+  const body = await request.text();
+  if (body.length > maximum) return null;
+  try { return JSON.parse(body); } catch { return null; }
+}
+
+function completeDreamTeams(snapshot, results) {
+  const { unfinished_gameweeks, max_horizon, default_model } = snapshot.meta;
+  const weeks = new Set(unfinished_gameweeks);
+  const players = new Set(snapshot.players.map((player) => player.id));
+  const expected = new Set();
+  for (const start of weeks) {
+    for (let end = start; end < start + (max_horizon ?? 19) && weeks.has(end); end++) {
+      expected.add(`${start}-${end}`);
+    }
   }
-  if (!automated) {
-    delete meta.source_sha;
-    delete meta.source_run;
-  }
-  delete meta.dream_key;
+  return results.length === expected.size && results.every((result) => {
+    const { horizon_start: start, horizon, model, player_ids: ids, budget } = result ?? {};
+    return expected.delete(`${start}-${start + horizon - 1}`) && model === default_model &&
+      budget === 100 && Array.isArray(ids) && ids.length === 15 && new Set(ids).size === 15 &&
+      ids.every((id) => players.has(id));
+  });
+}
+
+async function updateSnapshot(bucket, snapshot, kind) {
   const current = await bucket.head(snapshotKey);
   const previous = await snapshotMeta(bucket);
   const latestRun = previous.last_source_run ?? previous.source_run ?? 0;
+  // Keep the old main workflow compatible during rollout without replacing a complete batch.
+  if (kind === "legacy" && previous.has_dream_teams) {
+    return json({ retained: previous.projection_generated_at });
+  }
+  const meta = snapshot.meta;
   if (Date.parse(meta.projection_generated_at) < Date.parse(previous.projection_generated_at) ||
-    (automated && meta.source_run < latestRun)) {
+    meta.source_run < latestRun) {
     return json({ error: "This snapshot is older than the one on the Site." }, 409);
   }
-  const { source_sha, projection_generated_at, default_model, unfinished_gameweeks, max_horizon } = meta;
-  const dreamKey = automated ? `dream-inputs/${crypto.randomUUID()}.json` : undefined;
-  if (dreamKey) await bucket.put(dreamKey, JSON.stringify(solver));
-  let saved;
-  try {
-    saved = await bucket.put(snapshotKey, JSON.stringify(snapshot), {
-      onlyIf: current ? { etagMatches: current.etag } : { etagDoesNotMatch: "*" },
-      customMetadata: { meta: JSON.stringify({
-        source_sha, projection_generated_at, default_model, unfinished_gameweeks, max_horizon,
-        last_source_run: automated ? meta.source_run : latestRun, dream_key: dreamKey,
-      }) },
-    });
-  } finally {
-    const obsolete = saved ? previous.dream_key : dreamKey;
-    if (obsolete) await bucket.delete(obsolete).catch(() => {});
+  const saved = await bucket.put(snapshotKey, JSON.stringify(snapshot), {
+    onlyIf: current ? { etagMatches: current.etag } : { etagDoesNotMatch: "*" },
+    customMetadata: { meta: JSON.stringify({
+      last_source_run: meta.source_run,
+      has_dream_teams: kind === "batch",
+      projection_generated_at: meta.projection_generated_at,
+    }) },
+  });
+  if (saved && previous.dream_key) await bucket.delete(previous.dream_key).catch(() => {});
+  return saved ? json({ updated: meta.projection_generated_at, dream_teams: Object.keys(snapshot.dream_teams ?? {}).length })
+    : json({ error: "A refresh just completed. Try again." }, 409);
+}
+
+async function automation(request, url, bucket) {
+  const action = url.pathname.split("/").at(-1);
+  if (action === "projections" && request.method === "POST") {
+    const payload = await readPayload(request);
+    const snapshot = payload?.snapshot;
+    if (!snapshotValid(snapshot) || !gitSha(snapshot.meta.source_sha) || !validId(snapshot.meta.source_run)) {
+      return json({ error: "Invalid projection snapshot." }, 400);
+    }
+    delete snapshot.dream_teams;
+    return updateSnapshot(bucket, snapshot, "legacy");
   }
-  return saved ? json({ updated: meta.projection_generated_at }) : json({ error: "A refresh just completed. Try again." }, 409);
+
+  const run = url.searchParams.get("run") ?? "";
+  if (!/^\d+-\d+$/.test(run)) return json({ error: "Invalid refresh run." }, 400);
+  const prefix = `precompute/${run}/`;
+  if (action === "inputs" && request.method === "GET") {
+    const inputs = await bucket.get(prefix + "inputs");
+    return inputs ? new Response(inputs.body, { headers: { "Content-Type": mime.json, "Cache-Control": "private, no-store" } })
+      : json({ error: "Refresh inputs not found." }, 404);
+  }
+  if (request.method !== "POST") return json({ error: "Unknown publishing action." }, 404);
+  const data = await readPayload(request);
+  if (action === "stage") {
+    const { snapshot, solver, parts } = data ?? {};
+    if (!snapshotValid(snapshot) || !gitSha(snapshot.meta.source_sha) || !validId(snapshot.meta.source_run) ||
+      !validId(parts) || parts > 16 || solver?.model !== snapshot.meta.default_model ||
+      typeof solver.projections_csv !== "string" || !Array.isArray(solver.bootstrap?.elements) ||
+      !Array.isArray(solver.fixtures) || solver.max_horizon !== snapshot.meta.max_horizon ||
+      JSON.stringify(solver.unfinished_gameweeks) !== JSON.stringify(snapshot.meta.unfinished_gameweeks)) {
+      return json({ error: "Invalid refresh inputs." }, 400);
+    }
+    await bucket.put(prefix + "inputs", JSON.stringify(solver));
+    await bucket.put(prefix + "snapshot", JSON.stringify({ snapshot, parts }));
+    return json({ staged: true });
+  }
+  if (action === "cleanup") {
+    const staged = await bucket.list({ prefix });
+    if (staged.objects.length) await bucket.delete(staged.objects.map((object) => object.key));
+    return json({ cleared: staged.objects.length });
+  }
+  const staged = await bucket.get(prefix + "snapshot");
+  if (!staged) return json({ error: "Refresh snapshot not found." }, 404);
+  const { snapshot, parts } = await staged.json();
+  if (action === "shard") {
+    if (!Number.isInteger(data?.part) || data.part < 0 || data.part >= parts || !Array.isArray(data.results)) {
+      return json({ error: "Invalid Dream Team shard." }, 400);
+    }
+    await bucket.put(prefix + `shard-${data.part}`, JSON.stringify(data.results));
+    return json({ received: data.results.length });
+  }
+  if (action === "finish") {
+    const shards = await Promise.all(Array.from({ length: parts }, (_, part) => bucket.get(prefix + `shard-${part}`)));
+    if (shards.some((shard) => !shard)) return json({ error: "Dream Team shards are incomplete." }, 409);
+    const results = (await Promise.all(shards.map((shard) => shard.json()))).flat();
+    if (!completeDreamTeams(snapshot, results)) return json({ error: "Dream Team coverage is incomplete or invalid." }, 409);
+    snapshot.dream_teams = Object.fromEntries(results.map(({ horizon_start: start, horizon, player_ids, leftover }) =>
+      [`${start}-${start + horizon - 1}`, { player_ids, leftover }]));
+    return updateSnapshot(bucket, snapshot, "batch");
+  }
+  return json({ error: "Unknown publishing action." }, 404);
 }
 
 async function officialFpl(path) {
@@ -229,11 +200,7 @@ export default {
     const { method } = request;
     if (pathname.startsWith("/api/automation/")) {
       if (!canPublish(request, env)) return json({ error: "Publishing access required." }, 403);
-      if (method === "GET" && pathname === "/api/automation/dream-inputs") return dreamInputs(url, env.BUCKET);
-      if (method !== "POST") return json({ error: "Unknown publishing action." }, 404);
-      if (pathname === "/api/automation/projections") return uploadSnapshot(request, env.BUCKET, true);
-      if (pathname === "/api/automation/dream-team") return finishDreamTeam(request, env.BUCKET);
-      return json({ error: "Unknown publishing action." }, 404);
+      return automation(request, url, env.BUCKET);
     }
     const user = request.headers.get("oai-authenticated-user-id");
     if (!user) return new Response("Sign in with ChatGPT to open this private dashboard.", { status: 401 });
@@ -243,9 +210,8 @@ export default {
     if (pathname === "/api/preferences") {
       return preferences(request, env.BUCKET, `preferences/${encodeURIComponent(user)}.json`);
     }
-    if (pathname === "/api/dream-team") return dreamTeam(request, url, env);
     if (pathname === "/projections.json") {
-      if (method === "POST") return uploadSnapshot(request, env.BUCKET);
+      if (method === "POST") return json({ error: "Projection snapshots are updated by GitHub Actions." }, 405);
       const updated = await env.BUCKET.get(snapshotKey);
       if (updated) return new Response(updated.body, { headers: { "Content-Type": mime.json, "Cache-Control": "private, no-store" } });
     }

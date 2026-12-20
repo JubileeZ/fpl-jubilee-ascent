@@ -61,6 +61,7 @@ def main() -> None:
         write_json(args.destination / "dream-inputs.json", {
             "model": model,
             "unfinished_gameweeks": snapshot["meta"]["unfinished_gameweeks"],
+            "max_horizon": snapshot["meta"]["max_horizon"],
             "bootstrap": json.loads((raw / "bootstrap_static.json").read_text(encoding="utf-8")),
             "fixtures": json.loads((raw / "fixtures_all.json").read_text(encoding="utf-8")),
             "projections_csv": (PROJECT_ROOT / "data" / f"{model}.csv").read_text(encoding="utf-8"),
