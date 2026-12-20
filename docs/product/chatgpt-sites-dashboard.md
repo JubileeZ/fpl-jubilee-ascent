@@ -1,6 +1,6 @@
 # Private ChatGPT Sites dashboard
 
-[Open FPL Jubilee Ascent](https://fpl-jubilee-ascent.rockysage8192.chatgpt.site) with owning ChatGPT account.
+[Open FPL Jubilee Ascent](https://fpl-jubilee-ascent.jubileez.chatgpt.site) with owning ChatGPT account.
 
 - **Performance** — enter FPL Entry ID once. KPI strip (Overall Rank + arrow + Top %, Cumulative Points + league gap, Hits & Bench drag, Chip Swing, Value & Bank), interactive inline-SVG Season Trajectory (Rank w/ log scale, Cumulative Pts, GW Pts + up to 3 mini-league rival overlays), Weekly & Cumulative Δ vs FPL Average combo chart, Set 1/2 Chip Inventory & global chip adoption chart, full GW Attribution table, and enhanced Classic Mini-Leagues.
 - **Explorer** — filter by Search, Position, Club, Max Price, Min xMins, and Availability. Value & Differential scatter plot (`Price` / `Ownership %` × `xP / GW` / `xP / 90`), Table View presets (`Overview`, `Reality Check`, `Attacking`, `Defensive`), 4-tier emerald xP heat cells, FDR fixture pills, Watchlist Schedule Heatmap matrix, Player Detail modal (Selection Verdict, 100% stacked component bar, GW projection bars, actual vs xG/xA bullet bars, `/90` Reality Check), and Dream Team Tactical Pitch View (Starting XI, C/VC, Bench 4, Formation, Budget bar; Pitch/Table toggle).

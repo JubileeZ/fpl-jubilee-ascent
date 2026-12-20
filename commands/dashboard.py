@@ -1562,7 +1562,7 @@ def start_server(port: int = 8000, open_browser: bool = True) -> None:
     del port, open_browser
     logger.info(
         "Local Streamlit dashboard has been retired. "
-        "Use the private ChatGPT Site (https://fpl-jubilee-ascent.rockysage8192.chatgpt.site) "
+        "Use the private ChatGPT Site (https://fpl-jubilee-ascent.jubileez.chatgpt.site) "
         "and local CLI Transfer Planner (`uv run python -m commands.solve`)."
     )
     raise SystemExit(0)
