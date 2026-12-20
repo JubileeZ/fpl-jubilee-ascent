@@ -12,7 +12,19 @@ import {
   trajectoryChartSvg,
   xpHeatClass,
 } from "../dashboard_site/public/charts.js";
-import { chartPlayers, playersAtPoint, projectionScene } from "../dashboard_site/public/scatter3d.js";
+import { chartPlayers, playersAtPoint, projectionScene, sceneSvg } from "../dashboard_site/public/scatter3d.js";
+
+test("Dream Team focus keeps all 15 outlined and dims other players without hiding them", () => {
+  const players = Array.from({ length: 16 }, (_, id) => ({ id, name: `Player ${id}`, price: 5,
+    perGameweek: 4, ownership_pct: 5, minutes: id === 0 ? 90 : 0, minutes_played: 100 }));
+  const roles = new Map(players.slice(0, 15).map(({ id }) => [id, id < 11 ? "XI" : "Bench"]));
+  const html = sceneSvg(projectionScene(players, "perGameweek"), "perGameweek", null, roles, [], true);
+  assert.equal(html.match(/data-dream-role="XI"/g).length, 11);
+  assert.equal(html.match(/data-dream-role="Bench"/g).length, 4);
+  assert.match(html, /opacity="0.18">\s*<circle data-point="15"/);
+  assert.match(html, /data-point="0"[^>]+r="6"/);
+  assert.match(html, /data-point="1"[^>]+r="3"/);
+});
 
 test("fdrTier, xpHeatClass, and normalizeChip map thresholds accurately", () => {
   assert.deepEqual(fdrTier(2), { label: "2", cls: "fdr-easy" });

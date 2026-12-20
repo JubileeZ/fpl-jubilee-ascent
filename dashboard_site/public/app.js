@@ -445,13 +445,14 @@ async function explorer(root) {
           <div class="scatter-matches" data-scatter-matches hidden></div>
         </div>
       </div>
+      <label class="check"><input id="dream-focus" type="checkbox" disabled>Focus Dream Team</label>
       <p class="notice" data-scatter-status role="status"></p>
       <div class="legend-row">
         <span class="legend-item"><i class="legend-dot" style="background:#d97706"></i>GKP</span>
         <span class="legend-item"><i class="legend-dot" style="background:#15803d"></i>DEF</span>
         <span class="legend-item"><i class="legend-dot" style="background:#0066cc"></i>MID</span>
         <span class="legend-item"><i class="legend-dot" style="background:#dc2626"></i>FWD</span>
-        <span class="legend-item">Dark ring = Dream Team · Teal ring = Watchlist</span>
+        <span class="legend-item">Dot area = projected minutes / GW (up to 90) · Solid outline = Dream Team XI · Dashed outline = Dream Team bench · Teal edge = Watchlist</span>
       </div>
     </section>
     <section class="card">
@@ -503,6 +504,7 @@ async function explorer(root) {
   const dreamStatus = el("#dream-status", root);
   const dreamResult = el("#dream-result", root);
   let dreamPlayers = new Set();
+  let dreamRoles = new Map();
   const scatter = mountExplorerScatter(el("#scatter-card", root), {
     onSelect(id) {
       selectedPlayer = id;
@@ -566,7 +568,7 @@ async function explorer(root) {
 
     if (updateChart) scatter.update({
       rows, yKey: scatterY, includeNoAppearances: el("#include-no-appearances", root).checked,
-      dreamPlayers, watchlist, playerId: selectedPlayer,
+      dreamRoles, watchlist, playerId: selectedPlayer, focus: dreamRoles.size > 0 && el("#dream-focus", root).checked,
     });
 
     const missing = tab === "watchlist" ? watchlist.filter((id) => !lookup.has(id)) : [];
@@ -793,10 +795,12 @@ async function explorer(root) {
     const lastWeek = selected.at(-1);
     const result = data.dream_teams?.[`${firstWeek}-${lastWeek}`];
     dreamPlayers = new Set(result?.player_ids ?? []);
+    dreamRoles = new Map();
     dreamResult.replaceChildren();
     if (result) {
       const squad = result.player_ids.map((id) => lookup.get(id)).filter(Boolean);
       const xi = pickStartingXI(squad, selected, result);
+      dreamRoles = new Map([...xi.starters.map((p) => [p.id, "XI"]), ...xi.bench.map((p) => [p.id, "Bench"])]);
       const spentPct = Math.min(100, (xi.totalCost / 100) * 100);
       const summary = `<div class="tiles">
         ${tile("Formation", escape(xi.formation), `${xi.starters.length} XI + ${xi.bench.length} Bench`)}
@@ -834,9 +838,11 @@ async function explorer(root) {
         ? "Dream Teams will appear after the first complete refresh."
         : "No unfinished Gameweeks in this snapshot.";
     }
+    el("#dream-focus", root).disabled = !dreamRoles.size;
     draw();
   }
 
+  el("#dream-focus", root).addEventListener("change", () => draw());
   for (const selector of ["#search", "#position", "#club", "#max-price", "#min-mins", "#hide-unavail"]) {
     el(selector, root).addEventListener(selector === "#search" || selector === "#max-price" || selector === "#min-mins" ? "input" : "change", () => { page = 0; draw(); });
   }
