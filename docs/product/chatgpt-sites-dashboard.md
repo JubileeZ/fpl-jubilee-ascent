@@ -2,10 +2,30 @@
 
 [Open FPL Jubilee Ascent](https://fpl-jubilee-ascent.jubileez.chatgpt.site) with owning ChatGPT account.
 
-- **Performance** — enter FPL Entry ID once. KPI strip (Overall Rank + arrow + Top %, Cumulative Points + league gap, Hits & Bench drag, Chip Swing, Value & Bank), interactive inline-SVG Season Trajectory (Rank w/ log scale, Cumulative Pts, GW Pts + up to 3 mini-league rival overlays), Weekly & Cumulative Δ vs FPL Average combo chart, Set 1/2 Chip Inventory & global chip adoption chart, full GW Attribution table, and enhanced Classic Mini-Leagues.
-- **Explorer** — filter by Search, Position, Club, Max Price, Min xMins, and Availability. Value & Differential scatter plot (`Price` / `Ownership %` × `xP / GW` / `xP / 90`), Table View presets (`Overview`, `Reality Check`, `Attacking`, `Defensive`), 4-tier emerald xP heat cells, FDR fixture pills, Watchlist Schedule Heatmap matrix, Player Detail modal (Selection Verdict, 100% stacked component bar, GW projection bars, actual vs xG/xA bullet bars, `/90` Reality Check), and Dream Team Tactical Pitch View (Starting XI, C/VC, Bench 4, Formation, Budget bar; Pitch/Table toggle).
-- **Research** — search repository research notes with GFM table rendering, status pills, download Markdown, and companion CSV links.
-- **Model Methodology** — build-time 4-layer pipeline flow diagram, expandable formulas, and Candidate Ledger shipped-vs-dead ratio bar.
+- **My Season** — default landing page. Load one FPL Team ID to track rank, points, hits, bench points, chips, value and bank. View Gameweek attribution, Classic Mini-League standings, and up to three rival trajectories. Saved Team ID loads on return. The `#performance` link still opens My Season.
+- **Player Explorer** — browse without a Team ID. Search and filters, interactive 3D plot, sortable Player Pool and synced Watchlist metrics, Schedule Heatmap, Player Details, and Dream Team Pitch/Table View.
+- **More → Research** — search and download research notes and open companion CSVs.
+- **More → How Projections Work** — read the projection pipeline, model formulas, and Candidate Ledger summary.
+
+Desktop: two primary links in the left sidebar. Narrow screens: two bottom tabs and **More** in the header.
+
+### Find your FPL Team ID
+
+1. Sign in to [Fantasy Premier League](https://fantasy.premierleague.com/) in a browser.
+2. Open **Pick Team → Gameweek History** or your latest Gameweek in **Points**.
+3. Copy the number after `/entry/` in the address bar. In `/entry/1234567/event/16`, use `1234567`.
+4. Paste it into **My Season → FPL Team ID** and select **Load My Season**.
+
+## Explorer metrics and chart
+
+- Plot axes — X Price (£m), Y selectable xP/GW or xP/90, Z Official Ownership (%). xP/GW = horizon xP divided by Gameweeks. xP/90 = 90 × horizon xP divided by horizon xMins. No xP/90 with zero forecast minutes.
+- Chart default — Players with season minutes. Optional inclusion of zero-minute Players. Full eligible pool retained in table. Chart reports excluded rows and unavailable coordinates.
+- Dot area scales with projected minutes per Gameweek up to 90. Saved Dream Team XI uses solid outlines, bench uses dashed outlines. Focus Dream Team dims other players and retains their coordinates and selection.
+- Chart navigation — drag or rotate buttons, zoom controls, reset, player picker. Point or picker selection pins name and synchronizes table row by FPL Player ID. Overlapping points open Player list with full names, clubs, positions and exact values.
+- Table views — Overview, Reality Check, Attacking, Defensive, All Components, Underlying Attack, Underlying Defence. Season totals, per-appearance and per-90 rates, and forward xP labeled by scope. Match-based actuals use completed current-club fixtures where available. Recent history includes earlier-club fixtures from the same season.
+- Defensive table — average Official contributions per appearance. Player Details — threshold hits, appearances and DefCon Hit Rate. Separate observed values from projected DefCon points. Missing and inapplicable metrics display `—`.
+- Player Details — Goal and assist event rates separated from projected FPL points rates, all scoring components by Gameweek, last six completed fixture rows, and FPL season points, minutes, starts and ICT rates. Component bar shows share of positive xP. Signed component table includes deductions and net xP.
+- My Season Chip Swing — chip-week net-point delta versus FPL average, less regular-week mean delta times benchmark-covered chip weeks. Chip-week delta also visible independently.
 
 ## Git refresh and Dream Team setup
 
@@ -13,7 +33,7 @@ After activation, [Update FPL Site](../../.github/workflows/update-fpl-site.yml)
 
 Explorer offers default next ten unfinished Gameweeks and each individual Gameweek in that window. GitHub Actions runs existing HiGHS solver for those options (up to 11), using the same forecast CSV and public Official inputs. Budget £100m. Explorer shows saved Dream Team when Planning Horizon changes. Projection and Dream Team coverage publish together; failed solver batch leaves previous snapshot active. Watchlist and Entry ID persist separately.
 
-Selection change on `main` triggers refresh; next completed batch supplies current model to Explorer and all saved Dream Teams. Model Methodology content updates on Site publication. Credentialed User Squad ingest and Transfer Planner continue through [local CLI](streamlit-planner-deployment.md#cli-transfer-solver).
+Selection change on `main` triggers refresh; next completed batch supplies current model to Player Explorer and all saved Dream Teams. How Projections Work content updates on Site publication. Credentialed User Squad ingest and Transfer Planner continue through [local CLI](streamlit-planner-deployment.md#cli-transfer-solver).
 
 Activation requires workflow on `main`, new owner-private Site deployment, and these settings:
 
@@ -23,7 +43,7 @@ Activation requires workflow on `main`, new owner-private Site deployment, and t
 | GitHub Actions secret | `FPL_SITE_SERVICE_TOKEN` | Sites service access for private URL |
 | GitHub Actions and Site secrets | `FPL_SITE_WRITE_KEY` | Same dedicated publishing key on both sides |
 
-Run workflow with task `daily` once. Verify new projection timestamp and saved Dream Teams for multiple horizons in Explorer. Local Streamlit UI and skill are retired; credentialed Transfer Planner stays on local CLI. If a batch fails, rerun all jobs. Task `refresh` replays current Git pin without fetching from FPL. Performance fetches Entry History when opened; Research and Model Methodology update on Site publication.
+Run workflow with task `daily` once. Verify new projection timestamp and saved Dream Teams for multiple horizons in Player Explorer. Local Streamlit UI and skill are retired; credentialed Transfer Planner stays on local CLI. If a batch fails, rerun all jobs. Task `refresh` replays the current Git pin with no FPL fetch. My Season fetches Entry History on load. Research and How Projections Work update on Site publication.
 
 ## Publish UI or bundled content changes
 

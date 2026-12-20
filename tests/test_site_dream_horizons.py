@@ -1,3 +1,8 @@
+from pathlib import Path
+
+import pandas as pd
+
+from commands.export_dashboard import build_dashboard_dataset
 from dashboard_site.export_snapshot import META_FIELDS, dream_team_horizons, projection_snapshot
 
 
@@ -17,8 +22,13 @@ def test_site_exports_only_the_next_ten_gameweeks() -> None:
             "id": 1, "status": "d", "chance": 75, "total_points": 88, "apps": 13,
             "actual_starts": 12, "pts_per_90": 6.2, "bonus": 11,
             "actual_goals_conceded": 9, "actual_xgc": 10.4,
-            "defcon_hits": 4, "defcon_hit_rate": 0.31, "actual_saves": 0,
-            "projections": {"gw14": {}, "gw24": {}},
+            "defcon_hits": 4, "defcon_hit_rate": 30.8, "defcon_per_app": 8.25, "actual_saves": 0,
+            "actual_xgi": 5.2, "xgi_per_90": 0.41, "minutes": 1034,
+            "recent_history": [{"gameweek_id": 13, "fixture_id": 121, "total_points": 6}],
+            "projections": {"gw14": {}, "gw15": {"total_xp": 0, "xmins": 0},
+                            "gw16": {"total_xp": 0, "xmins": 0, "projection_available": False},
+                            "gw17": {"total_xp": 0, "xmins": 0, "missing_projection_fields": ["total_xp"]},
+                            "gw24": {}},
         }],
     }
     snapshot = projection_snapshot(dataset)
@@ -27,9 +37,46 @@ def test_site_exports_only_the_next_ten_gameweeks() -> None:
     assert active["planning_gw_ids"] == list(range(15, 24))
     assert active["transfer_plan_deadline"] == "2026-12-21T11:30:00Z"
     player = snapshot["players"][0]
-    assert set(player["weeks"]) == {"14"}
+    assert set(player["weeks"]) == {"14", "15", "16", "17"}
+    assert player["weeks"]["15"]["total_xp"] == 0
+    assert player["weeks"]["16"]["total_xp"] is None
+    assert player["weeks"]["17"]["total_xp"] is None
     assert player["status"] == "d"
     assert player["chance"] == 75
     assert player["total_points"] == 88
-    assert player["defcon_hit_rate"] == 0.31
+    assert player["defcon_hit_rate"] == 30.8
+    assert player["defcon_per_app"] == 8.25
+    assert player["actual_xgi"] == 5.2
+    assert player["xgi_per_90"] == 0.41
+    assert player["minutes"] == 1034
+    assert player["recent_history"] == [{"gameweek_id": 13, "fixture_id": 121, "total_points": 6}]
     assert active["dream_team_horizons"] == [[14, 23], *[[week, week] for week in range(14, 24)]]
+
+
+def test_site_snapshot_counts_defensive_contributions_by_completed_appearance(tmp_path: Path) -> None:
+    pd.DataFrame([
+        {"id": pid, "club_id": 1, "position_id": pos, "now_cost": 45, "minutes": 100}
+        for pid, pos in enumerate([2, 3, 1, 4, 4], 1)
+    ]).to_parquet(tmp_path / "players.parquet")
+    pd.DataFrame([{"id": 1, "name": "Arsenal", "short_name": "ARS"}]).to_parquet(tmp_path / "clubs.parquet")
+    pd.DataFrame([
+        {"id": fixture, "gameweek_id": 1, "finished": fixture != 3, "home_club_id": 1, "away_club_id": 2}
+        for fixture in (1, 2, 3, 4)
+    ]).to_parquet(tmp_path / "fixtures.parquet")
+    pd.DataFrame([
+        {"player_id": pid, "fixture_id": fixture, "gameweek_id": 1, "minutes": minutes,
+         "defensive_contribution": actions, "total_points": 2, "was_home": True}
+        for pid, fixture, minutes, actions in [
+            (1, 1, 90, 9), (1, 2, 10, 10), (1, 3, 90, 20), (1, 4, 0, 18),
+            (2, 1, 90, 11), (2, 2, 10, 12), (3, 1, 90, 10), (4, 1, 3, 0), (5, 1, 10, None),
+        ]
+    ]).to_parquet(tmp_path / "player_performances.parquet")
+    predictions = pd.DataFrame(columns=["player_id", "gameweek_id", "projected_points", "projected_minutes"])
+    snapshot = projection_snapshot(build_dashboard_dataset(tmp_path, predictions, target_gw=1, horizon=1))
+    defender, midfielder, goalkeeper, zero, missing = snapshot["players"]
+    assert (defender["apps"], defender["defcon_per_app"], defender["defcon_hits"], defender["defcon_hit_rate"]) == (2, 9.5, 1, 50.0)
+    assert [fixture["fixture_id"] for fixture in defender["recent_history"]] == [4, 2, 1]
+    assert (midfielder["defcon_per_app"], midfielder["defcon_hits"], midfielder["defcon_hit_rate"]) == (11.5, 1, 50.0)
+    assert goalkeeper["defcon_per_app"] is None
+    assert (zero["defcon_per_app"], zero["defcon_hits"], zero["defcon_hit_rate"]) == (0.0, 0, 0.0)
+    assert missing["defcon_per_app"] is None

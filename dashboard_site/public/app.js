@@ -3,7 +3,6 @@ import {
   chipAdoptionChartSvg,
   componentStackHtml,
   deltaComboChartSvg,
-  explorerScatterSvg,
   fdrTier,
   gwProjectionBarsSvg,
   normalizeChip,
@@ -11,21 +10,23 @@ import {
   trajectoryChartSvg,
   xpHeatClass,
 } from "./charts.js";
+import { mountExplorerScatter } from "./scatter3d.js";
+import { table } from "./table.js";
 
 const main = document.querySelector("#main");
-const pages = ["performance", "explorer", "research", "methodology"];
+const more = document.querySelector("#site-more");
 const position = { G: "GKP", D: "DEF", M: "MID", F: "FWD" };
 const formatted = new Intl.NumberFormat("en-GB");
 const el = (selector, root = document) => root.querySelector(selector);
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const number = (value, digits = 0) => Number.isFinite(value) ? value.toFixed(digits) : "—";
 const integer = (value) => Number.isFinite(value) ? formatted.format(value) : "—";
+const percent = (value, digits = 1) => Number.isFinite(value) ? `${number(value, digits)}%` : "—";
 const signed = (value, digits = 0) => Number.isFinite(value) ? `${value >= 0 ? "+" : ""}${value.toFixed(digits)}` : "—";
 const stamp = (value) => value ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(value)) + " UTC" : "Unavailable";
 const option = (value, label = value, selected = false) => `<option value="${escape(value)}"${selected ? " selected" : ""}>${escape(label)}</option>`;
 const tile = (label, value, sub = "") => `<div class="tile"><small>${escape(label)}</small><b>${value}</b>${sub ? `<span class="sub">${sub}</span>` : ""}</div>`;
 const empty = (message) => `<p class="muted">${escape(message)}</p>`;
-const table = (headers, rows) => `<div class="table-wrap" tabindex="0"><table><thead><tr>${headers.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => typeof row === "object" && row.cls ? `<tr class="${row.cls}">${row.cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>` : `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const posPill = (pos) => `<span class="pill pos-${escape(pos)}">${escape(position[pos] || pos)}</span>`;
 const chipBadge = (name) => {
   const code = normalizeChip(name);
@@ -61,24 +62,41 @@ function message(target, error) {
   target.textContent = error?.message ?? "";
 }
 
-function buildChipInventoryHtml(chips) {
+function buildChipInventoryHtml(chips, nextGameweek) {
   const defs = [["wildcard", "WC"], ["bboost", "BB"], ["freehit", "FH"], ["3xc", "TC"]];
   const renderSet = (label, minGw, maxGw) => `<div class="chip-set"><h3>${label}</h3><div class="chip-pills">${
     defs.map(([name, code]) => {
       const hit = chips.find((c) => c.name === name && c.event >= minGw && c.event <= maxGw);
-      return hit
-        ? `<span class="inv-pill inv-used">${code} · GW${hit.event}</span>`
-        : `<span class="inv-pill inv-avail">${code} · Ready</span>`;
+      if (hit) return `<span class="inv-pill inv-used">${code} · GW${hit.event}</span>`;
+      const state = nextGameweek == null ? "Status unavailable"
+        : nextGameweek > maxGw ? "Expired" : nextGameweek < minGw || (code === "FH" && nextGameweek === 1) ? "Upcoming" : "Ready";
+      return `<span class="inv-pill ${state === "Ready" ? "inv-avail" : "inv-used"}">${code} · ${state}</span>`;
     }).join("")
   }</div></div>`;
   return `<div class="chip-inv">${renderSet("First half (GW1–19)", 1, 19)}${renderSet("Second half (GW20–38)", 20, 38)}</div>`;
 }
 
-async function performance(root) {
+async function mySeason(root) {
   const prefs = await getPrefs();
-  root.innerHTML = `<h1>Performance</h1><div class="card"><form class="row">
-    <label>FPL Entry ID<input required name="entry" maxlength="10" inputmode="numeric" pattern="[1-9][0-9]{0,9}" value="${escape(prefs.entryId)}"></label>
-    <button class="primary">Load entry</button></form><p class="notice" role="status"></p></div><div class="results"></div>`;
+  root.innerHTML = `<h1>My Season</h1>
+    <section class="card season-entry" aria-labelledby="team-id-heading">
+      <h2 id="team-id-heading">Load your FPL team</h2>
+      <form class="row">
+        <label for="team-id">FPL Team ID<input id="team-id" required name="entry" maxlength="10" inputmode="numeric"
+          pattern="[1-9][0-9]{0,9}" value="${escape(prefs.entryId)}"></label>
+        <button class="primary" type="submit">Load My Season</button>
+      </form>
+      <p class="notice" role="status"></p>
+      <details class="team-id-guide" ${prefs.entryId ? "" : "open"}>
+        <summary>Where do I find my Team ID?</summary>
+        <ol>
+          <li>Sign in to <a href="https://fantasy.premierleague.com/" target="_blank" rel="noopener noreferrer">Fantasy Premier League (opens in a new tab)</a> in a web browser.</li>
+          <li>Open <strong>Pick Team → Gameweek History</strong>, or open your latest Gameweek from <strong>Points</strong>.</li>
+          <li>Copy the number after <code>/entry/</code> in the address bar. In <code>/entry/1234567/event/16</code>, use <strong>1234567</strong>.</li>
+        </ol>
+      </details>
+      ${prefs.entryId ? "" : '<a class="browse-players" href="#explorer">Browse Player Explorer without a Team ID →</a>'}
+    </section><div class="results"></div>`;
   const form = el("form", root);
   const results = el(".results", root);
 
@@ -86,6 +104,7 @@ async function performance(root) {
     const button = el("button", form);
     const status = el(".notice", root);
     button.disabled = true;
+    message(status);
     status.textContent = "Loading Official FPL…";
     results.innerHTML = "";
     try {
@@ -126,7 +145,12 @@ async function performance(root) {
       const rankedCount = latest ? globalGws[latest.gw]?.ranked_count : null;
       const topPct = latest?.overallRank && rankedCount ? ((latest.overallRank / rankedCount) * 100) : null;
       const deltaWeeks = enriched.filter((w) => w.delta != null);
-      const chipSwing = deltaWeeks.filter((w) => w.chip).reduce((sum, w) => sum + w.delta, 0);
+      const chipWeeks = deltaWeeks.filter((w) => w.chip);
+      const regularWeeks = deltaWeeks.filter((w) => !w.chip);
+      const chipDelta = chipWeeks.reduce((sum, w) => sum + w.delta, 0);
+      const regularDelta = regularWeeks.reduce((sum, w) => sum + w.delta, 0);
+      const chipSwing = chipWeeks.length && regularWeeks.length
+        ? chipDelta - (regularDelta / regularWeeks.length) * chipWeeks.length : null;
       const bestGw = enriched.length ? enriched.reduce((a, b) => (b.net > a.net ? b : a)) : null;
       const worstGw = enriched.length ? enriched.reduce((a, b) => (b.net < a.net ? b : a)) : null;
 
@@ -147,7 +171,8 @@ async function performance(root) {
             ${tile("Cumulative Points", integer(latest?.total ?? profile.summary_overall_points), `<span id="leader-gap">${escape(leaderGapText)}</span>`)}
             ${tile("Latest GW", latest ? `${latest.net} pts` : "—", latest ? `GW${latest.gw}${latest.delta != null ? ` (${signed(latest.delta)} vs avg)` : ""}` : "")}
             ${tile("Hits & Bench Drag", `-${integer(totalHits)} pts`, `${integer(totalBench)} pts on bench`)}
-            ${tile("Chip Swing", chips.length ? `${signed(chipSwing)} pts` : "—", bestGw && worstGw ? `Best GW${bestGw.gw} (${bestGw.net}) · Worst GW${worstGw.gw} (${worstGw.net})` : "")}
+            ${tile("Chip Swing", chipSwing == null ? "—" : `${signed(chipSwing, 1)} pts`, chipWeeks.length ? `Chip-week Δ vs FPL avg ${signed(chipDelta)} pts` : "")}
+            ${tile("Best / worst GW", bestGw && worstGw ? `GW${bestGw.gw} / GW${worstGw.gw}` : "—", bestGw && worstGw ? `${bestGw.net} / ${worstGw.net} net pts` : "")}
           </div>
         </section>
         <section class="card">
@@ -172,7 +197,7 @@ async function performance(root) {
         </section>
         <section class="card">
           <h2>Chip Inventory &amp; Field Timing</h2>
-          ${buildChipInventoryHtml(chips)}
+          ${buildChipInventoryHtml(chips, snapshot.meta.planning_gw_ids?.[0] ?? (latest?.gw === 38 ? 39 : null))}
           ${chipAdoptionChartSvg({ globalWeeks: globalGws, userChips: chips })}
           <div class="legend-row">
             <span class="legend-item"><i class="legend-dot" style="background:#5856d6"></i>BB</span>
@@ -235,6 +260,7 @@ async function performance(root) {
         const league = event.target.value;
         const standings = el("#standings", results);
         standings.textContent = league ? "Loading standings…" : "";
+        el("#leader-gap", results).textContent = league ? "League gap unavailable" : "Select a mini-league for gap";
         if (!league) return;
         try {
           const data = await get(`/api/league/${league}`);
@@ -242,7 +268,7 @@ async function performance(root) {
           const rows = data.standings?.results ?? [];
           const leaderPts = rows[0]?.total;
           const myRow = rows.find((m) => Number(m.entry) === Number(id));
-          if (myRow && Number.isFinite(leaderPts)) {
+          if (Number.isFinite(myRow?.total) && Number.isFinite(leaderPts)) {
             const gap = leaderPts - myRow.total;
             el("#leader-gap", results).textContent = gap === 0 ? "Leading league" : `${integer(gap)} pts behind leader`;
           }
@@ -337,7 +363,7 @@ function totals(player, weeks) {
     xp, perGameweek, value,
     minutes: minutes === null ? null : minutes / weeks.length,
     rate: xp !== null && minutes > 0 ? xp / (minutes / 90) : null,
-    xpGoals, xpAssists, xpGi, xpCs, xpDefcon, xpSaves, xpConceded, xpBonus,
+    xpGoals, xpAssists, xpGi, xpCs, xpDefcon, xpSaves, xpConceded, xpBonus, xpAppearance: sum("xp_minutes"),
   };
 }
 
@@ -360,8 +386,8 @@ async function explorer(root) {
   let tab = "pool";
   let preset = "overview";
   let watchMode = "schedule";
-  let scatterX = "price";
   let scatterY = "perGameweek";
+  let selectedPlayer = null;
   let dreamMode = "pitch";
   let page = 0;
   const size = 30;
@@ -372,9 +398,10 @@ async function explorer(root) {
   const horizons = meta.dream_team_horizons ??
     (lastSavedWeek === undefined ? singleWeeks : [[firstSavedWeek, lastSavedWeek], ...singleWeeks]);
   const clubs = [...new Set(players.map((p) => p.team).filter(Boolean))].sort();
+  const clubNames = new Map(players.map((player) => [player.team_id, player.team]));
   const lookup = new Map(players.map((p) => [p.id, p]));
 
-  root.innerHTML = `<h1>Explorer</h1>
+  root.innerHTML = `<h1>Player Explorer</h1>
     <p class="muted">Champion ${escape(meta.default_model)} · Generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · Next deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""}</p>
     <section class="card">
       <div class="row">
@@ -391,27 +418,41 @@ async function explorer(root) {
         }</select></label>
       </div>
     </section>
-    <section class="card">
+    <section class="card" id="scatter-card">
       <div class="title-row">
         <h2>Value &amp; Differential Landscape</h2>
-        <div class="row-center">
-          <div class="seg" role="group" aria-label="X axis">
-            <button type="button" data-sx="price" class="active">Price (£m)</button>
-            <button type="button" data-sx="ownership_pct">Ownership %</button>
-          </div>
           <div class="seg" role="group" aria-label="Y axis">
-            <button type="button" data-sy="perGameweek" class="active">xP / GW</button>
-            <button type="button" data-sy="rate">xP / 90</button>
+            <button type="button" data-sy="perGameweek" aria-pressed="true">xP / GW</button>
+            <button type="button" data-sy="rate" aria-pressed="false">xP / 90</button>
           </div>
+      </div>
+      <div class="scatter-layout">
+        <div class="scatter-canvas" data-scatter-canvas aria-live="off"></div>
+        <div class="scatter-tools">
+          <div class="scatter-controls" role="group" aria-label="Chart camera">
+            <button type="button" data-camera="in" aria-label="Zoom in">+</button>
+            <button type="button" data-camera="out" aria-label="Zoom out">−</button>
+            <button type="button" data-camera="left" aria-label="Rotate left">←</button>
+            <button type="button" data-camera="right" aria-label="Rotate right">→</button>
+            <button type="button" data-camera="up" aria-label="Tilt up">↑</button>
+            <button type="button" data-camera="down" aria-label="Tilt down">↓</button>
+            <button type="button" data-camera="reset">Reset view</button>
+          </div>
+          <label class="check"><input id="include-no-appearances" type="checkbox">Include players with no season minutes</label>
+          <label>Find a plotted player<select data-scatter-picker></select></label>
+          <p class="scatter-preview" data-scatter-preview></p>
+          <button type="button" data-scatter-details disabled>View Player Details</button>
+          <div class="scatter-matches" data-scatter-matches hidden></div>
         </div>
       </div>
-      <div id="scatter-box"></div>
+      <label class="check"><input id="dream-focus" type="checkbox" disabled>Focus Dream Team</label>
+      <p class="notice" data-scatter-status role="status"></p>
       <div class="legend-row">
         <span class="legend-item"><i class="legend-dot" style="background:#d97706"></i>GKP</span>
         <span class="legend-item"><i class="legend-dot" style="background:#15803d"></i>DEF</span>
         <span class="legend-item"><i class="legend-dot" style="background:#0066cc"></i>MID</span>
         <span class="legend-item"><i class="legend-dot" style="background:#dc2626"></i>FWD</span>
-        <span class="legend-item">Bubble size = xMins · Dark ring = Dream Team · Click point for details</span>
+        <span class="legend-item">Dot area = projected minutes / GW (up to 90) · Solid outline = Dream Team XI · Dashed outline = Dream Team bench · Teal edge = Watchlist</span>
       </div>
     </section>
     <section class="card">
@@ -423,6 +464,9 @@ async function explorer(root) {
             <button type="button" data-preset="reality">Reality Check</button>
             <button type="button" data-preset="attack">Attacking</button>
             <button type="button" data-preset="defence">Defensive</button>
+            <button type="button" data-preset="components">All Components</button>
+            <button type="button" data-preset="underlyingAttack">Underlying Attack</button>
+            <button type="button" data-preset="underlyingDefence">Underlying Defence</button>
           </div>
           <div class="seg" role="group" aria-label="Watchlist display" id="watch-seg" hidden>
             <button type="button" data-wmode="schedule" class="active">Schedule Heatmap</button>
@@ -460,6 +504,16 @@ async function explorer(root) {
   const dreamStatus = el("#dream-status", root);
   const dreamResult = el("#dream-result", root);
   let dreamPlayers = new Set();
+  let dreamRoles = new Map();
+  const scatter = mountExplorerScatter(el("#scatter-card", root), {
+    onSelect(id) {
+      selectedPlayer = id;
+      const index = filteredRows(weeks()).findIndex((player) => player.id === id);
+      if (index >= 0) page = Math.floor(index / size);
+      draw(false);
+    },
+    onDetails: showPlayer,
+  });
 
   const weeks = () => {
     const window = horizons[Number(horizon.value)];
@@ -476,10 +530,10 @@ async function explorer(root) {
     const hideUnavail = el("#hide-unavail", root).checked;
     const pool = tab === "watchlist" ? watchlist.map((id) => lookup.get(id)).filter(Boolean) : players;
     return pool
-      .map((p) => ({ ...p, ...totals(p, selected) }))
+      .map((p) => ({ ...p, minutes_played: p.minutes, ...totals(p, selected) }))
       .filter((p) => (!pos || p.pos === pos)
         && (!club || p.team === club)
-        && (p.price <= maxPrice)
+        && (maxPrice === Infinity || (Number.isFinite(p.price) && p.price <= maxPrice))
         && ((p.minutes ?? 0) >= minMins)
         && (!hideUnavail || !p.status || p.status === "a" || p.status === "d")
         && `${p.name} ${p.full_name} ${p.team} ${p.team_full}`.toLowerCase().includes(query))
@@ -494,10 +548,14 @@ async function explorer(root) {
   }
 
   function nameCell(p) {
-    return `<button class="link" data-player="${p.id}">${escape(p.name)}</button>${availFlag(p)}${dreamPlayers.has(p.id) ? `<span class="pill dream-pill">Dream</span>` : ""}`;
+    return `<button class="link" data-player="${p.id}" aria-label="${escape(`${p.full_name || p.name} · ${p.team} · ${position[p.pos] || p.pos}`)}">${escape(p.name)}</button>${availFlag(p)}${dreamPlayers.has(p.id) ? `<span class="pill dream-pill">Dream</span>` : ""}`;
   }
 
-  function draw() {
+  function markSelected(player, cells) {
+    return player.id === selectedPlayer ? { cls: "highlight-row", cells } : cells;
+  }
+
+  function draw(updateChart = true) {
     const selected = weeks();
     const rows = filteredRows(selected);
     const pagesCount = Math.ceil(rows.length / size);
@@ -508,8 +566,9 @@ async function explorer(root) {
     el("#watch-seg", root).hidden = tab !== "watchlist";
     el("#preset-seg", root).hidden = tab === "watchlist" && watchMode === "schedule";
 
-    el("#scatter-box", root).innerHTML = explorerScatterSvg({
-      players: rows, xKey: scatterX, yKey: scatterY, dreamPlayers, watchlist,
+    if (updateChart) scatter.update({
+      rows, yKey: scatterY, includeNoAppearances: el("#include-no-appearances", root).checked,
+      dreamRoles, watchlist, playerId: selectedPlayer, focus: dreamRoles.size > 0 && el("#dream-focus", root).checked,
     });
 
     const missing = tab === "watchlist" ? watchlist.filter((id) => !lookup.has(id)) : [];
@@ -518,7 +577,7 @@ async function explorer(root) {
     if (tab === "watchlist" && watchMode === "schedule") {
       const headers = [sortBtn("name", "Player"), "Pos", sortBtn("price", "Price"), sortBtn("xp", "Total xP"),
         ...selected.map((gw) => `GW${gw}`), "Watchlist"];
-      list.innerHTML = (shown.length ? table(headers, shown.map((p) => [
+      list.innerHTML = (shown.length ? table(headers, shown.map((p) => markSelected(p, [
         nameCell(p), posPill(p.pos), `£${number(p.price, 1)}m`, `<b>${number(p.xp, 2)}</b>`,
         ...selected.map((gw) => {
           const cell = p.weeks[gw];
@@ -529,67 +588,71 @@ async function explorer(root) {
           return `<div class="heat-cell ${heat}"><b>${number(cell.total_xp, 1)}</b><small><span class="fdr-pill ${tier.cls}">${escape(opp)}</span></small></div>`;
         }),
         `<button data-watch="${p.id}">Remove</button>`,
-      ])) : empty("Watch players from the player pool to see their fixture heatmap."))
+      ]))) : empty("Watch players from the player pool to see their fixture heatmap."))
         + missing.map((id) => `<p>Player ${id} is unavailable in this snapshot. <button data-watch="${id}">Remove</button></p>`).join("");
       paging.innerHTML = "";
       return;
     }
 
-    let columns;
-    let body;
-    if (preset === "reality") {
-      columns = [[sortBtn("name", "Player")], ["Pos"], [sortBtn("price", "Price")], [sortBtn("perGameweek", "xP / GW")],
-        [sortBtn("pts_per_90", "Pts / 90")], ["Goals / xG"], ["Assists / xA"], ["Apps / Starts"], [sortBtn("actual_minutes", "Actual Mins")]];
-      body = shown.map((p) => [
-        nameCell(p), posPill(p.pos), `£${number(p.price, 1)}m`, number(p.perGameweek, 2),
-        number(p.pts_per_90, 2), `${number(p.actual_goals)} / ${number(p.actual_xg, 2)}`,
-        `${number(p.actual_assists)} / ${number(p.actual_xa, 2)}`,
-        `${number(p.apps)} / ${number(p.actual_starts)}`, integer(p.actual_minutes),
-      ]);
-    } else if (preset === "attack") {
-      columns = [[sortBtn("name", "Player")], ["Pos"], [sortBtn("price", "Price")], [sortBtn("xpGi", "xP GI")],
-        [sortBtn("xpGoals", "xP G")], [sortBtn("xpAssists", "xP A")], [sortBtn("xpBonus", "xP Bonus")],
-        [sortBtn("actual_xg", "xG")], [sortBtn("actual_xa", "xA")]];
-      body = shown.map((p) => [
-        nameCell(p), posPill(p.pos), `£${number(p.price, 1)}m`, `<b>${number(p.xpGi, 2)}</b>`,
-        number(p.xpGoals, 2), number(p.xpAssists, 2), number(p.xpBonus, 2),
-        number(p.actual_xg, 2), number(p.actual_xa, 2),
-      ]);
-    } else if (preset === "defence") {
-      columns = [[sortBtn("name", "Player")], ["Pos"], [sortBtn("price", "Price")], [sortBtn("xpCs", "xP CS")],
-        [sortBtn("xpDefcon", "xP DefCon")], [sortBtn("xpSaves", "xP Saves")], [sortBtn("xpConceded", "xP GC")],
-        [sortBtn("actual_clean_sheets", "CS")], [sortBtn("defcon_hit_rate", "DefCon %")]];
-      body = shown.map((p) => [
-        nameCell(p), posPill(p.pos), `£${number(p.price, 1)}m`, number(p.xpCs, 2),
-        number(p.xpDefcon, 2), number(p.xpSaves, 2), number(p.xpConceded, 2),
-        number(p.actual_clean_sheets), p.defcon_hit_rate != null ? `${(p.defcon_hit_rate * 100).toFixed(0)}%` : "—",
-      ]);
-    } else {
-      columns = [[sortBtn("name", "Player")], [sortBtn("pos", "Pos")], [sortBtn("team", "Club")],
-        [sortBtn("price", "Price")], [sortBtn("xp", "xP")], [sortBtn("perGameweek", "xP / GW")],
-        [sortBtn("value", "xP / £m")], [sortBtn("minutes", "xMins / GW")], ["Next Fixtures"],
-        [sortBtn("ownership_pct", "Own %")]];
-      body = shown.map((p) => {
-        const minPct = Math.min(100, Math.max(0, ((p.minutes ?? 0) / 90) * 100));
-        return [
-          nameCell(p), posPill(p.pos), escape(p.team), `£${number(p.price, 1)}m`,
-          number(p.xp, 2),
-          `<span class="fdr-pill ${xpHeatClass(p.perGameweek)}">${number(p.perGameweek, 2)}</span>`,
-          number(p.value, 2),
-          `${number(p.minutes, 0)}<div class="mins-bar"><span style="width:${minPct.toFixed(0)}%"></span></div>`,
-          fixturePills(p, selected, Math.min(4, selected.length)),
-          `${number(p.ownership_pct, 1)}%`,
-        ];
-      });
-    }
-
-    const headers = [...columns.map((c) => c[0]), "Watch"];
-    const rowsWithWatch = body.map((cells, i) => {
-      const p = shown[i];
-      return [...cells, `<button data-watch="${p.id}" aria-label="${watchlist.includes(p.id) ? "Remove" : "Watch"} ${escape(p.name)}">${watchlist.includes(p.id) ? "Remove" : "Watch"}</button>`];
+    const identity = [["name", "Player"], ["pos", "Pos"], ["team", "Club"], ["price", "Price"],
+      ["xp", "xP"], ["perGameweek", "xP / GW"]];
+    const ownership = ["ownership_pct", "Own %"];
+    const projectedMinutes = ["minutes", "xMins / GW"];
+    const projected = [
+      ["xpAppearance", "xP Appearance"], ["xpGoals", "xP Goals"], ["xpAssists", "xP Assists"],
+      ["xpCs", "xP CS"], ["xpConceded", "xP Conceded"], ["xpDefcon", "xP DefCon"],
+      ["xpSaves", "xP Saves"], ["xpBonus", "xP Bonus"],
+    ];
+    const appearances = [["apps", "Apps"], ["actual_starts", "Starts"], ["actual_minutes", "Actual mins"]];
+    const attackRates = [
+      ["goals", "Goals"], ["xg", "xG"], ["assists", "Assists"], ["xa", "xA"], ["gi", "GI"], ["xgi", "xGI"],
+    ].flatMap(([key, label]) => [[`actual_${key}`, label], [`${key}_per_90`, `${label} / 90`], [`${key}_per_app`, `${label} / App`]]);
+    const defenceRates = [
+      ["actual_clean_sheets", "CS"], ["cs_rate", "CS %"], ["actual_goals_conceded", "GC"], ["gc_per_90", "GC / 90"],
+      ["actual_xgc", "xGC"], ["xgc_per_90", "xGC / 90"], ["actual_saves", "Saves"],
+      ["saves_per_90", "Saves / 90"], ["saves_per_app", "Saves / App"],
+    ];
+    const defconAverage = ["defcon_per_app", "Avg defensive contributions / app"];
+    const presets = {
+      overview: [["rate", "xP / 90"], ["value", "xP/GW per £m"], ["xpGi", "xP GI"], ["xpCs", "xP CS"],
+        projectedMinutes, ["fixtures", "Next fixtures"], ownership],
+      reality: [...appearances, projectedMinutes, ["pts_per_90", "Pts / 90"],
+        ["actual_goals", "Goals"], ["actual_xg", "xG"], ["xpGoals", "xP Goals"],
+        ["actual_assists", "Assists"], ["actual_xa", "xA"], ["xpAssists", "xP Assists"],
+        ["actual_gi", "GI"], ["actual_xgi", "xGI"], ["xpGi", "xP GI"],
+        ["actual_clean_sheets", "CS"], ["actual_xgc", "xGC"], ["xpCs", "xP CS"]],
+      attack: [["xpGi", "xP GI"], ["xpGoals", "xP Goals"], ["xpAssists", "xP Assists"],
+        ["xpBonus", "xP Bonus"], ["actual_xg", "xG"], ["actual_xa", "xA"], projectedMinutes, ownership],
+      defence: [["xpCs", "xP CS"], ["xpDefcon", "xP DefCon"], ["xpSaves", "xP Saves"],
+        ["xpConceded", "xP Conceded"], ["actual_clean_sheets", "CS"], defconAverage, projectedMinutes, ownership],
+      components: [["xpGi", "xP GI"], ...projected, projectedMinutes, ownership],
+      underlyingAttack: [...appearances, ...attackRates],
+      underlyingDefence: [...appearances, ...defenceRates, defconAverage],
+    };
+    const columns = [...identity, ...presets[preset]];
+    const formats = {
+      name: nameCell,
+      pos: (p) => posPill(p.pos),
+      team: (p) => escape(p.team),
+      price: (p) => Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "—",
+      perGameweek: (p) => `<span class="fdr-pill ${xpHeatClass(p.perGameweek)}">${number(p.perGameweek, 2)}</span>`,
+      minutes: (p) => number(p.minutes, 1),
+      fixtures: (p) => fixturePills(p, selected, 4),
+      ownership_pct: (p) => percent(p.ownership_pct),
+      cs_rate: (p) => percent(p.cs_rate),
+      pts_per_90: (p) => number((p.minutes_played ?? p.actual_minutes) > 0 ? p.pts_per_90 : null, 2),
+    };
+    const counts = new Set(["apps", "actual_starts", "actual_minutes", "actual_goals", "actual_assists",
+      "actual_gi", "actual_clean_sheets", "actual_goals_conceded", "actual_saves"]);
+    const headers = [...columns.map(([key, label]) => key === "fixtures" ? label : sortBtn(key, label)), "Watch"];
+    const rowsWithWatch = shown.map((p) => {
+      const cells = columns.map(([key]) => formats[key] ? formats[key](p) : number(p[key], counts.has(key) ? 0 : 2));
+      const watched = watchlist.includes(p.id);
+      return markSelected(p, [...cells, `<button data-watch="${p.id}" aria-label="${watched ? "Remove" : "Watch"} ${escape(p.name)}">${watched ? "Remove" : "Watch"}</button>`]);
     });
-
-    list.innerHTML = (shown.length ? table(headers, rowsWithWatch)
+    const scope = ["reality", "defence", "underlyingAttack", "underlyingDefence"].includes(preset)
+      ? '<p class="muted">Match stats use completed fixtures for the current club where available. FPL Points / 90 uses season totals.</p>' : "";
+    list.innerHTML = (shown.length ? scope + table(headers, rowsWithWatch)
       : empty(tab === "watchlist" && !watchlist.length ? "Watch players from the player pool to see them here." : "No matching players."))
       + missing.map((id) => `<p>Player ${id} is unavailable in this snapshot. <button data-watch="${id}">Remove</button></p>`).join("");
     paging.innerHTML = pagesCount > 1 ? `<button data-page="-1" ${page === 0 ? "disabled" : ""}>Previous</button><small>Page ${page + 1} of ${pagesCount}</small><button data-page="1" ${page + 1 === pagesCount ? "disabled" : ""}>Next</button>` : "";
@@ -602,7 +665,7 @@ async function explorer(root) {
     const t = totals(p, selected);
     const peers = players.filter((pl) => pl.pos === p.pos).map((pl) => ({ id: pl.id, ...totals(pl, selected) }));
     peers.sort((a, b) => (b.xp ?? -Infinity) - (a.xp ?? -Infinity));
-    const rank = peers.findIndex((pl) => pl.id === p.id) + 1;
+    const rank = t.xp === null ? 0 : peers.findIndex((pl) => pl.id === p.id) + 1;
     const avgVal = peers.filter((pl) => pl.value != null).reduce((acc, pl, _, arr) => acc + pl.value / arr.length, 0);
     const isWatched = watchlist.includes(p.id);
     const compEntries = Object.entries(components).map(([key, label]) => {
@@ -621,16 +684,39 @@ async function explorer(root) {
     const badges = [
       rank > 0 && rank <= 3 ? `<span class="verdict-badge verdict-good">#${rank} ${position[p.pos]}</span>` : "",
       t.value != null && avgVal > 0 && t.value >= avgVal * 1.1 ? `<span class="verdict-badge verdict-good">High Value</span>` : "",
-      (t.minutes ?? 0) >= 80 ? `<span class="verdict-badge verdict-good">Nailed</span>` : (t.minutes ?? 0) < 60 ? `<span class="verdict-badge verdict-warn">Minutes Risk</span>` : "",
+      t.minutes >= 80 ? `<span class="verdict-badge verdict-good">High projected minutes</span>`
+        : t.minutes != null && t.minutes < 60 ? `<span class="verdict-badge verdict-warn">Minutes Risk</span>` : "",
     ].filter(Boolean).join(" ");
 
-    const actMins = Number(p.actual_minutes) || 0;
-    const proj90 = (v) => (t.minutes && selected.length && v != null ? (v / ((t.minutes * selected.length) / 90)) : null);
-    const act90 = (v) => (actMins > 0 && v != null ? v / (actMins / 90) : null);
+    const actMins = p.actual_minutes;
+    const seasonMins = p.minutes ?? actMins;
+    const proj90 = (v) => (t.minutes > 0 && selected.length && Number.isFinite(v) ? 90 * v / (t.minutes * selected.length) : null);
+    const act90 = (v) => (actMins > 0 && Number.isFinite(v) ? 90 * v / actMins : null);
+    const projectedEvents = (points, event) => {
+      const factor = p.event_point_factors?.[event];
+      return Number.isFinite(points) && factor > 0 ? proj90(points / factor) : null;
+    };
+    const scope = p.actuals_scope === "season_bootstrap" ? "FPL season totals" : "Completed fixtures for the current club";
+    const positionThreshold = { D: 10, M: 12, F: 12 }[p.pos];
+    const defcon = positionThreshold ? `<h3>Defensive Contribution</h3>
+      <p class="muted">${scope}. Threshold is ${positionThreshold} ${p.pos === "D" ? "CBIT" : "CBIRT"} actions per fixture.</p>
+      ${table(["Avg contributions / app", "Threshold hits", "Appearances", "DefCon Hit Rate"], [[
+        number(p.defcon_per_app, 2), integer(p.defcon_hits), integer(p.apps), percent(p.defcon_hit_rate),
+      ]])}` : "";
+    const history = p.recent_history ?? [];
+    const historyRows = history.map((row) => {
+      const opponent = clubNames.get(row.opponent_club_id);
+      const fixture = opponent ? `${opponent}${typeof row.was_home === "boolean" ? ` (${row.was_home ? "H" : "A"})` : ""}` : "—";
+      return [row.gameweek_id, escape(fixture), integer(row.total_points), integer(row.minutes),
+        number(row.minutes > 0 ? row.total_points * 90 / row.minutes : null, 2), integer(row.goals_scored),
+        integer(row.assists), number(row.expected_goals, 2), number(row.expected_assists, 2), integer(row.bonus)];
+    });
+    const historyAvg = (key) => history.length && history.every((row) => Number.isFinite(row[key]))
+      ? history.reduce((sum, row) => sum + row[key], 0) / history.length : null;
 
     dialog.innerHTML = `
       <div class="title-row">
-        <div><h2>${escape(p.full_name || p.name)}</h2><small>${escape(p.team_full || p.team)} · ${escape(position[p.pos])} · £${number(p.price, 1)}m · Own ${number(p.ownership_pct, 1)}%</small></div>
+        <div><h2>${escape(p.full_name || p.name)}</h2><small>${escape(p.team_full || p.team)} · ${escape(position[p.pos])} · ${Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "Price unavailable"} · Own ${percent(p.ownership_pct)}</small></div>
         <div class="row-center">
           <button type="button" id="dlg-watch" data-watch="${p.id}">${isWatched ? "Remove from Watchlist" : "Add to Watchlist"}</button>
           <form method="dialog"><button>Close</button></form>
@@ -640,29 +726,53 @@ async function explorer(root) {
       ${badges ? `<div class="row-center" style="margin-bottom:8px">${badges}</div>` : ""}
       <div class="tiles">
         ${tile("Horizon xP", number(t.xp, 2), `${number(t.perGameweek, 2)} / GW`)}
-        ${tile("xMins / GW", number(t.minutes, 1), `${t.minutes != null ? ((t.minutes / 90) * 100).toFixed(0) : "—"}% participation`)}
-        ${tile("Value (xP / £m)", number(t.value, 2), avgVal > 0 ? `${signed(t.value - avgVal, 2)} vs ${position[p.pos]} avg` : "")}
+        ${tile("xMins / GW", number(t.minutes, 1))}
+        ${tile("xP/GW per £m", number(t.value, 2), t.value != null && avgVal > 0 ? `${signed(t.value - avgVal, 2)} vs ${position[p.pos]} avg` : "")}
         ${tile("Position Rank", rank > 0 ? `#${rank}` : "—", `of ${peers.length} ${position[p.pos]}s`)}
       </div>
       <h3>Projected scoring breakdown</h3>
+      <p class="muted">Chart percentages show each component’s share of positive xP.</p>
       ${componentStackHtml(compEntries)}
+      <details><summary>All scoring components by Gameweek</summary>
+        ${table(["GW", ...compEntries.map((component) => component.label), "Net xP"], [
+          ...selected.map((gw) => [gw, ...compEntries.map(({ key }) => number(p.weeks[gw]?.[key], 2)), number(p.weeks[gw]?.total_xp, 2)]),
+          ["Horizon", ...compEntries.map(({ value }) => number(value, 2)), number(t.xp, 2)],
+          ["Per GW", ...compEntries.map(({ value }) => number(value != null ? value / selected.length : null, 2)), number(t.perGameweek, 2)],
+        ])}</details>
       <h3>Fixtures &amp; projections</h3>
       ${gwProjectionBarsSvg(gwRows)}
-      ${table(["GW", "Fixture", "FDR", "xP", "xMins"], gwRows.map((r) => {
+      ${table(["GW", "Fixture", "Modified FDR", "xP", "xMins"], gwRows.map((r) => {
         const tier = fdrTier(r.difficulty);
         return [r.gw, escape(r.fixture), `<span class="fdr-pill ${tier.cls}">${tier.label}</span>`, number(r.xp, 2), number(r.xmins, 1)];
       }))}
-      <h3>Season actuals vs expected</h3>
+      <p class="muted">Modified FDR uses Official difficulty shifted by −0.25 at home or +0.25 away, averaged across fixtures in a Double Gameweek.</p>
+      <h3>Reality Check</h3><p class="muted">${scope}. Forward projection rates use the selected Planning Horizon.</p>
       <div class="bullet-grid">
         ${bulletBarHtml(p.actual_goals, p.actual_xg, "Goals vs xG")}
         ${bulletBarHtml(p.actual_assists, p.actual_xa, "Assists vs xA")}
       </div>
-      ${table(["Rate / 90", "Season Actual", "Projected"], [
-        ["xP / Pts", number(p.pts_per_90, 2), number(t.rate, 2)],
-        ["Goals / xG", number(act90(p.actual_xg), 2), number(proj90(t.xpGoals), 2)],
-        ["Assists / xA", number(act90(p.actual_xa), 2), number(proj90(t.xpAssists), 2)],
-        ["Minutes", `${integer(actMins)} total (${number(p.apps)} apps)`, `${number(t.minutes, 1)} / GW`],
-      ])}`;
+      ${table(["Per 90", "Actual events", "Opta expected events", "Projected events", "Projected FPL points"], [
+        ["Goals", number(p.goals_per_90 ?? act90(p.actual_goals), 2), number(p.xg_per_90 ?? act90(p.actual_xg), 2),
+          number(projectedEvents(t.xpGoals, "goals"), 2), number(proj90(t.xpGoals), 2)],
+        ["Assists", number(p.assists_per_90 ?? act90(p.actual_assists), 2), number(p.xa_per_90 ?? act90(p.actual_xa), 2),
+          number(projectedEvents(t.xpAssists, "assists"), 2), number(proj90(t.xpAssists), 2)],
+        ["Clean sheets", number(act90(p.actual_clean_sheets), 2), "—", number(projectedEvents(t.xpCs, "clean_sheets"), 2), number(proj90(t.xpCs), 2)],
+      ])}
+      <p class="muted">${number(p.actuals_scope === "current_club" && p.club_fixtures > 0 ? actMins / p.club_fixtures : null, 1)} actual minutes per completed club fixture · ${number(t.minutes, 1)} projected minutes per Gameweek</p>
+      ${table(["FPL pts / 90 (season)", "Projected xP / 90", "Bonus / 90 (season)", "Projected bonus / 90", "Horizon xP per £m"], [[
+        number(seasonMins > 0 ? p.pts_per_90 : null, 2), number(t.rate, 2),
+        number(seasonMins > 0 && Number.isFinite(p.bonus) ? 90 * p.bonus / seasonMins : null, 2), number(proj90(t.xpBonus), 2),
+        number(p.price > 0 && t.xp != null ? t.xp / p.price : null, 2),
+      ]])}
+      ${defcon}
+      <details><summary>FPL season totals and recent fixtures</summary>
+        ${table(["Points", "Minutes", "Starts", "Pts / start", "ICT / 90", "Influence / 90", "Creativity / 90", "Threat / 90"], [[
+          integer(p.total_points), integer(seasonMins), integer(p.starts), number(p.starts > 0 ? p.pts_per_start : null, 2),
+          ...[p.ict_per_90, p.inf_per_90, p.cre_per_90, p.thr_per_90].map((value) => number(seasonMins > 0 ? value : null, 2)),
+        ]])}
+        ${history.length ? `<p class="muted">Last ${history.length} completed fixtures · ${number(historyAvg("total_points"), 1)} FPL pts and ${number(historyAvg("minutes"), 1)} minutes per fixture</p>
+          ${table(["GW", "Fixture", "Pts", "Mins", "Pts / 90", "Goals", "Assists", "xG", "xA", "Bonus"], historyRows)}` : empty("Recent fixture history unavailable in this snapshot.")}
+      </details>`;
     el("#dlg-watch", dialog).addEventListener("click", async (event) => {
       const btn = event.target;
       btn.disabled = true;
@@ -685,10 +795,12 @@ async function explorer(root) {
     const lastWeek = selected.at(-1);
     const result = data.dream_teams?.[`${firstWeek}-${lastWeek}`];
     dreamPlayers = new Set(result?.player_ids ?? []);
+    dreamRoles = new Map();
     dreamResult.replaceChildren();
     if (result) {
       const squad = result.player_ids.map((id) => lookup.get(id)).filter(Boolean);
       const xi = pickStartingXI(squad, selected, result);
+      dreamRoles = new Map([...xi.starters.map((p) => [p.id, "XI"]), ...xi.bench.map((p) => [p.id, "Bench"])]);
       const spentPct = Math.min(100, (xi.totalCost / 100) * 100);
       const summary = `<div class="tiles">
         ${tile("Formation", escape(xi.formation), `${xi.starters.length} XI + ${xi.bench.length} Bench`)}
@@ -726,9 +838,11 @@ async function explorer(root) {
         ? "Dream Teams will appear after the first complete refresh."
         : "No unfinished Gameweeks in this snapshot.";
     }
+    el("#dream-focus", root).disabled = !dreamRoles.size;
     draw();
   }
 
+  el("#dream-focus", root).addEventListener("change", () => draw());
   for (const selector of ["#search", "#position", "#club", "#max-price", "#min-mins", "#hide-unavail"]) {
     el(selector, root).addEventListener(selector === "#search" || selector === "#max-price" || selector === "#min-mins" ? "input" : "change", () => { page = 0; draw(); });
   }
@@ -745,14 +859,10 @@ async function explorer(root) {
     root.querySelectorAll("[data-wmode]").forEach((b) => b.classList.toggle("active", b === btn));
     draw();
   }));
-  root.querySelectorAll("[data-sx]").forEach((btn) => btn.addEventListener("click", () => {
-    scatterX = btn.dataset.sx;
-    root.querySelectorAll("[data-sx]").forEach((b) => b.classList.toggle("active", b === btn));
-    draw();
-  }));
+  el("#include-no-appearances", root).addEventListener("change", () => draw());
   root.querySelectorAll("[data-sy]").forEach((btn) => btn.addEventListener("click", () => {
     scatterY = btn.dataset.sy;
-    root.querySelectorAll("[data-sy]").forEach((b) => b.classList.toggle("active", b === btn));
+    root.querySelectorAll("[data-sy]").forEach((b) => b.setAttribute("aria-pressed", b === btn));
     draw();
   }));
   root.querySelectorAll("[data-dmode]").forEach((btn) => btn.addEventListener("click", () => {
@@ -761,16 +871,6 @@ async function explorer(root) {
     showDreamTeam();
   }));
 
-  el("#scatter-box", root).addEventListener("click", (event) => {
-    const dot = event.target.closest("[data-player]");
-    if (dot) showPlayer(Number(dot.dataset.player));
-  });
-  el("#scatter-box", root).addEventListener("keydown", (event) => {
-    if ((event.key === "Enter" || event.key === " ") && event.target.dataset?.player) {
-      event.preventDefault();
-      showPlayer(Number(event.target.dataset.player));
-    }
-  });
   dreamResult.addEventListener("click", (event) => {
     const target = event.target.closest("[data-player]");
     if (target) showPlayer(Number(target.dataset.player));
@@ -792,8 +892,19 @@ async function explorer(root) {
   document.addEventListener("visibilitychange", syncVisibleWatchlist);
   list.addEventListener("click", async (event) => {
     const { sort: key, watch, player } = event.target.dataset;
-    if (key) { direction = sort === key ? -direction : key === "name" || key === "team" || key === "pos" ? 1 : -1; sort = key; page = 0; draw(); }
-    if (player) showPlayer(Number(player));
+    if (key) {
+      direction = sort === key ? -direction : ["name", "team", "pos"].includes(key) ? 1 : -1;
+      sort = key;
+      page = 0;
+      draw(false);
+      el(`[data-sort="${key}"]`, list)?.focus();
+    }
+    if (player) {
+      selectedPlayer = Number(player);
+      draw();
+      el(`[data-player="${selectedPlayer}"]`, list)?.focus();
+      showPlayer(selectedPlayer);
+    }
     if (watch && !saving) {
       const id = Number(watch);
       saving = true;
@@ -881,7 +992,7 @@ async function methodology(root) {
   const ledger = data.candidate_ledger_summary;
   const total = Math.max(1, (ledger.shipped_count || 0) + (ledger.dead_count || 0));
   const shippedPct = ((ledger.shipped_count || 0) / total) * 100;
-  root.innerHTML = `<h1>Model Methodology</h1><p class="muted">Champion at build time · ${escape(data.champion)}</p>
+  root.innerHTML = `<h1>How Projections Work</h1><p class="muted">Champion at build time · ${escape(data.champion)}</p>
     <section class="card"><h2>Projection Pipeline</h2>
       <div class="pipeline-flow">${data.pipeline_layers.map((layer, i) => `<div class="pipe-step"><small>Layer ${i + 1}</small><div><b>${escape(layer.name)}</b></div></div>`).join("")}</div>
     </section>
@@ -896,11 +1007,14 @@ async function methodology(root) {
       <details><summary>Comparison Slate</summary><p>${escape(ledger.slate.join(", "))}</p></details></section>`;
 }
 
-const views = { performance, explorer, research, methodology };
-async function renderPage() {
+const views = { "my-season": mySeason, explorer, research, methodology };
+const pageTitles = { "my-season": "My Season", explorer: "Player Explorer", research: "Research", methodology: "How Projections Work" };
+async function renderPage(moveFocus = false) {
+  const startingFocus = document.activeElement;
   const hash = location.hash.slice(1);
-  const page = pages.includes(hash) ? hash : "performance";
-  for (const link of document.querySelectorAll("nav a")) {
+  const page = Object.hasOwn(views, hash) ? hash : "my-season";
+  document.title = `${pageTitles[page]} · FPL Jubilee Ascent`;
+  for (const link of document.querySelectorAll(".site-chrome nav a")) {
     if (link.hash === `#${page}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
@@ -912,7 +1026,31 @@ async function renderPage() {
   } catch (error) {
     message(root, error);
   }
+  if (moveFocus && root.isConnected && (document.activeElement === startingFocus || document.activeElement === document.body)) {
+    const target = el("h1", root) || root;
+    target.tabIndex = -1;
+    target.focus();
+  }
 }
 
-window.addEventListener("hashchange", renderPage);
+more.addEventListener("click", (event) => {
+  if (event.target.closest("a")) {
+    more.open = false;
+    el("summary", more).focus();
+  }
+});
+document.addEventListener("click", (event) => {
+  if (more.open && !more.contains(event.target)) more.open = false;
+});
+more.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && more.open) {
+    more.open = false;
+    el("summary", more).focus();
+  }
+});
+window.addEventListener("hashchange", () => {
+  more.open = false;
+  window.scrollTo(0, 0);
+  void renderPage(true);
+});
 void renderPage();
