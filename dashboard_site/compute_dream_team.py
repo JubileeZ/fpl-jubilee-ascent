@@ -13,7 +13,7 @@ from commands.dream_team import execute_dream_team
 from dashboard_site.export_snapshot import write_json
 from solver.planning import MAX_PLANNING_HORIZON
 
-MAX_SHARDS = 16
+MAX_SHARDS = 8
 
 
 def valid_horizons(unfinished: list[int], limit: int) -> list[tuple[int, int]]:

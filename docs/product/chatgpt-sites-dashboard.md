@@ -11,7 +11,7 @@
 
 After activation, [Update FPL Site](../../.github/workflows/update-fpl-site.yml) fetches Official FPL daily at 00:00 GMT (UTC year-round) and on `main` changes under `data/archive/` or to `config/model_selection.json`. Scheduled and push runs fetch current Official data so an older Git pin cannot replace a newer Site snapshot. GitHub Actions builds projections from the runner's Official Live Season Pin and sends them to private Site storage. Workflow has read-only Git permissions. Failed ingest leaves active Site snapshot available.
 
-GitHub Actions runs existing HiGHS solver for every contiguous unfinished Planning Horizon, using the same forecast CSV and public Official inputs. Budget £100m. Explorer shows saved Dream Team when Horizon Start or End changes. Projection and Dream Team coverage publish together; failed solver batch leaves previous snapshot active. Watchlist and Entry ID persist separately.
+Explorer offers next ten unfinished Gameweeks. GitHub Actions runs existing HiGHS solver for every contiguous Planning Horizon in that window (up to 55), using the same forecast CSV and public Official inputs. Budget £100m. Explorer shows saved Dream Team when Horizon Start or End changes. Projection and Dream Team coverage publish together; failed solver batch leaves previous snapshot active. Watchlist and Entry ID persist separately.
 
 Selection change on `main` triggers refresh; next completed batch supplies current model to Explorer and all saved Dream Teams. Model Methodology content updates on Site publication. Credentialed User Squad ingest and Transfer Planner continue through [local CLI](streamlit-planner-deployment.md#cli-transfer-solver).
 

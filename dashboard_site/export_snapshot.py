@@ -21,10 +21,14 @@ META_FIELDS = (
     "projection_generated_at", "inputs_updated_at", "global_gameweeks",
 )
 CELL_FIELDS = ("total_xp", "xmins", "fixture_label", "difficulty", *COMPONENT_KEYS)
+SITE_GAMEWEEK_LIMIT = 10
 
 
 def projection_snapshot(dataset: dict[str, Any]) -> dict[str, Any]:
     meta = {key: dataset["meta"][key] for key in META_FIELDS}
+    meta["unfinished_gameweeks"] = meta["unfinished_gameweeks"][:SITE_GAMEWEEK_LIMIT]
+    meta["planning_gw_ids"] = [gw for gw in meta["planning_gw_ids"] if gw in meta["unfinished_gameweeks"]]
+    meta["max_horizon"] = min(meta["max_horizon"], SITE_GAMEWEEK_LIMIT)
     players = []
     for player in dataset["players"]:
         row = {key: player.get(key) for key in PLAYER_FIELDS}

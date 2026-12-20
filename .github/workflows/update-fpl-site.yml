@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
-      max-parallel: 12
+      max-parallel: 8
       matrix:
         part: ${{ fromJSON(needs.prepare.outputs.shards) }}
     env:
