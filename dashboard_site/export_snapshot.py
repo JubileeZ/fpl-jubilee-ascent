@@ -13,12 +13,15 @@ from projections.explorer_slice import COMPONENT_KEYS
 
 PLAYER_FIELDS = (
     "id", "name", "full_name", "pos", "pos_name", "team", "team_full", "price",
-    "news", "ownership_pct", "actual_goals", "actual_assists", "actual_xg",
-    "actual_xa", "actual_minutes", "actual_clean_sheets",
+    "news", "status", "chance", "ownership_pct", "total_points", "apps",
+    "actual_starts", "pts_per_90", "bonus", "actual_goals", "actual_assists",
+    "actual_xg", "actual_xa", "actual_minutes", "actual_clean_sheets",
+    "actual_goals_conceded", "actual_xgc", "defcon_hits", "defcon_hit_rate",
+    "actual_saves",
 )
 META_FIELDS = (
     "default_model", "target_gw", "unfinished_gameweeks", "planning_gw_ids", "max_horizon",
-    "projection_generated_at", "inputs_updated_at", "global_gameweeks",
+    "projection_generated_at", "inputs_updated_at", "global_gameweeks", "transfer_plan_deadline",
 )
 CELL_FIELDS = ("total_xp", "xmins", "fixture_label", "difficulty", *COMPONENT_KEYS)
 SITE_GAMEWEEK_LIMIT = 10
@@ -37,7 +40,7 @@ def dream_team_horizons(weeks: list[int]) -> list[list[int]]:
 
 
 def projection_snapshot(dataset: dict[str, Any]) -> dict[str, Any]:
-    meta = {key: dataset["meta"][key] for key in META_FIELDS}
+    meta = {key: dataset["meta"].get(key) for key in META_FIELDS}
     meta["unfinished_gameweeks"] = meta["unfinished_gameweeks"][:SITE_GAMEWEEK_LIMIT]
     meta["planning_gw_ids"] = [gw for gw in meta["planning_gw_ids"] if gw in meta["unfinished_gameweeks"]]
     meta["max_horizon"] = min(meta["max_horizon"], SITE_GAMEWEEK_LIMIT)

@@ -1,11 +1,10 @@
-"""Tests for Manager Performance tracking, two-tier cached service, analytics, and Streamlit workspace."""
+"""Tests for Manager Performance tracking, two-tier cached service, and analytics."""
 
 import json
 from pathlib import Path
 from typing import Any
 import pandas as pd
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from clients.fpl_api import fetch_classic_league_standings
 from dashboard.performance_analytics import (
@@ -21,7 +20,6 @@ from dashboard.performance_service import (
     fetch_with_two_tier_cache,
 )
 from features.processor import process_directory
-from test_streamlit_planner import dataset
 
 
 # Sample fixtures
@@ -341,98 +339,4 @@ def test_processor_retains_gameweek_benchmarks(tmp_path: Path) -> None:
     assert "chip_plays" in df_gw.columns
     assert "ranked_count" in df_gw.columns
     assert int(df_gw.iloc[0]["average_entry_score"]) == 58
-
-
-# 5. Streamlit Performance view testing
-def test_performance_onboarding_rendered_when_no_entry_id(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    data_path = tmp_path / "dataset.json"
-    data_path.write_text(json.dumps(dataset()), encoding="utf-8")
-    monkeypatch.setenv("FPL_PLANNER_DATASET", str(data_path))
-    monkeypatch.setenv("FPL_PLANNER_STORAGE", str(tmp_path / "storage"))
-    monkeypatch.setenv("FPL_PLANNER_PROCESSED_DIR", str(tmp_path / "processed"))
-
-    script = Path(__file__).resolve().parents[1] / "streamlit_app.py"
-    app = AppTest.from_file(script, default_timeout=30).run()
-    assert not app.exception
-    # Default page is Performance
-    assert app.radio(key="dashboard-page").value == "Performance"
-    # Onboarding input appears
-    assert any(num.key == "onboarding-entry-input" for num in app.number_input)
-    assert any(b.key == "onboarding-load-btn" for b in app.button)
-
-
-def test_performance_view_with_loaded_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    data_path = tmp_path / "dataset.json"
-    data_path.write_text(json.dumps(dataset()), encoding="utf-8")
-    storage_dir = tmp_path / "storage"
-    storage_dir.mkdir(parents=True)
-    fpl_cache = storage_dir / "fpl_cache"
-    fpl_cache.mkdir(parents=True)
-
-    # Pre-populate cached FPL responses so test never hits external network
-    (fpl_cache / "entry_12345.json").write_text(json.dumps(sample_entry_summary()), encoding="utf-8")
-    (fpl_cache / "entry_12345_history.json").write_text(json.dumps(sample_entry_history()), encoding="utf-8")
-    (fpl_cache / "league_999_standings_p1.json").write_text(json.dumps(sample_league_standings()), encoding="utf-8")
-
-    # Set saved entry_id in preferences
-    (storage_dir / "preferences.json").write_text(json.dumps({"entry_id": 12345, "page": "Performance"}), encoding="utf-8")
-
-    monkeypatch.setenv("FPL_PLANNER_DATASET", str(data_path))
-    monkeypatch.setenv("FPL_PLANNER_STORAGE", str(storage_dir))
-    monkeypatch.setenv("FPL_PLANNER_PROCESSED_DIR", str(tmp_path / "processed"))
-
-    script = Path(__file__).resolve().parents[1] / "streamlit_app.py"
-    app = AppTest.from_file(script, default_timeout=30).run()
-    assert not app.exception
-    assert app.radio(key="dashboard-page").value == "Performance"
-
-    # Manager display appears in caption
-    assert any("Jubilee XI" in c.value for c in app.caption)
-    # KPI cards rendered
-    assert any("Overall Rank" in m.label for m in app.metric)
-    assert any("Cumulative Points" in m.label for m in app.metric)
-    assert any("Chip Timing Swing" in m.label for m in app.metric)
-    assert any("Hit & Bench Drag" in m.label for m in app.metric)
-
-    # Tabs and DataFrame rendered
-    assert len(app.tabs) >= 2
-    assert any("Attribution" in t.label or "Gameweek" in t.label for t in app.tabs)
-    assert len(app.dataframe) >= 1
-    assert any(s.key == "perf-trajectory-metric" for s in app.segmented_control)
-
-    # Switch entry button
-    btn_switch = next(b for b in app.button if b.key == "perf-switch-btn")
-    assert btn_switch is not None
-    btn_switch.click().run()
-    assert not app.exception
-    # After switching, onboarding prompt appears
-    assert any(num.key == "onboarding-entry-input" for num in app.number_input)
-
-
-def test_performance_chart_builders() -> None:
-    from dashboard.performance_view import (
-        _build_chip_adoption_figure,
-        _build_delta_figure,
-        _build_trajectory_figure,
-    )
-
-    m_series = compute_manager_series(sample_entry_history(), global_benchmarks=sample_global_benchmarks())
-    fig_traj = _build_trajectory_figure(
-        user_name="Jubilee XI",
-        user_df=m_series,
-        rival_dfs={},
-        rival_labels={},
-        metric="Overall Rank",
-        use_log_scale=False,
-    )
-    assert fig_traj is not None
-    assert len(fig_traj.data) >= 1
-
-    fig_delta = _build_delta_figure(m_series, benchmark_mode="Global Average")
-    assert fig_delta is not None
-    assert len(fig_delta.data) >= 1
-
-    fig_chips = _build_chip_adoption_figure(m_series, benchmarks=sample_global_benchmarks())
-    assert fig_chips is not None
-    assert len(fig_chips.data) >= 1
 

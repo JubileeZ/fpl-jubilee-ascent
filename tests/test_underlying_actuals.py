@@ -1,5 +1,4 @@
 import pandas as pd
-import pytest
 from pathlib import Path
 
 from commands.export_dashboard import build_dashboard_dataset
@@ -399,74 +398,4 @@ def test_player_slice_underlying_fields() -> None:
     assert row["xGC"] == 4.2
     assert row["Defcon Hits"] == 0
     assert row["Defcon %"] == 0.0
-
-
-def test_streamlit_explorer_underlying_presets_and_filter(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import json
-    from streamlit.testing.v1 import AppTest
-    from test_streamlit_planner import dataset as base_dataset
-
-    ds = base_dataset()
-    p1 = ds["players"][0]
-    p1["apps"] = 6
-    p1["actual_starts"] = 6
-    p1["actual_minutes"] = 540
-    p1["actual_goals"] = 5
-    p1["actual_assists"] = 2
-    p1["actual_gi"] = 7
-    p1["actual_xg"] = 4.5
-    p1["actual_xa"] = 1.8
-    p1["actual_xgi"] = 6.3
-    p1["goals_per_90"] = 0.83
-    p1["assists_per_90"] = 0.33
-    p1["gi_per_90"] = 1.17
-    p1["xg_per_90"] = 0.75
-    p1["xa_per_90"] = 0.30
-    p1["xgi_per_90"] = 1.05
-    p1["actual_clean_sheets"] = 3
-    p1["cs_rate"] = 50.0
-    p1["actual_goals_conceded"] = 4
-    p1["gc_per_90"] = 0.67
-    p1["actual_xgc"] = 3.8
-    p1["xgc_per_90"] = 0.63
-    p1["defcon_hits"] = 2
-    p1["defcon_hit_rate"] = 33.3
-
-    p2 = ds["players"][1]
-    p2["actual_minutes"] = 45
-
-    data_path = tmp_path / "dataset.json"
-    data_path.write_text(json.dumps(ds), encoding="utf-8")
-    monkeypatch.setenv("FPL_PLANNER_DATASET", str(data_path))
-    monkeypatch.setenv("FPL_PLANNER_STORAGE", str(tmp_path / "storage"))
-    monkeypatch.setenv("FPL_PLANNER_PROCESSED_DIR", str(tmp_path / "processed"))
-
-    script = Path(__file__).resolve().parents[1] / "streamlit_app.py"
-    app = AppTest.from_file(script, default_timeout=30).run()
-    app.radio(key="dashboard-page").set_value("Explorer").run()
-    assert not app.exception
-
-    seg = app.segmented_control(key="explorer-table-preset")
-
-    assert "Underlying Attack" in seg.options
-    assert "Underlying Defence" in seg.options
-
-    seg.set_value("Underlying Attack").run()
-    assert not app.exception
-    df_widget = app.dataframe(key="explorer-table")
-    for col in ("xP", "Goals", "xG", "Assists", "xA", "xA / 90", "xA / App", "GI", "GI / 90", "xGI"):
-        assert col in df_widget.value.columns
-
-    seg.set_value("Underlying Defence").run()
-    assert not app.exception
-    df_widget = app.dataframe(key="explorer-table")
-    for col in ("xP", "CS", "CS %", "GC", "xGC", "Defcon Hits", "Defcon %"):
-        assert col in df_widget.value.columns
-
-    mins_slider = app.slider(key="explorer-actual-mins")
-    assert mins_slider.value == 0
-    mins_slider.set_value(90).run()
-    assert not app.exception
 

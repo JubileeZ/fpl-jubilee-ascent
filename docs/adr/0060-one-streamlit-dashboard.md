@@ -1,6 +1,6 @@
 # One Native Streamlit Dashboard
 
-**Status:** Accepted, 2026-10-09. User Q1–Q12 + shared understanding agreed. Supersedes ADR 0059's separate-interface migration approach; planner behavior retained.
+**Status:** Superseded by [ADR 0084](0084-private-chatgpt-sites-dashboard.md) (Streamlit retired; Apple-utility aesthetic carried forward to private ChatGPT Site). Originally accepted 2026-10-09.
 
 Normal `commands.dashboard` launches complete Streamlit app on port 8000. Alternate `commands.streamlit_planner` launches same `streamlit_app.py`. Transfer Planner, Explorer, Research, Model Methodology share Apple utility design and one job coordinator. Deployment uses same app; deployment deferred.
 

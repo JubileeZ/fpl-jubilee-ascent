@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-import streamlit as st
 
 logger = logging.getLogger(__name__)
 
@@ -106,21 +105,18 @@ def fetch_with_two_tier_cache(
         raise RuntimeError(f"Unable to reach FPL API: {exc}") from exc
 
 
-@st.cache_data(ttl=CACHE_TTL_SECONDS, max_entries=256)
 def load_entry_summary(entry_id: int, force_refresh: bool = False) -> dict[str, Any]:
     """Load manager profile and joined leagues from /entry/{entry_id}/."""
     url = f"{BASE_FPL_API_URL}/entry/{entry_id}/"
     return fetch_with_two_tier_cache(f"entry_{entry_id}", url, force_refresh=force_refresh)
 
 
-@st.cache_data(ttl=CACHE_TTL_SECONDS, max_entries=256)
 def load_entry_history(entry_id: int, force_refresh: bool = False) -> dict[str, Any]:
     """Load per-gameweek rank, points, and chip history from /entry/{entry_id}/history/."""
     url = f"{BASE_FPL_API_URL}/entry/{entry_id}/history/"
     return fetch_with_two_tier_cache(f"entry_{entry_id}_history", url, force_refresh=force_refresh)
 
 
-@st.cache_data(ttl=CACHE_TTL_SECONDS, max_entries=128)
 def load_classic_league_standings(league_id: int, page_standings: int = 1, force_refresh: bool = False) -> dict[str, Any]:
     """Load standings for a classic mini-league (page 1 by default)."""
     url = f"{BASE_FPL_API_URL}/leagues-classic/{league_id}/standings/"

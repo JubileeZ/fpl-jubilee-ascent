@@ -1559,9 +1559,13 @@ class DashboardHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def start_server(port: int = 8000, open_browser: bool = True) -> None:
-    from commands.streamlit_planner import launch
-
-    raise SystemExit(launch([f"--server.port={port}", f"--server.headless={str(not open_browser).lower()}"]))
+    del port, open_browser
+    logger.info(
+        "Local Streamlit dashboard has been retired. "
+        "Use the private ChatGPT Site (https://fpl-jubilee-ascent.jubileez.chatgpt.site) "
+        "and local CLI Transfer Planner (`uv run python -m commands.solve`)."
+    )
+    raise SystemExit(0)
 
 
 def main() -> None:
