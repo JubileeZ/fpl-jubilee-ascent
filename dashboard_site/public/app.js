@@ -115,8 +115,11 @@ async function explorer(root) {
   let page = 0;
   const size = 30;
   const allWeeks = meta.unfinished_gameweeks;
-  const first = allWeeks[0];
-  const last = allWeeks.includes(meta.planning_gw_ids.at(-1)) ? meta.planning_gw_ids.at(-1) : allWeeks.at(-1);
+  const singleWeeks = allWeeks.slice(0, 10).map((week) => [week, week]);
+  const firstSavedWeek = singleWeeks[0]?.[0];
+  const lastSavedWeek = singleWeeks.slice(1).findLast(([week]) => data.dream_teams?.[`${firstSavedWeek}-${week}`])?.[0];
+  const horizons = meta.dream_team_horizons ??
+    (lastSavedWeek === undefined ? singleWeeks : [[firstSavedWeek, lastSavedWeek], ...singleWeeks]);
   const lookup = new Map(players.map((p) => [p.id, p]));
   root.innerHTML = `<h1>Explorer</h1>
     <p class="muted">Champion ${escape(meta.default_model)} · Projections generated ${escape(stamp(meta.projection_generated_at))}</p>
@@ -124,8 +127,11 @@ async function explorer(root) {
       <div class="row">
         <label>Search players<input id="search" type="search" placeholder="Player or club"></label>
         <label>Position<select id="position"><option value="">All positions</option>${Object.entries(position).map(([key, label]) => option(key, label)).join("")}</select></label>
-        <label>Horizon Start<select id="start">${allWeeks.map((week) => option(week, `GW ${week}`)).join("")}</select></label>
-        <label>Horizon End<select id="end"></select></label>
+        <label>Planning Horizon<select id="horizon" ${horizons.length ? "" : "disabled"}>${
+          horizons.map(([start, end], index) => option(index, start === end
+            ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`)).join("")
+          || option("", "Waiting for refresh")
+        }</select></label>
       </div>
     </section>
     <section class="card">
@@ -136,35 +142,26 @@ async function explorer(root) {
       <div id="paging" class="row"></div>
     </section>
     <section class="card">
-      <div class="title-row"><h2>Dream Team</h2><button id="solve-dream" class="primary" type="button" disabled>Solve Dream Team</button></div>
+      <h2>Dream Team</h2>
       <p class="muted">One legal 15 for the selected Planning Horizon · £100m budget</p>
       <p id="dream-status" role="status" class="notice"></p><div id="dream-result"></div>
     </section>
     <details class="card"><summary>Projection snapshot</summary>
       <p>FPL inputs updated ${escape(stamp(meta.inputs_updated_at))}.</p>
-      <form id="upload" class="row"><label>Upload projections.json<input name="snapshot" type="file" accept=".json,application/json" required></label>
-      <button class="primary">Update projections</button></form><p id="upload-status" class="notice" role="status"></p>
     </details>
     <dialog id="player-dialog"></dialog>`;
-  const start = el("#start", root);
-  const end = el("#end", root);
+  const horizon = el("#horizon", root);
   const watchStatus = el("#watch-status", root);
   const list = el("#player-list", root);
   const paging = el("#paging", root);
   const dialog = el("#player-dialog", root);
-  const solveButton = el("#solve-dream", root);
   const dreamStatus = el("#dream-status", root);
   const dreamResult = el("#dream-result", root);
-  let dreamQuery = 0;
   let dreamPlayers = new Set();
-  const weeks = () => allWeeks.filter((week) => week >= Number(start.value) && week <= Number(end.value));
-  const setEnds = (selected = Number(end.value)) => {
-    const ends = allWeeks.filter((week) => week >= Number(start.value) && week < Number(start.value) + (meta.max_horizon ?? 19));
-    const next = ends.includes(selected) ? selected : ends.at(-1);
-    end.innerHTML = ends.map((week) => option(week, `GW ${week}`, week === next)).join("");
+  const weeks = () => {
+    const window = horizons[Number(horizon.value)];
+    return window ? allWeeks.filter((week) => week >= window[0] && week <= window[1]) : allWeeks.slice(0, 10);
   };
-  start.value = first ?? "";
-  setEnds(last);
   const columns = [["name", "Player"], ["pos", "Position"], ["team", "Club"], ["price", "Price"],
     ["xp", "xP"], ["perGameweek", "xP / GW"], ["rate", "xP / 90"], ["minutes", "xMins / GW"], ["ownership_pct", "Ownership"]];
   function draw() {
@@ -212,61 +209,31 @@ async function explorer(root) {
       }))}`;
     dialog.showModal();
   }
-  async function checkDreamTeam(run = false) {
+  function showDreamTeam() {
     const selected = weeks();
-    const query = ++dreamQuery;
-    const start = selected[0];
-    const end = selected.at(-1);
-    solveButton.disabled = true;
-    dreamPlayers = new Set();
+    const firstWeek = selected[0];
+    const lastWeek = selected.at(-1);
+    const result = data.dream_teams?.[`${firstWeek}-${lastWeek}`];
+    dreamPlayers = new Set(result?.player_ids ?? []);
     dreamResult.replaceChildren();
-    message(dreamStatus);
+    if (result) {
+      const squad = result.player_ids.map((id) => lookup.get(id)).filter(Boolean)
+        .sort((a, b) => Object.keys(position).indexOf(a.pos) - Object.keys(position).indexOf(b.pos));
+      dreamResult.innerHTML = table(["Player", "Position", "Club", "Price", "Horizon xP"], squad.map((p) =>
+        [escape(p.name), escape(position[p.pos]), escape(p.team), `£${number(p.price, 1)}m`, number(totals(p, selected).xp, 2)]));
+      dreamStatus.textContent = result.leftover == null
+        ? `GW ${firstWeek}–${lastWeek}`
+        : `GW ${firstWeek}–${lastWeek} · £${number(result.leftover, 1)}m remaining`;
+    } else {
+      dreamStatus.textContent = selected.length
+        ? "Dream Teams will appear after the first complete refresh."
+        : "No unfinished Gameweeks in this snapshot.";
+    }
     draw();
-    if (!selected.length) {
-      dreamStatus.textContent = "No unfinished Gameweeks in this snapshot.";
-      return;
-    }
-    const params = new URLSearchParams({ start, end, snapshot: meta.projection_generated_at });
-    const url = "/api/dream-team?" + params;
-    try {
-      let state = await get(url, run ? { method: "POST" } : undefined);
-      while (state.status === "queued" && query === dreamQuery && root.isConnected) {
-        dreamStatus.textContent = "Dream Team is queued or solving in GitHub Actions.";
-        await new Promise((resolve) => setTimeout(resolve, 5000));
-        if (query !== dreamQuery || !root.isConnected) return;
-        state = await get(url);
-      }
-      if (query !== dreamQuery || !root.isConnected) return;
-      if (state.status === "unavailable") {
-        dreamStatus.textContent = "Dream Team is available after the first automated Git projection refresh.";
-        return;
-      }
-      if (state.status === "ready") {
-        const result = state.result;
-        dreamPlayers = new Set(result.player_ids);
-        const squad = result.player_ids.map((id) => lookup.get(id)).filter(Boolean)
-          .sort((a, b) => Object.keys(position).indexOf(a.pos) - Object.keys(position).indexOf(b.pos));
-        dreamResult.innerHTML = table(["Player", "Position", "Club", "Price", "Horizon xP"], squad.map((p) =>
-          [escape(p.name), escape(position[p.pos]), escape(p.team), `£${number(p.price, 1)}m`, number(totals(p, selected).xp, 2)]));
-        dreamStatus.textContent = `GW ${start}–${end} · ${number(result.leftover, 1)}m remaining`;
-        draw();
-        return;
-      }
-      if (state.status === "failed" || state.status === "expired") {
-        message(dreamStatus, new Error(state.error || "The solve timed out. Try again."));
-      }
-      solveButton.disabled = false;
-    } catch (error) {
-      if (query !== dreamQuery || !root.isConnected) return;
-      message(dreamStatus, error);
-      solveButton.disabled = false;
-    }
   }
   el("#search", root).addEventListener("input", () => { page = 0; draw(); });
   el("#position", root).addEventListener("change", () => { page = 0; draw(); });
-  start.addEventListener("change", () => { setEnds(); page = 0; void checkDreamTeam(); });
-  end.addEventListener("change", () => { page = 0; void checkDreamTeam(); });
-  solveButton.addEventListener("click", () => void checkDreamTeam(true));
+  horizon.addEventListener("change", () => { page = 0; showDreamTeam(); });
   for (const name of ["pool", "watchlist"]) el(`#${name}`, root).addEventListener("click", () => { tab = name; page = 0; draw(); });
   function syncVisibleWatchlist() {
     if (!root.isConnected) {
@@ -303,23 +270,7 @@ async function explorer(root) {
       }
     }
   });
-  el("#upload", root).addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const status = el("#upload-status", root);
-    const button = el("button", event.target);
-    const file = new FormData(event.target).get("snapshot");
-    button.disabled = true;
-    status.textContent = "Updating projections…";
-    try {
-      await get("/projections.json", { method: "POST", headers: { "Content-Type": "application/json" }, body: file });
-      await renderPage();
-    } catch (error) {
-      message(status, error);
-    } finally {
-      button.disabled = false;
-    }
-  });
-  void checkDreamTeam();
+  showDreamTeam();
 }
 
 function noteHtml(markdown) {

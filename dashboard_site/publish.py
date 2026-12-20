@@ -20,7 +20,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--download-inputs", action="store_true")
+    parser.add_argument("action", choices=("stage", "inputs", "shard", "finish", "cleanup"))
     args = parser.parse_args()
     origin = os.environ.get("SITE_ORIGIN", "").rstrip("/")
     service_token = os.environ.get("SITES_SERVICE_TOKEN")
@@ -32,25 +32,19 @@ def main() -> None:
         or not service_token or not write_key
     ):
         raise SystemExit("Configure the private Site origin and publishing secrets.")
-    temporary = Path(os.environ["RUNNER_TEMP"])
-    if args.download_inputs:
-        query = urlencode({"key": os.environ["DREAM_JOB_KEY"], "attempt": os.environ["DREAM_ATTEMPT"]})
-        path = f"/api/automation/dream-inputs?{query}"
-        body = None
-    elif os.environ["SITE_TASK"] == "dream-team":
-        path = "/api/automation/dream-team"
-        failed = os.environ["JOB_STATUS"] != "success"
-        payload = {
-            "key": os.environ["DREAM_JOB_KEY"],
-            "attempt": os.environ["DREAM_ATTEMPT"],
-            "error": "Dream Team could not be solved. Try again." if failed else None,
-            "result": None if failed else json.loads((temporary / "dream-team.json").read_text(encoding="utf-8")),
-        }
-        body = json.dumps(payload).encode()
-    else:
-        path = "/api/automation/projections"
-        output = temporary / "fpl-site"
-        body = b'{"snapshot":' + (output / "projections.json").read_bytes() + b',"solver":' + (output / "dream-inputs.json").read_bytes() + b"}"
+    output = Path(os.environ["RUNNER_TEMP"]) / "fpl-site"
+    output.mkdir(parents=True, exist_ok=True)
+    query = urlencode({"run": os.environ["SITE_RUN"]})
+    path = f"/api/automation/{args.action}?{query}"
+    body = None if args.action == "inputs" else b"{}"
+    if args.action == "stage":
+        body = json.dumps({
+            "snapshot": json.loads((output / "projections.json").read_bytes()),
+            "solver": json.loads((output / "dream-inputs.json").read_bytes()),
+            "parts": len(json.loads(os.environ["SHARDS"])),
+        }, ensure_ascii=False, separators=(",", ":")).encode()
+    elif args.action == "shard":
+        body = (output / "results.json").read_bytes()
     request = Request(origin + path, data=body, headers={
         "Content-Type": "application/json",
         "OAI-Sites-Authorization": f"Bearer {service_token}",
@@ -58,8 +52,8 @@ def main() -> None:
     })
     try:
         with build_opener(NoRedirect()).open(request, timeout=40) as response:
-            if args.download_inputs:
-                (temporary / "dream-inputs.json").write_bytes(response.read())
+            if args.action == "inputs":
+                (output / "dream-inputs.json").write_bytes(response.read())
                 return
             status = json.load(response)
     except HTTPError as error:
