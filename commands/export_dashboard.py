@@ -144,13 +144,18 @@ def resolve_horizon_start(processed_dir: Path) -> int:
 
 
 def _groupby_predictions(df_pred: pd.DataFrame) -> pd.DataFrame:
-    agg: dict[str, str] = {"projected_points": "sum", "projected_minutes": "sum"}
-    for col in COMPONENT_KEYS:
-        if col in df_pred.columns:
-            agg[col] = "sum"
+    keys = ["player_id", "gameweek_id"]
+    fields = ["projected_points", "projected_minutes", *(key for key in COMPONENT_KEYS if key in df_pred)]
+    grouped = df_pred.groupby(keys)
+    sums = grouped[fields].sum()
+    missing = grouped[fields].count().lt(grouped.size(), axis=0)
+    sums["missing_projection_sources"] = [
+        tuple(field for field, absent in zip(fields, row, strict=True) if absent)
+        for row in missing.itertuples(index=False, name=None)
+    ]
     if "p_dnp" in df_pred.columns:
-        agg["p_dnp"] = "prod"
-    return df_pred.groupby(["player_id", "gameweek_id"], as_index=False).agg(agg)
+        sums["p_dnp"] = grouped["p_dnp"].prod()
+    return sums.reset_index()
 
 
 def load_club_gw_fixtures(processed_dir: Path, club_map: dict[Any, str]) -> dict[tuple[int, int], list[dict[str, Any]]]:
@@ -359,12 +364,24 @@ def _load_player_actuals(
 
     actuals: dict[int, dict[str, Any]] = {}
     for pid, group in perf_df.groupby("player_id"):
+        history_fields = (
+            "fixture_id", "gameweek_id", "opponent_club_id", "was_home", "total_points", "minutes",
+            "goals_scored", "assists", "expected_goals", "expected_assists", "bonus",
+        )
+        order = [key for key in ("gameweek_id", "kickoff_time", "fixture_id") if key in group]
+        recent = group.sort_values(order, ascending=False) if order else group
+        recent = recent.loc[:, [key for key in history_fields if key in recent]].head(6)
+        for key in ("expected_goals", "expected_assists"):
+            if key in recent:
+                recent[key] = pd.to_numeric(recent[key], errors="coerce")
+        recent_records = recent.astype(object).where(recent.notna(), None).to_dict("records")
         if player_clubs and pid in player_clubs and "club_id_at_fixture" in group.columns:
             target_club = player_clubs[pid]
             known_clubs = group["club_id_at_fixture"].notna()
             if known_clubs.any():
                 group = group[~known_clubs | (group["club_id_at_fixture"] == target_club)]
             if group.empty:
+                actuals[int(pid)] = {"recent_history": recent_records}
                 continue
         mins = float(group["minutes"].sum()) if "minutes" in group.columns else 0.0
         played = group[group["minutes"] > 0] if "minutes" in group.columns else group
@@ -399,6 +416,7 @@ def _load_player_actuals(
             "xa": xa,
             "xgc": xgc,
             "defcons": defcons,
+            "recent_history": recent_records,
         }
     return actuals
 
@@ -501,8 +519,9 @@ def build_dashboard_dataset(
         cre_per_90 = round((cre / mins) * 90.0, 2) if mins > 0 else 0.0
         thr_per_90 = round((thr / mins) * 90.0, 2) if mins > 0 else 0.0
 
-        act = player_actuals.get(pid)
-        if act is not None:
+        act = player_actuals.get(pid, {})
+        has_club_actuals = "minutes" in act
+        if has_club_actuals:
             act_mins = int(act["minutes"])
             apps = int(act["apps"])
             act_starts = int(act["starts"])
@@ -535,12 +554,15 @@ def build_dashboard_dataset(
         act_xgi = round(act_xg + act_xa, 2)
 
         thresh = _DEFCON_THRESHOLDS.get(pos_id)
-        if thresh is not None and defcons is not None:
-            defcon_hits = sum(1 for d in defcons if _safe_float(d) >= thresh)
+        actions = [_safe_float(value, math.nan) for value in defcons or ()]
+        if thresh is not None and actions and all(math.isfinite(value) for value in actions):
+            defcon_hits = sum(1 for value in actions if value >= thresh)
             defcon_hit_rate = _rate(defcon_hits * 100.0, apps, 1)
+            defcon_per_app = _rate(sum(actions), apps)
         else:
             defcon_hits = None
             defcon_hit_rate = None
+            defcon_per_app = None
 
         nineties = (act_mins / 90.0) if act_mins > 0 else None
         goals_per_90 = _rate(act_goals, nineties)
@@ -569,7 +591,7 @@ def build_dashboard_dataset(
         player_models_dict: Dict[str, Any] = {}
 
         for m_name, indexed_preds in grouped_models.items():
-            projections: Dict[str, Dict[str, float]] = {}
+            projections: Dict[str, Dict[str, Any]] = {}
             total_xp_horizon = 0.0
             total_xmins_horizon = 0.0
             projection_by_gw: dict[int, GameweekScore] = {}
@@ -622,6 +644,7 @@ def build_dashboard_dataset(
                     ),
                     4,
                 )
+                missing_sources = r.get("missing_projection_sources", ()) if r is not None else ()
                 projections[f"gw{gw}"] = {
                     "total_xp": xp_pts,
                     "xmins": xmins,
@@ -639,6 +662,12 @@ def build_dashboard_dataset(
                     "xp_saves": round(xp_saves, 2),
                     "xp_bonus": round(xp_b, 2),
                     "p_appear": p_appear,
+                    "projection_available": r is not None or not fixture["fixture_label"],
+                    "missing_projection_fields": [
+                        dst for src, dst in (("projected_points", "total_xp"), ("projected_minutes", "xmins"),
+                                             *((key, key) for key in COMPONENT_KEYS))
+                        if r is not None and (src in missing_sources or not math.isfinite(_safe_float(r.get(src), math.nan)))
+                    ],
                     **fixture,
                 }
                 if gw in planning_gw_set:
@@ -673,11 +702,11 @@ def build_dashboard_dataset(
             "team": team_short,
             "team_full": team_full,
             "team_id": club_id,
-            "price": round(_safe_float(p.get("now_cost")) / 10.0, 1),
+            "price": _clean_json_obj(_rate(_safe_float(p.get("now_cost"), math.nan), 10.0, 1)),
             "status": str(p.get("status", "a")),
             "chance": chance_val,
             "news": str(p.get("news", "") or ""),
-            "ownership_pct": round(_safe_float(p.get("selected_by_percent")), 1),
+            "ownership_pct": _clean_json_obj(round(_safe_float(p.get("selected_by_percent"), math.nan), 2)),
             "change_since_refresh": price_deltas.get(pid),
             "pts_per_start": pts_per_start,
             "pts_per_90": pts_per_90,
@@ -695,6 +724,8 @@ def build_dashboard_dataset(
             "apps": apps,
             "club_fixtures": act_club_fixtures,
             "actual_starts": act_starts,
+            "actuals_scope": "current_club" if has_club_actuals else "season_bootstrap",
+            "event_point_factors": {"goals": g_pts_factor, "assists": _ASSIST_POINTS, "clean_sheets": cs_pts_factor},
             "actual_minutes": act_mins,
             "actual_goals": act_goals,
             "actual_assists": act_assists,
@@ -722,6 +753,8 @@ def build_dashboard_dataset(
             "xgc_per_90": xgc_per_90,
             "defcon_hits": defcon_hits,
             "defcon_hit_rate": defcon_hit_rate,
+            "defcon_per_app": defcon_per_app,
+            "recent_history": act.get("recent_history", []),
             "actual_saves": act_saves,
             "saves_per_90": saves_per_90,
             "saves_per_app": saves_per_app,

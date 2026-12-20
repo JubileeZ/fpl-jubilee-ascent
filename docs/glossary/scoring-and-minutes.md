@@ -50,6 +50,9 @@ _Avoid_: xP GI, Expected GI points
 Percentage of Player appearances ($\text{minutes} > 0$) reaching position-specific defensive contribution threshold ($\ge 10$ actions for DEF, $\ge 12$ for MID/FWD).
 _Avoid_: Defcon points, Defcon score, Defcon average
 
+**Defensive Contributions per Appearance**:
+Mean Official FPL Defensive Contribution actions across observed completed appearances ($\text{minutes} > 0$). Double Gameweek fixtures count individually. Eligible positions: DEF, MID, FWD. Undefined with zero appearances or incomplete action observations.
+
 **Clean Sheet Rate (CS Rate)**:
 Percentage of Player appearances ($\text{minutes} > 0$) earning official FPL clean sheet.
 _Avoid_: Clean sheet points, CS odds
@@ -79,7 +82,7 @@ Same object as Position-Price Prior when a Player has no usable Prior-Season See
 _Avoid_: Distinct second prior, Research Position Baseline, Career Individual Rate
 
 **Defensive Contribution (Defcon)**:
-The FPL metric tracking defensive actions (clearances, blocks, interceptions, tackles, recoveries) used to evaluate position-specific defensive contribution thresholds for bonus/points. CBIT (clearances + blocks + interceptions + tackles) for DEF threshold 10; CBITR (+ recoveries) for MID/FWD threshold 12.
+Official FPL defensive-action count used for two scoring points per qualifying fixture. CBIT (clearances + blocks + interceptions + tackles) for DEF threshold 10. CBIRT (adds recoveries) for MID/FWD threshold 12.
 _Avoid_: Tackles, defensive stat, work rate, raw foreign defensive actions
 
 **BPS Bonus Model**:

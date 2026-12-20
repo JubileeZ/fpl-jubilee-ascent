@@ -3,9 +3,19 @@
 [Open FPL Jubilee Ascent](https://fpl-jubilee-ascent.jubileez.chatgpt.site) with owning ChatGPT account.
 
 - **Performance** — enter FPL Entry ID once. KPI strip (Overall Rank + arrow + Top %, Cumulative Points + league gap, Hits & Bench drag, Chip Swing, Value & Bank), interactive inline-SVG Season Trajectory (Rank w/ log scale, Cumulative Pts, GW Pts + up to 3 mini-league rival overlays), Weekly & Cumulative Δ vs FPL Average combo chart, Set 1/2 Chip Inventory & global chip adoption chart, full GW Attribution table, and enhanced Classic Mini-Leagues.
-- **Explorer** — filter by Search, Position, Club, Max Price, Min xMins, and Availability. Value & Differential scatter plot (`Price` / `Ownership %` × `xP / GW` / `xP / 90`), Table View presets (`Overview`, `Reality Check`, `Attacking`, `Defensive`), 4-tier emerald xP heat cells, FDR fixture pills, Watchlist Schedule Heatmap matrix, Player Detail modal (Selection Verdict, 100% stacked component bar, GW projection bars, actual vs xG/xA bullet bars, `/90` Reality Check), and Dream Team Tactical Pitch View (Starting XI, C/VC, Bench 4, Formation, Budget bar; Pitch/Table toggle).
+- **Explorer** — search and filters, interactive 3D plot, sortable Player Pool and synced Watchlist metrics, Schedule Heatmap, Player Details, Dream Team Pitch/Table View.
 - **Research** — search repository research notes with GFM table rendering, status pills, download Markdown, and companion CSV links.
 - **Model Methodology** — build-time 4-layer pipeline flow diagram, expandable formulas, and Candidate Ledger shipped-vs-dead ratio bar.
+
+## Explorer metrics and chart
+
+- Plot axes — X Price (£m), Y selectable xP/GW or xP/90, Z Official Ownership (%). xP/GW = horizon xP divided by Gameweeks. xP/90 = 90 × horizon xP divided by horizon xMins. No xP/90 with zero forecast minutes.
+- Chart default — Players with season minutes. Optional inclusion of zero-minute Players. Full eligible pool retained in table. Chart reports excluded rows and unavailable coordinates.
+- Chart navigation — drag or rotate buttons, zoom controls, reset, player picker. Point or picker selection pins name and synchronizes table row by FPL Player ID. Overlapping points open Player list with full names, clubs, positions and exact values.
+- Table views — Overview, Reality Check, Attacking, Defensive, All Components, Underlying Attack, Underlying Defence. Season totals, per-appearance and per-90 rates, and forward xP labeled by scope. Match-based actuals use completed current-club fixtures where available. Recent history includes earlier-club fixtures from the same season.
+- Defensive table — average Official contributions per appearance. Player Details — threshold hits, appearances and DefCon Hit Rate. Separate observed values from projected DefCon points. Missing and inapplicable metrics display `—`.
+- Player Details — Goal and assist event rates separated from projected FPL points rates, all scoring components by Gameweek, last six completed fixture rows, and FPL season points, minutes, starts and ICT rates. Component bar shows share of positive xP. Signed component table includes deductions and net xP.
+- Performance Chip Swing — chip-week net-point delta versus FPL average, less regular-week mean delta times benchmark-covered chip weeks. Chip-week delta also visible independently.
 
 ## Git refresh and Dream Team setup
 
