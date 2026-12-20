@@ -2,7 +2,7 @@ name: Update FPL Site
 
 on:
   schedule:
-    - cron: '23 6 * * *'
+    - cron: '0 0 * * *'
   push:
     branches: [main]
     paths:

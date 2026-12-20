@@ -9,9 +9,11 @@
 
 ## Git refresh and Dream Team setup
 
-After activation, [Update FPL Site](../../.github/workflows/update-fpl-site.yml) fetches Official FPL daily at 06:23 UTC and on `main` changes under `data/archive/` or to `config/model_selection.json`. Scheduled and push runs fetch current Official data so an older Git pin cannot replace a newer Site snapshot. GitHub Actions builds projections from the runner's Official Live Season Pin and sends them to private Site storage. Workflow has read-only Git permissions. Failed ingest leaves active Site snapshot available.
+After activation, [Update FPL Site](../../.github/workflows/update-fpl-site.yml) fetches Official FPL daily at 00:00 GMT (UTC year-round) and on `main` changes under `data/archive/` or to `config/model_selection.json`. Scheduled and push runs fetch current Official data so an older Git pin cannot replace a newer Site snapshot. GitHub Actions builds projections from the runner's Official Live Season Pin and sends them to private Site storage. Workflow has read-only Git permissions. Failed ingest leaves active Site snapshot available.
 
-Explorer **Solve Dream Team** runs existing HiGHS solver for selected Planning Horizon using exact forecast CSV, Official bootstrap and fixtures retained with snapshot. Budget £100m. Result shared across signed-in sessions for same snapshot and horizon. Projection refresh preserves Watchlist and Entry ID. A newer snapshot requires a new solve.
+Explorer **Solve Dream Team** runs existing HiGHS solver for selected Planning Horizon using exact forecast CSV, public Official bootstrap and fixtures retained with snapshot. Budget £100m. Site computation requires no FPL login, User Squad, or Entry ID. Result shared across signed-in sessions for same snapshot and horizon. Projection refresh preserves Watchlist and Entry ID. A newer snapshot requires a new solve.
+
+Selection change on `main` triggers refresh; next successful export supplies current model to Explorer and new Dream Team jobs. Model Methodology content updates on Site publication. Credentialed User Squad ingest and Transfer Planner continue through [local CLI](streamlit-planner-deployment.md#cli-transfer-solver).
 
 Activation requires workflow on `main`, new owner-private Site deployment, and these settings:
 
