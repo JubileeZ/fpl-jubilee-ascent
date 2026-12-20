@@ -12,18 +12,23 @@ from features.expected_role_prior import LIVE_SEASON
 from projections.explorer_slice import COMPONENT_KEYS
 
 PLAYER_FIELDS = (
-    "id", "name", "full_name", "pos", "pos_name", "team", "team_full", "price",
-    "news", "status", "chance", "ownership_pct", "total_points", "apps",
+    "id", "name", "full_name", "pos", "pos_name", "team", "team_full", "team_id", "price",
+    "news", "status", "chance", "ownership_pct", "total_points", "minutes", "starts", "apps",
     "actual_starts", "pts_per_90", "bonus", "actual_goals", "actual_assists",
     "actual_xg", "actual_xa", "actual_minutes", "actual_clean_sheets",
     "actual_goals_conceded", "actual_xgc", "defcon_hits", "defcon_hit_rate",
-    "actual_saves",
+    "actual_saves", "defcon_per_app", "actuals_scope", "recent_history", "club_fixtures", "event_point_factors",
+    "pts_per_start", "ict_per_90", "inf_per_90", "cre_per_90", "thr_per_90",
+    "actual_gi", "actual_xgi", "goals_per_90", "assists_per_90", "gi_per_90",
+    "xg_per_90", "xa_per_90", "xgi_per_90", "goals_per_app", "assists_per_app", "gi_per_app",
+    "xg_per_app", "xa_per_app", "xgi_per_app", "cs_rate", "gc_per_90", "xgc_per_90",
+    "saves_per_90", "saves_per_app",
 )
 META_FIELDS = (
     "default_model", "target_gw", "unfinished_gameweeks", "planning_gw_ids", "max_horizon",
     "projection_generated_at", "inputs_updated_at", "global_gameweeks", "transfer_plan_deadline",
 )
-CELL_FIELDS = ("total_xp", "xmins", "fixture_label", "difficulty", *COMPONENT_KEYS)
+CELL_FIELDS = ("total_xp", "xmins", *COMPONENT_KEYS)
 SITE_GAMEWEEK_LIMIT = 10
 
 
@@ -48,12 +53,21 @@ def projection_snapshot(dataset: dict[str, Any]) -> dict[str, Any]:
     players = []
     for player in dataset["players"]:
         row = {key: player.get(key) for key in PLAYER_FIELDS}
+        if row["actuals_scope"] == "season_bootstrap" and (row["minutes"] or 0) > 0:
+            for field in ("apps", "cs_rate", "goals_per_app", "assists_per_app", "gi_per_app", "xg_per_app", "xa_per_app", "xgi_per_app", "saves_per_app"):
+                row[field] = None
         projections = player.get("models", {}).get(meta["default_model"], player)["projections"]
-        row["weeks"] = {
-            str(gw): {field: cell.get(field) for field in CELL_FIELDS}
-            for gw in meta["unfinished_gameweeks"]
-            if (cell := projections.get(f"gw{gw}")) is not None
-        }
+        row["weeks"] = {}
+        for gw in meta["unfinished_gameweeks"]:
+            cell = projections.get(f"gw{gw}")
+            if cell is None:
+                continue
+            missing = set(cell.get("missing_projection_fields", ()))
+            available = cell.get("projection_available", True)
+            row["weeks"][str(gw)] = {
+                **{field: cell.get(field) if available and field not in missing else None for field in CELL_FIELDS},
+                "fixture_label": cell.get("fixture_label"), "difficulty": cell.get("difficulty"),
+            }
         players.append(row)
     return {"meta": meta, "players": players}
 
