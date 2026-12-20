@@ -11,9 +11,10 @@ import {
   xpHeatClass,
 } from "./charts.js";
 import { mountExplorerScatter } from "./scatter3d.js";
+import { table } from "./table.js";
 
 const main = document.querySelector("#main");
-const pages = ["performance", "explorer", "research", "methodology"];
+const more = document.querySelector("#site-more");
 const position = { G: "GKP", D: "DEF", M: "MID", F: "FWD" };
 const formatted = new Intl.NumberFormat("en-GB");
 const el = (selector, root = document) => root.querySelector(selector);
@@ -26,7 +27,6 @@ const stamp = (value) => value ? new Intl.DateTimeFormat("en-GB", { dateStyle: "
 const option = (value, label = value, selected = false) => `<option value="${escape(value)}"${selected ? " selected" : ""}>${escape(label)}</option>`;
 const tile = (label, value, sub = "") => `<div class="tile"><small>${escape(label)}</small><b>${value}</b>${sub ? `<span class="sub">${sub}</span>` : ""}</div>`;
 const empty = (message) => `<p class="muted">${escape(message)}</p>`;
-const table = (headers, rows) => `<div class="table-wrap" tabindex="0"><table><thead><tr>${headers.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => typeof row === "object" && row.cls ? `<tr class="${row.cls}">${row.cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>` : `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const posPill = (pos) => `<span class="pill pos-${escape(pos)}">${escape(position[pos] || pos)}</span>`;
 const chipBadge = (name) => {
   const code = normalizeChip(name);
@@ -76,11 +76,27 @@ function buildChipInventoryHtml(chips, nextGameweek) {
   return `<div class="chip-inv">${renderSet("First half (GW1–19)", 1, 19)}${renderSet("Second half (GW20–38)", 20, 38)}</div>`;
 }
 
-async function performance(root) {
+async function mySeason(root) {
   const prefs = await getPrefs();
-  root.innerHTML = `<h1>Performance</h1><div class="card"><form class="row">
-    <label>FPL Entry ID<input required name="entry" maxlength="10" inputmode="numeric" pattern="[1-9][0-9]{0,9}" value="${escape(prefs.entryId)}"></label>
-    <button class="primary">Load entry</button></form><p class="notice" role="status"></p></div><div class="results"></div>`;
+  root.innerHTML = `<h1>My Season</h1>
+    <section class="card season-entry" aria-labelledby="team-id-heading">
+      <h2 id="team-id-heading">Load your FPL team</h2>
+      <form class="row">
+        <label for="team-id">FPL Team ID<input id="team-id" required name="entry" maxlength="10" inputmode="numeric"
+          pattern="[1-9][0-9]{0,9}" value="${escape(prefs.entryId)}"></label>
+        <button class="primary" type="submit">Load My Season</button>
+      </form>
+      <p class="notice" role="status"></p>
+      <details class="team-id-guide" ${prefs.entryId ? "" : "open"}>
+        <summary>Where do I find my Team ID?</summary>
+        <ol>
+          <li>Sign in to <a href="https://fantasy.premierleague.com/" target="_blank" rel="noopener noreferrer">Fantasy Premier League (opens in a new tab)</a> in a web browser.</li>
+          <li>Open <strong>Pick Team → Gameweek History</strong>, or open your latest Gameweek from <strong>Points</strong>.</li>
+          <li>Copy the number after <code>/entry/</code> in the address bar. In <code>/entry/1234567/event/16</code>, use <strong>1234567</strong>.</li>
+        </ol>
+      </details>
+      ${prefs.entryId ? "" : '<a class="browse-players" href="#explorer">Browse Player Explorer without a Team ID →</a>'}
+    </section><div class="results"></div>`;
   const form = el("form", root);
   const results = el(".results", root);
 
@@ -88,6 +104,7 @@ async function performance(root) {
     const button = el("button", form);
     const status = el(".notice", root);
     button.disabled = true;
+    message(status);
     status.textContent = "Loading Official FPL…";
     results.innerHTML = "";
     try {
@@ -384,7 +401,7 @@ async function explorer(root) {
   const clubNames = new Map(players.map((player) => [player.team_id, player.team]));
   const lookup = new Map(players.map((p) => [p.id, p]));
 
-  root.innerHTML = `<h1>Explorer</h1>
+  root.innerHTML = `<h1>Player Explorer</h1>
     <p class="muted">Champion ${escape(meta.default_model)} · Generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · Next deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""}</p>
     <section class="card">
       <div class="row">
@@ -969,7 +986,7 @@ async function methodology(root) {
   const ledger = data.candidate_ledger_summary;
   const total = Math.max(1, (ledger.shipped_count || 0) + (ledger.dead_count || 0));
   const shippedPct = ((ledger.shipped_count || 0) / total) * 100;
-  root.innerHTML = `<h1>Model Methodology</h1><p class="muted">Champion at build time · ${escape(data.champion)}</p>
+  root.innerHTML = `<h1>How Projections Work</h1><p class="muted">Champion at build time · ${escape(data.champion)}</p>
     <section class="card"><h2>Projection Pipeline</h2>
       <div class="pipeline-flow">${data.pipeline_layers.map((layer, i) => `<div class="pipe-step"><small>Layer ${i + 1}</small><div><b>${escape(layer.name)}</b></div></div>`).join("")}</div>
     </section>
@@ -984,11 +1001,14 @@ async function methodology(root) {
       <details><summary>Comparison Slate</summary><p>${escape(ledger.slate.join(", "))}</p></details></section>`;
 }
 
-const views = { performance, explorer, research, methodology };
-async function renderPage() {
+const views = { "my-season": mySeason, explorer, research, methodology };
+const pageTitles = { "my-season": "My Season", explorer: "Player Explorer", research: "Research", methodology: "How Projections Work" };
+async function renderPage(moveFocus = false) {
+  const startingFocus = document.activeElement;
   const hash = location.hash.slice(1);
-  const page = pages.includes(hash) ? hash : "performance";
-  for (const link of document.querySelectorAll("nav a")) {
+  const page = Object.hasOwn(views, hash) ? hash : "my-season";
+  document.title = `${pageTitles[page]} · FPL Jubilee Ascent`;
+  for (const link of document.querySelectorAll(".site-chrome nav a")) {
     if (link.hash === `#${page}`) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
@@ -1000,7 +1020,31 @@ async function renderPage() {
   } catch (error) {
     message(root, error);
   }
+  if (moveFocus && root.isConnected && (document.activeElement === startingFocus || document.activeElement === document.body)) {
+    const target = el("h1", root) || root;
+    target.tabIndex = -1;
+    target.focus();
+  }
 }
 
-window.addEventListener("hashchange", renderPage);
+more.addEventListener("click", (event) => {
+  if (event.target.closest("a")) {
+    more.open = false;
+    el("summary", more).focus();
+  }
+});
+document.addEventListener("click", (event) => {
+  if (more.open && !more.contains(event.target)) more.open = false;
+});
+more.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && more.open) {
+    more.open = false;
+    el("summary", more).focus();
+  }
+});
+window.addEventListener("hashchange", () => {
+  more.open = false;
+  window.scrollTo(0, 0);
+  void renderPage(true);
+});
 void renderPage();
