@@ -27,6 +27,7 @@ from clients.fpl_api import (
     fetch_entry_history,
     fetch_gameweek_picks,
     fetch_entry_transfers,
+    save_raw_cache,
 )
 from clients.fpl_auth import get_jwt_token
 from features.availability_snapshots import sync_availability_history_cache
@@ -59,6 +60,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="FPL Manager/Entry ID to fetch squad picks using public endpoints when unauthenticated",
     )
     parser.add_argument(
+        "--official-only", action="store_true",
+        help="Skip squad endpoints and require complete Official FPL inputs before pinning.",
+    )
+    parser.add_argument(
         "--rebuild-roles",
         action="store_true",
         help="Ignored. Expected Role Rebuild is retired (ADR 0025).",
@@ -68,7 +73,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Ignored. Expected Role Rebuild is retired (ADR 0025).",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.official_only and args.entry_id is not None:
+        parser.error("--official-only cannot be combined with --entry-id")
+    return args
 
 
 def _reconstruct_picks_with_prices(
@@ -266,7 +274,7 @@ async def main(argv: list[str] | None = None) -> None:
     limits = httpx.Limits(max_keepalive_connections=args.concurrency, max_connections=args.concurrency * 2)
     async with httpx.AsyncClient(timeout=30.0, limits=limits) as client:
         logger.info("Fetching public bootstrap-static data...")
-        bootstrap = await fetch_bootstrap_static(client, write_cache=True)
+        bootstrap = await fetch_bootstrap_static(client, write_cache=not args.official_only)
         
         # Determine current gameweek
         events = bootstrap.get("events", [])
@@ -274,10 +282,15 @@ async def main(argv: list[str] | None = None) -> None:
         logger.info(f"Current Gameweek determined as: {current_gw}")
         
         logger.info("Fetching all fixtures...")
-        fixtures = await fetch_gameweek_fixtures(client, write_cache=True)
+        fixtures = await fetch_gameweek_fixtures(client, write_cache=not args.official_only)
         
         # Fetch element summaries for all active players
         elements = bootstrap.get("elements", [])
+        if args.official_only and (not elements or not events or not fixtures):
+            raise RuntimeError("Official FPL refresh incomplete: missing bootstrap or fixtures.")
+        if args.official_only:
+            save_raw_cache("bootstrap_static.json", bootstrap, strict=True)
+            save_raw_cache("fixtures_all.json", fixtures, strict=True)
         player_ids = [player["id"] for player in elements]
         logger.info(
             f"Fetching element summaries for all {len(player_ids)} players (concurrency limit = {args.concurrency})..."
@@ -285,14 +298,20 @@ async def main(argv: list[str] | None = None) -> None:
         
         semaphore_elements = asyncio.Semaphore(args.concurrency)
         completed = 0
+        failed = 0
         start_time = time.perf_counter()
         
         async def fetch_summary(player_id: int) -> None:
-            nonlocal completed
+            nonlocal completed, failed
             async with semaphore_elements:
                 try:
-                    await fetch_element_summary(client, player_id, write_cache=True)
+                    summary = await fetch_element_summary(client, player_id, write_cache=not args.official_only)
+                    if args.official_only:
+                        if not isinstance(summary, dict) or not isinstance(summary.get("history"), list):
+                            raise ValueError("Missing player summary history")
+                        save_raw_cache(f"element_summary_{player_id}.json", summary, strict=True)
                 except Exception as e:
+                    failed += 1
                     logger.error(f"Failed to fetch summary for player {player_id}: {e}")
                 finally:
                     completed += 1
@@ -307,38 +326,42 @@ async def main(argv: list[str] | None = None) -> None:
                 f"Fetched {len(player_ids)} player summaries in {elapsed:.1f}s ({rate:.1f} req/s)."
             )
         
-        # Check authentication to fetch user-specific squad details
-        authenticated = False
-        try:
-            token = await get_jwt_token()
-            logger.info("Authentication found. Fetching manager details...")
-            user_details = await fetch_user_details(client, token, write_cache=True)
-            entry_id = user_details.get("player", {}).get("entry")
-            if entry_id:
-                logger.info(f"Manager Entry ID: {entry_id}. Fetching current squad picks...")
-                my_team = await fetch_user_team(client, entry_id, token, write_cache=True)
-                if isinstance(my_team, dict) and (my_team.get("transfers") or {}).get("limit") is None:
-                    try:
-                        await fetch_entry_history(client, entry_id, write_cache=True)
-                    except Exception as exc:
-                        logger.warning(f"Failed to fetch entry history for active-chip FT reconstruction: {exc}")
-                authenticated = True
-            else:
-                logger.warning("No entry ID found in profile. Skipping squad picks download.")
-        except Exception as e:
-            logger.warning(
-                f"Skipping authenticated endpoints (manager picks/bank/value): {e}\n"
-                "To resolve, set FPL_TOKEN or FPL_EMAIL and FPL_PASSWORD in environment."
-            )
+        if args.official_only and failed:
+            raise RuntimeError(f"Official FPL refresh incomplete: {failed} player summaries failed.")
 
-        if not authenticated:
-            if args.entry_id is not None:
-                synced = await sync_public_entry_squad(client, int(args.entry_id), bootstrap, raw_dir)
-                if not synced:
-                    logger.warning(f"Could not sync squad for Entry #{args.entry_id} via public endpoints.")
-            else:
-                logger.info("No authenticated session or --entry-id provided. Skipping squad download.")
-            
+        if not args.official_only:
+            # Check authentication to fetch user-specific squad details
+            authenticated = False
+            try:
+                token = await get_jwt_token()
+                logger.info("Authentication found. Fetching manager details...")
+                user_details = await fetch_user_details(client, token, write_cache=True)
+                entry_id = user_details.get("player", {}).get("entry")
+                if entry_id:
+                    logger.info(f"Manager Entry ID: {entry_id}. Fetching current squad picks...")
+                    my_team = await fetch_user_team(client, entry_id, token, write_cache=True)
+                    if isinstance(my_team, dict) and (my_team.get("transfers") or {}).get("limit") is None:
+                        try:
+                            await fetch_entry_history(client, entry_id, write_cache=True)
+                        except Exception as exc:
+                            logger.warning(f"Failed to fetch entry history for active-chip FT reconstruction: {exc}")
+                    authenticated = True
+                else:
+                    logger.warning("No entry ID found in profile. Skipping squad picks download.")
+            except Exception as e:
+                logger.warning(
+                    f"Skipping authenticated endpoints (manager picks/bank/value): {e}\n"
+                    "To resolve, set FPL_TOKEN or FPL_EMAIL and FPL_PASSWORD in environment."
+                )
+
+            if not authenticated:
+                if args.entry_id is not None:
+                    synced = await sync_public_entry_squad(client, int(args.entry_id), bootstrap, raw_dir)
+                    if not synced:
+                        logger.warning(f"Could not sync squad for Entry #{args.entry_id} via public endpoints.")
+                else:
+                    logger.info("No authenticated session or --entry-id provided. Skipping squad download.")
+
         logger.info("Data refresh complete! Raw JSON cache saved to data/raw/")
 
         season = os.getenv("FPL_SEASON")

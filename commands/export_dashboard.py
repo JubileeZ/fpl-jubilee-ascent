@@ -744,7 +744,9 @@ def build_dashboard_dataset(
     gameweeks_path = processed_dir / "gameweeks.parquet"
     gameweeks = pd.read_parquet(gameweeks_path) if gameweeks_path.exists() else pd.DataFrame()
     deadline = gameweeks.loc[gameweeks["id"] == plan_start, "deadline_time"] if {"id", "deadline_time"}.issubset(gameweeks.columns) else pd.Series(dtype=object)
-    input_files = [processed_dir / name for name in ("players.parquet", "user_picks.parquet", "gameweeks.parquet")]
+    input_files = [processed_dir / "players.parquet", gameweeks_path]
+    if with_squad:
+        input_files.append(processed_dir / "user_picks.parquet")
     inputs_updated_at = datetime.fromtimestamp(min(path.stat().st_mtime for path in input_files), timezone.utc).isoformat() if all(path.exists() for path in input_files) else None
 
     global_gw_benchmarks: dict[int, dict[str, Any]] = {}

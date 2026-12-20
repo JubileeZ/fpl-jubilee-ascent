@@ -25,8 +25,8 @@ Evaluation rules → [Eval Canon](../research/EVAL-CANON.md) · System truth →
 
 ## Dashboard & Data Pipeline
 
-- [ADR 0060](0060-one-streamlit-dashboard.md) — Unified Streamlit dashboard.
-- [ADR 0052](0052-projection-parity-cli-dashboard.md) — CLI/Dashboard projection parity (extended by [ADR 0072](0072-dashboard-minutes-cascade-and-split-backtesting.md)).
+- [ADR 0084](0084-private-chatgpt-sites-dashboard.md) — Private dashboard on Sites, extends [ADR 0060](0060-one-streamlit-dashboard.md).
+- [ADR 0052](0052-projection-parity-cli-dashboard.md) — CLI/Dashboard parity ([ADR 0072](0072-dashboard-minutes-cascade-and-split-backtesting.md)).
 - [ADR 0032](0032-live-season-pin-official-only.md) — Official-only Live Season Pin + self-heal ([ADR 0036](0036-operational-pin-heal.md)).
 - [ADR 0004](0004-cross-season-player-code-mapping.md) — Cross-season identity via permanent `code`.
 
