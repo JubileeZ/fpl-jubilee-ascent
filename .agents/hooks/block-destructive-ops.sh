@@ -6,21 +6,17 @@ tool_name=""
 cmd=""
 target_file=""
 
-if command -v jq >/dev/null 2>&1; then
+if command -v jq >/dev/null 2>&1 && printf '%s' "$input" | jq -e . >/dev/null 2>&1; then
   tool_name=$(printf '%s' "$input" | jq -r '.toolCall.name // empty' 2>/dev/null)
   cmd=$(printf '%s' "$input" | jq -r '.toolCall.args.CommandLine // .command // empty' 2>/dev/null)
-  target_file=$(printf '%s' "$input" | jq -r '.toolCall.args.TargetFile // .toolCall.args.path // .toolCall.args.file // empty' 2>/dev/null)
-fi
-
-# Fallback parsing in case jq is not present or parsing failed
-if [ -z "$tool_name" ]; then
+  target_file=$(printf '%s' "$input" | jq -r '.toolCall.args.TargetFile // .toolCall.args.Path // .toolCall.args.path // .toolCall.args.file // empty' 2>/dev/null)
+else
+  # Fallback parsing in case jq is not present or input is not valid JSON
   tool_name=$(printf '%s' "$input" | sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
-fi
-if [ -z "$cmd" ]; then
   cmd=$(printf '%s' "$input" | sed -n 's/.*"CommandLine"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
-fi
-if [ -z "$target_file" ]; then
+  [ -z "$cmd" ] && cmd=$(printf '%s' "$input" | sed -n 's/.*"command"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
   target_file=$(printf '%s' "$input" | sed -n 's/.*"TargetFile"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
+  [ -z "$target_file" ] && target_file=$(printf '%s' "$input" | sed -n 's/.*"Path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
   [ -z "$target_file" ] && target_file=$(printf '%s' "$input" | sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
   [ -z "$target_file" ] && target_file=$(printf '%s' "$input" | sed -n 's/.*"file"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)
 fi
@@ -73,12 +69,9 @@ if [ "$tool_name" = "run_command" ] || [ -n "$cmd" ]; then
       exit 0
     fi
   fi
-fi
-
-haystack="$cmd $input"
-
-patterns=(
-  'rm[[:space:]]+(-[a-zA-Z]*[rRfF][a-zA-Z]*|--recursive|--force)[[:space:]]+.*(/[[:space:]]*(\{| |$)|~|\$HOME|\./)'
+  # 3. Block destructive shell commands (scoped to shell commands only, matching $cmd — never raw $input)
+  patterns=(
+    '(^|[[:space:];&|(/"'\''\])rm[[:space:]]+([^;&|]*[[:space:]])?(-[a-zA-Z]*[rRfF][a-zA-Z]*|--recursive|--force)[[:space:]]+([^;&|]*[[:space:]])?["'\'']?(/+((\.|\.\.)/+)*(\.|\.\.|\*|\{[^[:space:];&|)]*)?|(~|\$\{?HOME\}?["'\'']?)(/+\*?)?|(\./)*(\.|\.\.)(/+(\.|\.\.))*(/+\*?)?)["'\'']?([[:space:];&|)]|$)'
   'git[[:space:]]+push([[:space:]].*)?--force'
   'git[[:space:]]+push([[:space:]].*)?[[:space:]]-f([[:space:]]|$)'
   'git[[:space:]]+reset[[:space:]]+--hard'
@@ -92,11 +85,12 @@ patterns=(
   ':[[:space:]]*\([[:space:]]*\)[[:space:]]*\{[[:space:]]*:[[:space:]]*\|[[:space:]]*:[[:space:]]*&[[:space:]]*\}[[:space:]]*;[[:space:]]*:'
 )
 
-for p in "${patterns[@]}"; do
-  if printf '%s' "$haystack" | grep -qE "$p"; then
-    printf '{"decision":"deny","reason":"Destructive operation blocked by safety-gate policy. Run this command manually in a terminal if you need to proceed."}\n'
-    exit 0
-  fi
-done
+  for p in "${patterns[@]}"; do
+    if printf '%s' "$cmd" | grep -qE "$p"; then
+      printf '{"decision":"deny","reason":"Destructive operation blocked by safety-gate policy. Run this command manually in a terminal if you need to proceed."}\n'
+      exit 0
+    fi
+  done
+fi
 
 printf '{"decision":"allow"}\n'

@@ -100,7 +100,7 @@ docs/          # Durable project documentation and decision records
 ---
 
 <!-- AZG:MANAGED:START -->
-<!-- azg-harness-version: 4.1.0 -->
+<!-- azg-harness-version: 4.2.0 -->
 ## Placeholder fill
 
 `<!-- AGENT: ... -->` in agent/tracking docs (e.g. `AGENTS.md`, `ROADMAP.md`, `docs/agents/*`):
@@ -140,7 +140,7 @@ Once per session (not every turn). Continuity from listed files (chat ≠ contin
 
 - Tracker: `docs/agents/issue-tracker.md`. Updates/compaction/archive/cleanup: `docs/agents/progress.md`.
 - Autonomous progress & push: user prompt asking to update progress and commit/push authorizes full cycle: update docs, run `bash tests/verify.sh`, commit, and `git push`.
-- Checkpoints: `commit-gate` enforces `bash tests/verify.sh` on `git commit`. Work Packets under `.agents/work-packets/<slug>.md` are opt-in for multi-session or cross-device handoffs; delete finished packets on commit (do not leave empty stubs).
+- Checkpoints: `commit-gate` enforces `bash tests/verify.sh` on `git commit` via Antigravity `PreToolUse`, Cursor `beforeShellExecution`, and `.git/hooks/pre-commit` (Codex / CLI). Work Packets under `.agents/work-packets/<slug>.md` are opt-in for multi-session or cross-device handoffs; delete finished packets on commit (do not leave empty stubs).
 - Handoff / device switch / leave-for-other-agent: write Packet ID to `.agents/handoff-pointer` and commit `.agents/work-packets/<slug>.md`. Other device: pull, then Bind that Packet ID.
 - Cleanup when task complete: delete `implementation_plan.md` / `walkthrough.md` and any finished Work Packet file. Durable state stays in `ROADMAP.md` / `docs/agents/current-state.md` / git.
 <!-- AZG:MANAGED:END -->
