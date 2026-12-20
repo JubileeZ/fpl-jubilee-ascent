@@ -12,79 +12,107 @@ on:
     inputs:
       task:
         type: choice
-        options: [daily, refresh, dream-team]
+        options: [daily, refresh]
         default: daily
-      source_sha:
-        type: string
-      start:
-        type: string
-      end:
-        type: string
-      job_key:
-        type: string
-      attempt:
-        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: fpl-site-${{ inputs.job_key || 'refresh' }}
-  cancel-in-progress: true
+  group: fpl-site-refresh
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  prepare:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      SITE_TASK: ${{ inputs.task || 'daily' }}
-      SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
-      DREAM_START: ${{ inputs.start }}
-      DREAM_END: ${{ inputs.end }}
-      DREAM_JOB_KEY: ${{ inputs.job_key }}
-      DREAM_ATTEMPT: ${{ inputs.attempt }}
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      run: ${{ steps.plan.outputs.run }}
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Check out the requested projection source
-        run: |
-          if [[ "$SITE_TASK" == dream-team ]]; then
-            [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
-            git merge-base --is-ancestor "$SOURCE_SHA" origin/main
-            git checkout --detach "$SOURCE_SHA"
-          fi
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.14"
       - run: uv sync --locked
       - name: Fetch Official FPL data
-        if: env.SITE_TASK == 'daily'
+        if: inputs.task != 'refresh'
         run: uv run --no-sync python -m commands.refresh_data --official-only --concurrency 10
-      - name: Generate dashboard projections
-        if: env.SITE_TASK != 'dream-team'
+      - name: Generate projections and plan Dream Team batches
+        id: plan
         run: |
           uv run --no-sync python -m commands.export_dashboard
-          uv run --no-sync python -m dashboard_site.export_snapshot dashboard/dashboard_data.json "$RUNNER_TEMP/fpl-site" --projection-only --source-sha "$SOURCE_SHA" --source-run "$GITHUB_RUN_NUMBER"
-      - name: Download Dream Team inputs
-        if: env.SITE_TASK == 'dream-team'
+          uv run --no-sync python -m dashboard_site.export_snapshot dashboard/dashboard_data.json "$RUNNER_TEMP/fpl-site" --projection-only --source-sha "$GITHUB_SHA" --source-run "$GITHUB_RUN_NUMBER"
+          shards=$(uv run --no-sync python -m dashboard_site.compute_dream_team "$RUNNER_TEMP/fpl-site/dream-inputs.json")
+          printf 'shards=%s\nrun=%s-%s\n' "$shards" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Stage the snapshot on the private Site
         env:
           SITE_ORIGIN: ${{ vars.FPL_SITE_ORIGIN }}
           SITES_SERVICE_TOKEN: ${{ secrets.FPL_SITE_SERVICE_TOKEN }}
           SITE_WRITE_KEY: ${{ secrets.FPL_SITE_WRITE_KEY }}
-        run: python3 -m dashboard_site.publish --download-inputs
-      - name: Run the solver
-        if: env.SITE_TASK == 'dream-team'
+          SHARDS: ${{ steps.plan.outputs.shards }}
+          SITE_RUN: ${{ steps.plan.outputs.run }}
+        run: python3 -m dashboard_site.publish stage
+
+  solve:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      max-parallel: 4
+      matrix:
+        part: ${{ fromJSON(needs.prepare.outputs.shards) }}
+    env:
+      SITE_RUN: ${{ needs.prepare.outputs.run }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14"
+      - run: uv sync --locked
+      - name: Download public solver inputs from private staging
+        env:
+          SITE_ORIGIN: ${{ vars.FPL_SITE_ORIGIN }}
+          SITES_SERVICE_TOKEN: ${{ secrets.FPL_SITE_SERVICE_TOKEN }}
+          SITE_WRITE_KEY: ${{ secrets.FPL_SITE_WRITE_KEY }}
+        run: python3 -m dashboard_site.publish inputs
+      - name: Compute assigned horizons
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
         run: >-
           uv run --no-sync python -m dashboard_site.compute_dream_team
-          "$RUNNER_TEMP/dream-inputs.json" "$RUNNER_TEMP/dream-team.json"
-          --start "$DREAM_START" --end "$DREAM_END"
-      - name: Publish to private Site
-        if: success() || (failure() && inputs.task == 'dream-team')
+          "$RUNNER_TEMP/fpl-site/dream-inputs.json" "$RUNNER_TEMP/fpl-site/results.json"
+          --part "$PART"
+      - name: Stage results on the private Site
         env:
           SITE_ORIGIN: ${{ vars.FPL_SITE_ORIGIN }}
           SITES_SERVICE_TOKEN: ${{ secrets.FPL_SITE_SERVICE_TOKEN }}
           SITE_WRITE_KEY: ${{ secrets.FPL_SITE_WRITE_KEY }}
-          JOB_STATUS: ${{ job.status }}
-        run: python3 -m dashboard_site.publish
+        run: python3 -m dashboard_site.publish shard
+
+  publish:
+    needs: [prepare, solve]
+    if: always() && needs.prepare.outputs.run != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      SITE_ORIGIN: ${{ vars.FPL_SITE_ORIGIN }}
+      SITES_SERVICE_TOKEN: ${{ secrets.FPL_SITE_SERVICE_TOKEN }}
+      SITE_WRITE_KEY: ${{ secrets.FPL_SITE_WRITE_KEY }}
+      SITE_RUN: ${{ needs.prepare.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Publish the complete snapshot
+        if: needs.solve.result == 'success'
+        run: python3 -m dashboard_site.publish finish
+      - name: Clear staged data
+        if: always()
+        run: python3 -m dashboard_site.publish cleanup
