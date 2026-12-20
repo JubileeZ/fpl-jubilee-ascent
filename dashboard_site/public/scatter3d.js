@@ -4,6 +4,7 @@ const COLORS = { G: "#b45309", D: "#15803d", M: "#0066cc", F: "#dc2626" };
 const POSITIONS = { G: "GKP", D: "DEF", M: "MID", F: "FWD" };
 const CAMERA = { yaw: 0.62, pitch: 0.30, zoom: 1 };
 const clamp = (number, min, max) => Math.min(max, Math.max(min, number));
+const dotRadius = (player) => Math.sqrt(9 + 27 * clamp(player.minutes ?? 0, 0, 90) / 90);
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]
 ));
@@ -17,10 +18,10 @@ function playerValues(player, yKey) {
   return `£${player.price.toFixed(1)}m · ${player[yKey].toFixed(2)} ${yKey === "rate" ? "xP/90" : "xP/GW"} · ${player.ownership_pct.toFixed(2)}% owned${minutes}`;
 }
 
-export function chartPlayers(rows, yKey, includeNoAppearances) {
+export function chartPlayers(rows, yKey, includeNoAppearances, dreamRoles = new Map()) {
   const available = rows.filter((player) => ["price", yKey, "ownership_pct"].every((key) => Number.isFinite(player[key])));
   return {
-    plotted: available.filter((player) => includeNoAppearances || (player.minutes_played ?? player.actual_minutes) > 0),
+    plotted: available.filter((player) => includeNoAppearances || dreamRoles.has(player.id) || (player.minutes_played ?? player.actual_minutes) > 0),
     unavailable: rows.length - available.length,
   };
 }
@@ -61,7 +62,7 @@ export function playersAtPoint(points, x, y, radius) {
     .sort((a, b) => playerName(a).localeCompare(playerName(b)) || a.id - b.id);
 }
 
-function sceneSvg(scene, yKey, selected, dreamPlayers, watchlist) {
+export function sceneSvg(scene, yKey, selected, dreamRoles, watchlist, focus = false) {
   const axisNames = ["Price (£m)", yKey === "rate" ? "xP / 90" : "xP / GW", "Ownership (%)"];
   const { points, project, ranges } = scene;
   const origin = project([-1, -1, -1]);
@@ -91,10 +92,15 @@ function sceneSvg(scene, yKey, selected, dreamPlayers, watchlist) {
   }).join("");
   const watched = new Set(watchlist);
   const dots = points.map(({ x, y, player }) => {
-    const ring = dreamPlayers.has(player.id) ? "#132b23" : watched.has(player.id) ? "#0e766e" : "#fff";
-    return `<circle data-point="${player.id}" cx="${x}" cy="${y}" r="4.6" fill="${COLORS[player.pos] || "#64748b"}"
-      fill-opacity=".8" stroke="${ring}" stroke-width="1.25"><title>${escape(playerName(player))} — ${escape(playerValues(player, yKey))}</title></circle>`;
-  }).join("");
+    const role = dreamRoles.get(player.id);
+    const radius = dotRadius(player);
+    const title = [playerName(player), playerValues(player, yKey), role].filter(Boolean).join(" · ");
+    return { role, markup: `<g opacity="${focus && !role && player.id !== selected ? .18 : 1}">
+      <circle data-point="${player.id}" cx="${x}" cy="${y}" r="${radius}" fill="${COLORS[player.pos] || "#64748b"}"
+        stroke="${watched.has(player.id) ? "#0e766e" : "#fff"}" stroke-width="1.25"><title>${escape(title)}</title></circle>
+      ${role ? `<circle cx="${x}" cy="${y}" r="${radius + 2.5}" class="dream-outline" data-dream-role="${role}" aria-hidden="true"/>` : ""}
+    </g>` };
+  }).sort((a, b) => Number(Boolean(a.role)) - Number(Boolean(b.role))).map(({ markup }) => markup).join("");
   const pinned = points.find(({ player }) => player.id === selected);
   let label = "";
   if (pinned && pinned.x >= 0 && pinned.x <= WIDTH && pinned.y >= 0 && pinned.y <= HEIGHT) {
@@ -102,7 +108,7 @@ function sceneSvg(scene, yKey, selected, dreamPlayers, watchlist) {
     const name = [player.full_name || player.name, player.team].filter(Boolean).join(" · ");
     const labelX = clamp(x + 10, 8, WIDTH - Math.max(100, name.length * 11));
     const labelY = clamp(y - 12, 20, HEIGHT - 10);
-    label = `<circle cx="${x}" cy="${y}" r="8" class="scatter-selected"/>
+    label = `<circle cx="${x}" cy="${y}" r="${dotRadius(player) + (dreamRoles.has(player.id) ? 5.5 : 3)}" class="scatter-selected"/>
       <text x="${labelX}" y="${labelY}" class="scatter-pin">${escape(name)}</text>`;
   }
   return `<svg class="chart-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img"
@@ -118,7 +124,7 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
   const details = root.querySelector("[data-scatter-details]");
   const status = root.querySelector("[data-scatter-status]");
   let camera = { ...CAMERA };
-  let data = { players: [], yKey: "perGameweek", dreamPlayers: new Set(), watchlist: [] };
+  let data = { players: [], yKey: "perGameweek", dreamRoles: new Map(), focus: false, watchlist: [] };
   let selected = null;
   let hovered = null;
   let scene;
@@ -127,12 +133,12 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
 
   function draw() {
     scene = projectionScene(data.players, data.yKey, camera);
-    canvas.innerHTML = sceneSvg(scene, data.yKey, selected, data.dreamPlayers, data.watchlist);
+    canvas.innerHTML = sceneSvg(scene, data.yKey, selected, data.dreamRoles, data.watchlist, data.focus);
   }
 
   function showPreview() {
     const player = hovered ?? data.players.find((item) => item.id === selected);
-    preview.textContent = player ? `${playerName(player)} — ${playerValues(player, data.yKey)}` : "Select a player to pin their label.";
+    preview.textContent = player ? `${playerName(player)} — ${playerValues(player, data.yKey)}${data.dreamRoles.has(player.id) ? ` · Dream Team ${data.dreamRoles.get(player.id)}` : ""}` : "Select a player to pin their label.";
   }
 
   function clearMatches() {
@@ -156,7 +162,7 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
     const matrix = svg.getScreenCTM();
     if (!matrix) return [];
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-    const radius = (event.pointerType === "touch" ? 16 : 9) / Math.hypot(matrix.a, matrix.b);
+    const radius = Math.max(9.5, (event.pointerType === "touch" ? 16 : 9) / Math.hypot(matrix.a, matrix.b));
     return playersAtPoint(scene.points, point.x, point.y, radius);
   }
 
@@ -207,7 +213,7 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
     if (candidates.length === 1) select(candidates[0].id);
     if (candidates.length > 1) {
       matches.innerHTML = `<strong>Players at this point</strong>${candidates.map((player) =>
-        `<button type="button" data-candidate="${player.id}">${escape(playerName(player))}<small>${escape(playerValues(player, data.yKey))}</small></button>`
+        `<button type="button" data-candidate="${player.id}">${escape(playerName(player))}${data.dreamRoles.has(player.id) ? ` · Dream Team ${data.dreamRoles.get(player.id)}` : ""}<small>${escape(playerValues(player, data.yKey))}</small></button>`
       ).join("")}`;
       matches.hidden = false;
       matches.querySelector("button")?.focus();
@@ -236,9 +242,9 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
   }));
 
   return {
-    update({ rows, yKey, includeNoAppearances, dreamPlayers, watchlist, playerId }) {
-      const { plotted, unavailable } = chartPlayers(rows, yKey, includeNoAppearances);
-      data = { players: plotted, yKey, dreamPlayers, watchlist };
+    update({ rows, yKey, includeNoAppearances, dreamRoles, watchlist, playerId, focus }) {
+      const { plotted, unavailable } = chartPlayers(rows, yKey, includeNoAppearances, dreamRoles);
+      data = { players: plotted, yKey, dreamRoles, watchlist, focus };
       selected = plotted.some((player) => player.id === playerId) ? playerId : null;
       hovered = null;
       const hidden = rows.length - plotted.length - unavailable;

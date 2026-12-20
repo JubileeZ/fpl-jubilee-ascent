@@ -20,6 +20,7 @@ Desktop: two primary links in the left sidebar. Narrow screens: two bottom tabs 
 
 - Plot axes — X Price (£m), Y selectable xP/GW or xP/90, Z Official Ownership (%). xP/GW = horizon xP divided by Gameweeks. xP/90 = 90 × horizon xP divided by horizon xMins. No xP/90 with zero forecast minutes.
 - Chart default — Players with season minutes. Optional inclusion of zero-minute Players. Full eligible pool retained in table. Chart reports excluded rows and unavailable coordinates.
+- Dot area scales with projected minutes per Gameweek up to 90. Saved Dream Team XI uses solid outlines, bench uses dashed outlines. Focus Dream Team dims other players and retains their coordinates and selection.
 - Chart navigation — drag or rotate buttons, zoom controls, reset, player picker. Point or picker selection pins name and synchronizes table row by FPL Player ID. Overlapping points open Player list with full names, clubs, positions and exact values.
 - Table views — Overview, Reality Check, Attacking, Defensive, All Components, Underlying Attack, Underlying Defence. Season totals, per-appearance and per-90 rates, and forward xP labeled by scope. Match-based actuals use completed current-club fixtures where available. Recent history includes earlier-club fixtures from the same season.
 - Defensive table — average Official contributions per appearance. Player Details — threshold hits, appearances and DefCon Hit Rate. Separate observed values from projected DefCon points. Missing and inapplicable metrics display `—`.

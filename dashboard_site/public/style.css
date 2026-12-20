@@ -108,6 +108,8 @@ button.link:hover { text-decoration: underline; border-color: transparent; }
 .scatter-scale { fill: #475569; font-size: 11px; }
 .scatter-axis-label { fill: #243e35; font-size: 14px; font-weight: 700; }
 .scatter-selected { fill: none; stroke: #102b23; stroke-width: 2.5px; pointer-events: none; }
+.dream-outline { fill: none; stroke: #785000; stroke-width: 2px; pointer-events: none; }
+.dream-outline[data-dream-role="Bench"] { stroke-dasharray: 3 2; }
 .scatter-pin { fill: #102b23; stroke: #fff; stroke-width: 4px; paint-order: stroke; font-size: 15px; font-weight: 750; pointer-events: none; }
 #preset-seg { flex-wrap: wrap; }
 #player-list :is(th, td):first-child { position: sticky; left: 0; background: var(--card); z-index: 1; }
