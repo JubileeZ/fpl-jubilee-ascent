@@ -51,9 +51,10 @@ test("publishes matching Dream Teams only when every valid horizon is complete",
     method: "POST", headers: { "X-FPL-Publish-Key": key }, body: JSON.stringify(body),
   });
   const active = async () => (await visit("/projections.json", { headers: owner })).json();
-  const result = (start, horizon, offset = 0) => ({
+  const result = (start, horizon, offset = 0, extra = {}) => ({
     model: meta.default_model, horizon_start: start, horizon, budget: 100, leftover: 0.5,
     player_ids: players.slice(offset, offset + 15).map((p) => p.id),
+    ...extra,
   });
 
   assert.equal((await send("stage", { snapshot, solver: inputs, parts: 2 }, "123-1", "wrong")).status, 403);
@@ -61,7 +62,16 @@ test("publishes matching Dream Teams only when every valid horizon is complete",
   assert.equal((await visit("/api/automation/inputs?run=123-1", { headers: owner })).status, 403);
   assert.deepEqual(await (await visit("/api/automation/inputs?run=123-1", { headers: service })).json(), inputs);
   assert.equal((await visit("/projections.json")).status, 401);
-  await send("shard", { part: 0, results: [result(17, 1), result(17, 2, 1)] });
+  await send("shard", { part: 0, results: [
+    result(17, 1, 0, {
+      lineup_ids: players.slice(0, 11).map((p) => p.id),
+      bench_ids: players.slice(11, 15).map((p) => p.id),
+      captain_id: 1,
+      vice_captain_id: 2,
+      total_xp: 72.45,
+    }),
+    result(17, 2, 1),
+  ] });
   assert.equal((await send("finish", {})).status, 409);
   await send("shard", { part: 1, results: [result(18, 1), result(17, 4)] });
   assert.equal((await send("finish", {})).status, 409);
@@ -71,7 +81,13 @@ test("publishes matching Dream Teams only when every valid horizon is complete",
   const published = await active();
   assert.deepEqual(Object.keys(published.dream_teams).sort(), ["17-17", "17-18", "18-18", "20-20"]);
   assert.equal(published.dream_teams["17-17"].player_ids[0], 1);
+  assert.deepEqual(published.dream_teams["17-17"].lineup_ids, players.slice(0, 11).map((p) => p.id));
+  assert.deepEqual(published.dream_teams["17-17"].bench_ids, players.slice(11, 15).map((p) => p.id));
+  assert.equal(published.dream_teams["17-17"].captain_id, 1);
+  assert.equal(published.dream_teams["17-17"].vice_captain_id, 2);
+  assert.equal(published.dream_teams["17-17"].total_xp, 72.45);
   assert.equal(published.dream_teams["17-18"].player_ids[0], 2);
+  assert.equal("lineup_ids" in published.dream_teams["17-18"], false);
 
   assert.equal((await send("cleanup", {})).status, 200);
   assert.equal((await visit("/api/automation/inputs?run=123-1", { headers: service })).status, 404);

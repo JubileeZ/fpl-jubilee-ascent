@@ -168,8 +168,16 @@ async function automation(request, url, bucket) {
     if (shards.some((shard) => !shard)) return json({ error: "Dream Team shards are incomplete." }, 409);
     const results = (await Promise.all(shards.map((shard) => shard.json()))).flat();
     if (!completeDreamTeams(snapshot, results)) return json({ error: "Dream Team coverage is incomplete or invalid." }, 409);
-    snapshot.dream_teams = Object.fromEntries(results.map(({ horizon_start: start, horizon, player_ids, leftover }) =>
-      [`${start}-${start + horizon - 1}`, { player_ids, leftover }]));
+    snapshot.dream_teams = Object.fromEntries(results.map((entry) => {
+      const { horizon_start: start, horizon, player_ids, leftover, lineup_ids, bench_ids, captain_id, vice_captain_id, total_xp } = entry;
+      const saved = { player_ids, leftover };
+      if (Array.isArray(lineup_ids) && lineup_ids.length) saved.lineup_ids = lineup_ids;
+      if (Array.isArray(bench_ids) && bench_ids.length) saved.bench_ids = bench_ids;
+      if (captain_id != null) saved.captain_id = captain_id;
+      if (vice_captain_id != null) saved.vice_captain_id = vice_captain_id;
+      if (total_xp != null) saved.total_xp = total_xp;
+      return [`${start}-${start + horizon - 1}`, saved];
+    }));
     return updateSnapshot(bucket, snapshot, "batch");
   }
   return json({ error: "Unknown publishing action." }, 404);

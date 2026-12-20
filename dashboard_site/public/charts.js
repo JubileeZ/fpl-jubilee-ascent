@@ -1,0 +1,518 @@
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmt = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits) : "—";
+const fmtInt = (value) => Number.isFinite(value) ? Math.round(value).toLocaleString("en-GB") : "—";
+
+const CHIP_META = {
+  wildcard: { code: "WC", label: "Wildcard", color: "#0066cc" },
+  bboost: { code: "BB", label: "Bench Boost", color: "#5856d6" },
+  freehit: { code: "FH", label: "Free Hit", color: "#15803d" },
+  "3xc": { code: "TC", label: "Triple Captain", color: "#d97706" },
+};
+
+const POS_COLORS = { G: "#d97706", D: "#15803d", M: "#0066cc", F: "#dc2626" };
+const POS_LABELS = { G: "GKP", D: "DEF", M: "MID", F: "FWD" };
+const RIVAL_COLORS = ["#5856d6", "#15803d", "#d97706"];
+
+const COMP_COLORS = {
+  xp_minutes: "#64748b",
+  xp_goals: "#0066cc",
+  xp_assists: "#5856d6",
+  xp_clean_sheet: "#15803d",
+  xp_bonus: "#d97706",
+  xp_defcon: "#0d9488",
+  xp_saves: "#7c3aed",
+};
+
+export function fdrTier(difficulty) {
+  if (difficulty == null || difficulty === "") return { label: "—", cls: "fdr-mid" };
+  const value = Number(difficulty);
+  if (!Number.isFinite(value)) return { label: "—", cls: "fdr-mid" };
+  if (value <= 2.25) return { label: value % 1 === 0 ? String(value) : value.toFixed(1), cls: "fdr-easy" };
+  if (value <= 3.5) return { label: value % 1 === 0 ? String(value) : value.toFixed(1), cls: "fdr-mid" };
+  return { label: value % 1 === 0 ? String(value) : value.toFixed(1), cls: "fdr-hard" };
+}
+
+export function xpHeatClass(xpPerGw) {
+  if (xpPerGw == null || xpPerGw === "") return "";
+  const value = Number(xpPerGw);
+  if (!Number.isFinite(value)) return "";
+  if (value >= 7.0) return "xp-tier-4";
+  if (value >= 5.0) return "xp-tier-3";
+  if (value >= 3.0) return "xp-tier-2";
+  return "xp-tier-1";
+}
+
+export function normalizeChip(name) {
+  const key = String(name ?? "").toLowerCase();
+  if (CHIP_META[key]) return CHIP_META[key].code;
+  const upper = key.toUpperCase();
+  if (["WC", "BB", "FH", "TC"].includes(upper)) return upper;
+  return upper || "—";
+}
+
+function playerWindowXp(player, weeks) {
+  if (!weeks?.length) return 0;
+  let total = 0;
+  for (const gw of weeks) {
+    const xp = player?.weeks?.[gw]?.total_xp;
+    if (Number.isFinite(xp)) total += xp;
+  }
+  return total;
+}
+
+function playerGwXp(player, gw) {
+  const xp = player?.weeks?.[gw]?.total_xp;
+  return Number.isFinite(xp) ? xp : 0;
+}
+
+export function pickStartingXI(squadPlayers, weeks, savedDream = null) {
+  const byId = new Map(squadPlayers.map((p) => [p.id, p]));
+  const totalCost = squadPlayers.reduce((sum, p) => sum + (Number(p.price) || 0), 0);
+  const horizonSquadXp = squadPlayers.reduce((sum, p) => sum + playerWindowXp(p, weeks), 0);
+  const firstGw = weeks?.[0];
+
+  const validSaved = savedDream
+    && Array.isArray(savedDream.lineup_ids) && savedDream.lineup_ids.length === 11
+    && Array.isArray(savedDream.bench_ids) && savedDream.bench_ids.length === 4
+    && savedDream.lineup_ids.every((id) => byId.has(id))
+    && savedDream.bench_ids.every((id) => byId.has(id));
+
+  let starters = [];
+  let bench = [];
+  let captainId = null;
+  let viceId = null;
+
+  if (validSaved) {
+    starters = savedDream.lineup_ids.map((id) => byId.get(id));
+    bench = savedDream.bench_ids.map((id) => byId.get(id));
+    captainId = byId.has(savedDream.captain_id) && savedDream.lineup_ids.includes(savedDream.captain_id)
+      ? savedDream.captain_id : null;
+    viceId = byId.has(savedDream.vice_captain_id) && savedDream.lineup_ids.includes(savedDream.vice_captain_id)
+      ? savedDream.vice_captain_id : null;
+  } else {
+    const scored = squadPlayers.map((p) => ({
+      player: p,
+      score: firstGw != null ? playerGwXp(p, firstGw) : playerWindowXp(p, weeks),
+      horizon: playerWindowXp(p, weeks),
+    })).sort((a, b) => b.score - a.score || b.horizon - a.horizon);
+
+    const byPos = { G: [], D: [], M: [], F: [] };
+    for (const item of scored) {
+      if (byPos[item.player.pos]) byPos[item.player.pos].push(item);
+    }
+
+    const formations = [[3, 4, 3], [3, 5, 2], [4, 4, 2], [4, 3, 3], [4, 5, 1], [5, 3, 2], [5, 4, 1]];
+    let bestScore = -Infinity;
+    let bestSet = null;
+    const gkStarter = byPos.G.slice(0, 1);
+    for (const [d, m, f] of formations) {
+      if (byPos.D.length < d || byPos.M.length < m || byPos.F.length < f) continue;
+      const pick = [...gkStarter, ...byPos.D.slice(0, d), ...byPos.M.slice(0, m), ...byPos.F.slice(0, f)];
+      const sum = pick.reduce((acc, item) => acc + item.score, 0);
+      if (sum > bestScore) {
+        bestScore = sum;
+        bestSet = new Set(pick.map((item) => item.player.id));
+      }
+    }
+
+    if (bestSet) {
+      starters = scored.filter((item) => bestSet.has(item.player.id)).map((item) => item.player);
+      const rest = scored.filter((item) => !bestSet.has(item.player.id)).map((item) => item.player);
+      const benchGk = rest.filter((p) => p.pos === "G");
+      const benchOut = rest.filter((p) => p.pos !== "G");
+      bench = [...benchGk, ...benchOut];
+    } else {
+      starters = scored.slice(0, 11).map((item) => item.player);
+      bench = scored.slice(11).map((item) => item.player);
+    }
+  }
+
+  const rankedStarters = [...starters].sort((a, b) =>
+    (firstGw != null ? playerGwXp(b, firstGw) - playerGwXp(a, firstGw) : 0)
+    || (playerWindowXp(b, weeks) - playerWindowXp(a, weeks)));
+  if (captainId == null && rankedStarters[0]) captainId = rankedStarters[0].id;
+  if (viceId == null && rankedStarters[1]) viceId = rankedStarters[1].id;
+
+  const counts = { D: 0, M: 0, F: 0 };
+  for (const p of starters) if (p.pos in counts) counts[p.pos] += 1;
+  const formation = `${counts.D}-${counts.M}-${counts.F}`;
+  const gw1XiXp = firstGw == null ? null : starters.reduce((sum, p) => {
+    const xp = playerGwXp(p, firstGw);
+    return sum + xp + (p.id === captainId ? xp : 0);
+  }, 0);
+
+  return { starters, bench, captainId, viceId, formation, gw1XiXp, horizonSquadXp, totalCost };
+}
+
+function niceTicks(min, max, count = 4) {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+  if (min === max) return [min];
+  const span = max - min;
+  const rough = span / Math.max(1, count);
+  const pow = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= rough) ?? rough;
+  const start = Math.floor(min / step) * step;
+  const end = Math.ceil(max / step) * step;
+  const out = [];
+  for (let v = start; v <= end + step * 1e-6; v += step) out.push(Number(v.toFixed(6)));
+  return out;
+}
+
+function chipGlyph(code, x, y, color) {
+  if (code === "WC") return `<polygon points="${x},${y - 7} ${x + 7},${y} ${x},${y + 7} ${x - 7},${y}" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
+  if (code === "FH") return `<polygon points="${x},${y - 7} ${x + 7},${y + 6} ${x - 7},${y + 6}" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
+  if (code === "BB") return `<rect x="${x - 5.5}" y="${y - 5.5}" width="11" height="11" rx="2" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
+  if (code === "TC") return `<polygon points="${x},${y - 8} ${x + 2.5},${y - 2.5} ${x + 8},${y - 2} ${x + 4},${y + 2} ${x + 5},${y + 7.5} ${x},${y + 4.5} ${x - 5},${y + 7.5} ${x - 4},${y + 2} ${x - 8},${y - 2} ${x - 2.5},${y - 2.5}" fill="${color}" stroke="#fff" stroke-width="1.2"/>`;
+  return `<circle cx="${x}" cy="${y}" r="5.5" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
+}
+
+function formatAxisVal(value, metric) {
+  if (metric === "rank") {
+    if (value >= 1e6) return `${(value / 1e6).toFixed(value >= 1e7 ? 0 : 1)}M`;
+    if (value >= 1e3) return `${Math.round(value / 1e3)}k`;
+  }
+  return fmtInt(value);
+}
+
+function median(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+export function trajectoryChartSvg({ weeks, series, metric = "rank", logScale = false, chips = [] }) {
+  if (!weeks?.length || !series?.length) return `<p class="muted">No Gameweek history to plot.</p>`;
+  const W = 720;
+  const H = 260;
+  const pad = { top: 24, right: 20, bottom: 32, left: 60 };
+  const innerW = W - pad.left - pad.right;
+  const innerH = H - pad.top - pad.bottom;
+
+  const isRank = metric === "rank";
+  const transform = (v) => (isRank && logScale && v > 0 ? Math.log10(v) : v);
+
+  const rawValues = [];
+  for (const s of series) {
+    for (const p of s.points) {
+      if (Number.isFinite(p.value) && (!isRank || p.value > 0)) rawValues.push(p.value);
+    }
+  }
+  if (!rawValues.length) return `<p class="muted">No numeric points for this metric.</p>`;
+
+  const tVals = rawValues.map(transform);
+  let yMin = Math.min(...tVals);
+  let yMax = Math.max(...tVals);
+  if (yMin === yMax) { yMin -= 1; yMax += 1; }
+  const margin = (yMax - yMin) * 0.08;
+  yMin -= margin;
+  yMax += margin;
+
+  const xScale = (gw) => {
+    const idx = weeks.indexOf(gw);
+    if (weeks.length === 1) return pad.left + innerW / 2;
+    return pad.left + (Math.max(0, idx) / (weeks.length - 1)) * innerW;
+  };
+  const yScale = (val) => {
+    const t = transform(val);
+    const ratio = (t - yMin) / (yMax - yMin);
+    return isRank ? pad.top + ratio * innerH : pad.top + (1 - ratio) * innerH;
+  };
+
+  let gridTicks = [];
+  if (isRank && logScale) {
+    const pMin = Math.floor(Math.min(...tVals));
+    const pMax = Math.ceil(Math.max(...tVals));
+    for (let p = pMin; p <= pMax; p++) gridTicks.push(10 ** p);
+    gridTicks = gridTicks.filter((v) => transform(v) >= yMin && transform(v) <= yMax);
+    if (!gridTicks.length) gridTicks = [Math.min(...rawValues), Math.max(...rawValues)];
+  } else {
+    gridTicks = niceTicks(yMin, yMax, 4);
+  }
+
+  const gridLines = gridTicks.map((t) => {
+    const y = yScale(t);
+    return `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#e5e7eb" stroke-width="1"/>`
+      + `<text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#6e6e73">${esc(formatAxisVal(t, metric))}</text>`;
+  }).join("");
+
+  const step = Math.max(1, Math.ceil(weeks.length / 10));
+  const xLabels = weeks.map((gw, i) => {
+    if (i % step !== 0 && i !== weeks.length - 1) return "";
+    return `<text x="${xScale(gw).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#6e6e73">GW${gw}</text>`;
+  }).join("");
+
+  const chipByGw = new Map(chips.map((c) => [c.event, normalizeChip(c.name)]));
+  const paths = series.map((s, si) => {
+    const valid = s.points.filter((p) => Number.isFinite(p.value) && (!isRank || p.value > 0));
+    if (!valid.length) return "";
+    const color = si === 0 ? "#0066cc" : RIVAL_COLORS[(si - 1) % RIVAL_COLORS.length];
+    const d = valid.map((p, i) => `${i === 0 ? "M" : "L"}${xScale(p.gw).toFixed(1)},${yScale(p.value).toFixed(1)}`).join(" ");
+    const dash = si === 0 ? "" : ' stroke-dasharray="5 4"';
+    const area = si === 0 && !isRank && valid.length > 1
+      ? `<path d="${d} L${xScale(valid.at(-1).gw).toFixed(1)},${(pad.top + innerH).toFixed(1)} L${xScale(valid[0].gw).toFixed(1)},${(pad.top + innerH).toFixed(1)} Z" fill="#0066cc" fill-opacity="0.08"/>`
+      : "";
+    const dots = valid.map((p) => {
+      const cx = xScale(p.gw);
+      const cy = yScale(p.value);
+      const code = si === 0 ? chipByGw.get(p.gw) : null;
+      const tip = `${s.name} · GW${p.gw}: ${formatAxisVal(p.value, metric)}${code ? ` (${code})` : ""}`;
+      if (code) {
+        return `<g>${chipGlyph(code, cx, cy, color)}<text x="${cx.toFixed(1)}" y="${(cy - 11).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="${color}">${code}</text><title>${esc(tip)}</title></g>`;
+      }
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${si === 0 ? 3.5 : 2.5}" fill="${color}" stroke="#fff" stroke-width="1"><title>${esc(tip)}</title></circle>`;
+    }).join("");
+    return `${area}<path d="${d}" fill="none" stroke="${color}" stroke-width="${si === 0 ? 2.5 : 1.75}"${dash} stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
+  }).join("");
+
+  const label = isRank ? `Overall Rank trajectory${logScale ? " (log scale, lower is better)" : " (lower is better)"}`
+    : metric === "total" ? "Cumulative Points trajectory" : "Gameweek Net Points trajectory";
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+    ${gridLines}${xLabels}${paths}
+  </svg>`;
+}
+
+export function deltaComboChartSvg({ weeks, chips = [] }) {
+  if (!weeks?.length) return `<p class="muted">No delta data available.</p>`;
+  const W = 720;
+  const H = 220;
+  const pad = { top: 24, right: 50, bottom: 32, left: 46 };
+  const innerW = W - pad.left - pad.right;
+  const innerH = H - pad.top - pad.bottom;
+
+  const deltas = weeks.map((w) => w.delta);
+  const cums = weeks.map((w) => w.cumDelta);
+  const maxAbs = Math.max(1, ...deltas.map((d) => Math.abs(d)));
+  const cumMin = Math.min(0, ...cums);
+  const cumMax = Math.max(1, ...cums);
+  const cumSpan = Math.max(1, cumMax - cumMin);
+
+  const barStep = innerW / weeks.length;
+  const barW = Math.max(4, Math.min(26, barStep * 0.62));
+  const yZero = pad.top + innerH / 2;
+  const yBar = (v) => yZero - (v / (maxAbs * 1.15)) * (innerH / 2);
+  const yCum = (v) => pad.top + innerH - ((v - cumMin) / cumSpan) * innerH;
+  const chipByGw = new Map(chips.map((c) => [c.event, normalizeChip(c.name)]));
+
+  const bars = weeks.map((w, i) => {
+    const cx = pad.left + i * barStep + barStep / 2;
+    const y = yBar(w.delta);
+    const h = Math.max(1, Math.abs(y - yZero));
+    const top = w.delta >= 0 ? y : yZero;
+    const fill = w.delta >= 0 ? "#15803d" : "#dc2626";
+    const chip = chipByGw.get(w.gw);
+    const tip = `GW${w.gw}: ${w.delta >= 0 ? "+" : ""}${w.delta} vs avg (Cum: ${w.cumDelta >= 0 ? "+" : ""}${w.cumDelta})${chip ? ` · ${chip}` : ""}`;
+    const chipTag = chip ? `<text x="${cx.toFixed(1)}" y="${(w.delta >= 0 ? top - 4 : top + h + 11).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0066cc">${chip}</text>` : "";
+    return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${fill}" fill-opacity="0.82"><title>${esc(tip)}</title></rect>${chipTag}`;
+  }).join("");
+
+  const linePath = weeks.map((w, i) => {
+    const cx = pad.left + i * barStep + barStep / 2;
+    return `${i === 0 ? "M" : "L"}${cx.toFixed(1)},${yCum(w.cumDelta).toFixed(1)}`;
+  }).join(" ");
+
+  const step = Math.max(1, Math.ceil(weeks.length / 10));
+  const xLabels = weeks.map((w, i) => {
+    if (i % step !== 0 && i !== weeks.length - 1) return "";
+    const cx = pad.left + i * barStep + barStep / 2;
+    return `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#6e6e73">GW${w.gw}</text>`;
+  }).join("");
+
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly and cumulative points delta versus FPL global average">
+    <line x1="${pad.left}" y1="${yZero.toFixed(1)}" x2="${W - pad.right}" y2="${yZero.toFixed(1)}" stroke="#94a3b8" stroke-width="1"/>
+    <text x="${pad.left - 6}" y="${pad.top + 8}" text-anchor="end" font-size="10.5" fill="#15803d">+${fmtInt(maxAbs)}</text>
+    <text x="${pad.left - 6}" y="${yZero + 4}" text-anchor="end" font-size="10.5" fill="#6e6e73">0</text>
+    <text x="${pad.left - 6}" y="${H - pad.bottom}" text-anchor="end" font-size="10.5" fill="#dc2626">-${fmtInt(maxAbs)}</text>
+    <text x="${W - pad.right + 6}" y="${pad.top + 8}" text-anchor="start" font-size="10.5" fill="#0066cc">${cumMax >= 0 ? "+" : ""}${fmtInt(cumMax)}</text>
+    <text x="${W - pad.right + 6}" y="${H - pad.bottom}" text-anchor="start" font-size="10.5" fill="#0066cc">${cumMin >= 0 ? "+" : ""}${fmtInt(cumMin)}</text>
+    ${bars}
+    <path d="${linePath}" fill="none" stroke="#0066cc" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${xLabels}
+  </svg>`;
+}
+
+export function chipAdoptionChartSvg({ globalWeeks, userChips = [] }) {
+  const keys = Object.keys(globalWeeks ?? {}).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  const rows = keys.map((gw) => {
+    const info = globalWeeks[gw];
+    const ranked = Number(info?.ranked_count) || 0;
+    const plays = Array.isArray(info?.chip_plays) ? info.chip_plays : [];
+    const byChip = {};
+    let total = 0;
+    for (const p of plays) {
+      const pct = ranked > 0 ? (Number(p.num_played) / ranked) * 100 : 0;
+      byChip[p.chip_name] = pct;
+      total += pct;
+    }
+    return { gw, byChip, total };
+  }).filter((r) => r.total > 0);
+  if (!rows.length) return `<p class="muted">No global chip adoption data yet.</p>`;
+
+  const W = 720;
+  const H = 170;
+  const pad = { top: 22, right: 16, bottom: 28, left: 42 };
+  const innerW = W - pad.left - pad.right;
+  const innerH = H - pad.top - pad.bottom;
+  const maxPct = Math.max(5, ...rows.map((r) => r.total));
+  const barStep = innerW / rows.length;
+  const barW = Math.max(5, Math.min(28, barStep * 0.65));
+  const userByGw = new Map(userChips.map((c) => [c.event, normalizeChip(c.name)]));
+  const chipOrder = ["bboost", "3xc", "wildcard", "freehit"];
+
+  const cols = rows.map((r, i) => {
+    const cx = pad.left + i * barStep + barStep / 2;
+    let yCursor = pad.top + innerH;
+    const segs = chipOrder.map((name) => {
+      const pct = r.byChip[name] || 0;
+      if (pct <= 0) return "";
+      const h = (pct / (maxPct * 1.1)) * innerH;
+      yCursor -= h;
+      const meta = CHIP_META[name];
+      return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${meta.color}"><title>GW${r.gw} ${meta.label}: ${pct.toFixed(1)}%</title></rect>`;
+    }).join("");
+    const userCode = userByGw.get(r.gw);
+    const marker = userCode
+      ? `<line x1="${cx.toFixed(1)}" y1="${pad.top}" x2="${cx.toFixed(1)}" y2="${pad.top + innerH}" stroke="#1d1d1f" stroke-width="1.5" stroke-dasharray="3 2"/><text x="${cx.toFixed(1)}" y="${pad.top - 5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d1d1f">${userCode}</text>`
+      : "";
+    return `${segs}${marker}`;
+  }).join("");
+
+  const step = Math.max(1, Math.ceil(rows.length / 10));
+  const xLabels = rows.map((r, i) => {
+    if (i % step !== 0 && i !== rows.length - 1) return "";
+    const cx = pad.left + i * barStep + barStep / 2;
+    return `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6e6e73">GW${r.gw}</text>`;
+  }).join("");
+
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Global chip adoption percentage by Gameweek">
+    <text x="${pad.left - 6}" y="${pad.top + 8}" text-anchor="end" font-size="10.5" fill="#6e6e73">${maxPct.toFixed(0)}%</text>
+    <text x="${pad.left - 6}" y="${pad.top + innerH}" text-anchor="end" font-size="10.5" fill="#6e6e73">0%</text>
+    <line x1="${pad.left}" y1="${pad.top + innerH}" x2="${W - pad.right}" y2="${pad.top + innerH}" stroke="#d5e1da" stroke-width="1"/>
+    ${cols}${xLabels}
+  </svg>`;
+}
+
+export function explorerScatterSvg({ players, xKey = "price", yKey = "perGameweek", dreamPlayers = new Set(), watchlist = [] }) {
+  const pts = (players ?? []).filter((p) => Number.isFinite(p[xKey]) && Number.isFinite(p[yKey]));
+  if (!pts.length) return `<p class="muted">No matching players to plot.</p>`;
+
+  const W = 760;
+  const H = 320;
+  const pad = { top: 20, right: 20, bottom: 40, left: 54 };
+  const innerW = W - pad.left - pad.right;
+  const innerH = H - pad.top - pad.bottom;
+
+  const xs = pts.map((p) => p[xKey]);
+  const ys = pts.map((p) => p[yKey]);
+  const xMin = Math.min(...xs);
+  const xMax = Math.max(...xs);
+  const yMin = Math.min(0, ...ys);
+  const yMax = Math.max(...ys);
+  const xSpan = Math.max(0.5, xMax - xMin);
+  const ySpan = Math.max(0.5, yMax - yMin);
+
+  const sx = (v) => pad.left + ((v - xMin) / xSpan) * innerW;
+  const sy = (v) => pad.top + innerH - ((v - yMin) / ySpan) * innerH;
+  const mx = sx(median(xs));
+  const my = sy(median(ys));
+  const watchSet = new Set(watchlist);
+
+  const yTicks = niceTicks(yMin, yMax, 4);
+  const xTicks = niceTicks(xMin, xMax, 5);
+  const grid = [
+    ...yTicks.map((t) => `<line x1="${pad.left}" y1="${sy(t).toFixed(1)}" x2="${W - pad.right}" y2="${sy(t).toFixed(1)}" stroke="#eef2f6" stroke-width="1"/><text x="${pad.left - 8}" y="${(sy(t) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#6e6e73">${t.toFixed(1)}</text>`),
+    ...xTicks.map((t) => `<text x="${sx(t).toFixed(1)}" y="${H - 20}" text-anchor="middle" font-size="11" fill="#6e6e73">${xKey === "price" ? `£${t.toFixed(1)}m` : `${t.toFixed(0)}%`}</text>`),
+  ].join("");
+
+  const dots = pts.slice(0, 250).map((p) => {
+    const cx = sx(p[xKey]);
+    const cy = sy(p[yKey]);
+    const r = 4 + Math.min(90, Math.max(0, Number(p.minutes) || 0)) / 90 * 7;
+    const fill = POS_COLORS[p.pos] || "#64748b";
+    const isDream = dreamPlayers.has(p.id);
+    const isWatch = watchSet.has(p.id);
+    const stroke = isDream ? "#1d1d1f" : isWatch ? "#0f766e" : "#ffffff";
+    const sw = isDream || isWatch ? 2.2 : 1;
+    const tip = `${p.name} (${p.team} ${POS_LABELS[p.pos] || p.pos}) · £${fmt(p.price)}m · Own ${fmt(p.ownership_pct)}% · ${fmt(p[yKey], 2)} ${yKey === "rate" ? "xP/90" : "xP/GW"} · ${fmt(p.minutes)} xMins${isDream ? " · Dream" : ""}${isWatch ? " · Watchlist" : ""}`;
+    return `<circle class="scatter-dot" data-player="${p.id}" tabindex="0" role="button" aria-label="${esc(tip)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${fill}" fill-opacity="0.72" stroke="${stroke}" stroke-width="${sw}"><title>${esc(tip)}</title></circle>`;
+  }).join("");
+
+  const quadLabel = xKey === "price" ? "High value" : "Differential";
+  const xLabel = xKey === "price" ? "Price (£m)" : "Ownership (%)";
+  const yLabel = yKey === "rate" ? "xP / 90" : "xP / GW";
+
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${yLabel} vs ${xLabel} scatter plot`)}">
+    ${grid}
+    <line x1="${mx.toFixed(1)}" y1="${pad.top}" x2="${mx.toFixed(1)}" y2="${pad.top + innerH}" stroke="#94a3b8" stroke-dasharray="4 4"/>
+    <line x1="${pad.left}" y1="${my.toFixed(1)}" x2="${W - pad.right}" y2="${my.toFixed(1)}" stroke="#94a3b8" stroke-dasharray="4 4"/>
+    <text x="${pad.left + 8}" y="${pad.top + 14}" font-size="10.5" font-weight="600" fill="#15803d">${esc(quadLabel)}</text>
+    <text x="${W / 2}" y="${H - 3}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569">${esc(xLabel)}</text>
+    <text x="14" y="${H / 2}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569" transform="rotate(-90 14 ${H / 2})">${esc(yLabel)}</text>
+    ${dots}
+  </svg>`;
+}
+
+export function componentStackHtml(entries) {
+  const positives = entries.filter((e) => e.key !== "xp_conceded" && Number.isFinite(e.value) && e.value > 0);
+  const conceded = entries.find((e) => e.key === "xp_conceded");
+  const totalPos = positives.reduce((sum, e) => sum + e.value, 0);
+  if (totalPos <= 0) return `<p class="muted">No positive component projections in this horizon.</p>`;
+
+  const segments = positives.map((e) => {
+    const pct = (e.value / totalPos) * 100;
+    const color = COMP_COLORS[e.key] || "#64748b";
+    return `<span class="comp-seg" style="width:${pct.toFixed(2)}%;background:${color}" title="${esc(e.label)}: ${e.value.toFixed(2)} xP (${pct.toFixed(0)}%)"></span>`;
+  }).join("");
+  const legend = positives.map((e) => {
+    const pct = (e.value / totalPos) * 100;
+    const color = COMP_COLORS[e.key] || "#64748b";
+    return `<span class="comp-chip"><i style="background:${color}"></i>${esc(e.label)} <b>${e.value.toFixed(2)}</b> <small>(${pct.toFixed(0)}%)</small></span>`;
+  }).join("");
+  const negPill = conceded && Number.isFinite(conceded.value) && conceded.value < 0
+    ? `<span class="comp-chip comp-neg">Conceded <b>${conceded.value.toFixed(2)}</b></span>` : "";
+  const aria = positives.slice(0, 3).map((e) => `${e.label} ${((e.value / totalPos) * 100).toFixed(0)}%`).join(", ");
+
+  return `<div class="comp-bar" role="img" aria-label="${esc(`xP breakdown: ${aria}`)}">${segments}</div><div class="comp-legend">${legend}${negPill}</div>`;
+}
+
+export function gwProjectionBarsSvg(gwRows) {
+  if (!gwRows?.length) return `<p class="muted">No fixture projections in this horizon.</p>`;
+  const W = 560;
+  const H = 130;
+  const pad = { top: 20, right: 12, bottom: 30, left: 12 };
+  const innerW = W - pad.left - pad.right;
+  const innerH = H - pad.top - pad.bottom;
+  const maxXp = Math.max(1, ...gwRows.map((r) => Math.max(0, Number(r.xp) || 0)));
+  const step = innerW / gwRows.length;
+  const barW = Math.max(12, Math.min(44, step * 0.68));
+  const fillFor = (cls) => (cls === "fdr-easy" ? "#15803d" : cls === "fdr-hard" ? "#dc2626" : "#64748b");
+
+  const bars = gwRows.map((r, i) => {
+    const cx = pad.left + i * step + step / 2;
+    const val = Math.max(0, Number(r.xp) || 0);
+    const h = (val / (maxXp * 1.15)) * innerH;
+    const y = pad.top + innerH - h;
+    const tier = fdrTier(r.difficulty);
+    const opp = String(r.fixture || "—").split(" ")[0];
+    return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${fillFor(tier.cls)}" fill-opacity="0.82"><title>GW${r.gw} ${esc(r.fixture || "—")}: ${fmt(r.xp, 2)} xP (FDR ${tier.label})</title></rect>`
+      + `<text x="${cx.toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#1d1d1f">${fmt(r.xp, 1)}</text>`
+      + `<text x="${cx.toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="10" fill="#475569">GW${r.gw}</text>`
+      + `<text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9" fill="#6e6e73">${esc(opp)}</text>`;
+  }).join("");
+
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gameweek expected points bars">${bars}</svg>`;
+}
+
+export function bulletBarHtml(actual, expected, label) {
+  const a = Number.isFinite(actual) ? actual : 0;
+  const e = Number.isFinite(expected) ? expected : 0;
+  const max = Math.max(1, a, e);
+  const delta = a - e;
+  return `<div class="bullet-row">
+    <div class="bullet-head"><span>${esc(label)}</span><span><b>${a}</b> vs ${e.toFixed(2)} <small class="${delta >= 0 ? "pos-text" : "neg-text"}">(${delta >= 0 ? "+" : ""}${delta.toFixed(2)})</small></span></div>
+    <div class="bullet-track">
+      <div class="bullet-expected" style="width:${((e / max) * 100).toFixed(1)}%"></div>
+      <div class="bullet-actual" style="width:${((a / max) * 100).toFixed(1)}%"></div>
+    </div>
+  </div>`;
+}

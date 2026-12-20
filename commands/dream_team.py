@@ -106,17 +106,35 @@ def execute_dream_team(
     best_sol = solutions[0] if isinstance(solutions, list) and solutions else {}
     picks = best_sol.get("picks")
     player_ids: list[int] = []
+    lineup_ids: list[int] = []
+    bench_ids: list[int] = []
+    captain_id: int | None = None
+    vice_captain_id: int | None = None
     leftover_m: float | None = None
+    total_xp: float | None = None
     if isinstance(picks, pd.DataFrame) and not picks.empty:
         week1 = picks[(picks["week"] == int(target_gw)) & (picks["squad"] == 1)]
         if week1.empty:
             week1 = picks[picks["squad"] == 1]
         player_ids = [int(i) for i in week1["id"].tolist()]
+        if "lineup" in week1.columns:
+            lineup_ids = [int(i) for i in week1[week1["lineup"] == 1]["id"].tolist()]
+        if "bench" in week1.columns:
+            bench_ids = [int(i) for i in week1[week1["bench"] >= 1].sort_values("bench")["id"].tolist()]
+        if "captain" in week1.columns:
+            captains = week1[week1["captain"] == 1]["id"].tolist()
+            captain_id = int(captains[0]) if captains else None
+        if "vicecaptain" in week1.columns:
+            vices = week1[week1["vicecaptain"] == 1]["id"].tolist()
+            vice_captain_id = int(vices[0]) if vices else None
+    raw_total_xp = best_sol.get("total_xp")
+    if raw_total_xp is not None:
+        total_xp = round(float(raw_total_xp), 2)
     stats = best_sol.get("statistics") or {}
     leftover = (stats.get(int(target_gw)) or stats.get(target_gw) or {}).get("itb")
     if leftover is not None:
         leftover_m = round(float(leftover), 1)
-    return {
+    result: dict[str, Any] = {
         "player_ids": player_ids,
         "budget": budget,
         "leftover": leftover_m,
@@ -124,4 +142,15 @@ def execute_dream_team(
         "horizon_start": int(target_gw),
         "horizon": horizon,
     }
+    if lineup_ids:
+        result["lineup_ids"] = lineup_ids
+    if bench_ids:
+        result["bench_ids"] = bench_ids
+    if captain_id is not None:
+        result["captain_id"] = captain_id
+    if vice_captain_id is not None:
+        result["vice_captain_id"] = vice_captain_id
+    if total_xp is not None:
+        result["total_xp"] = total_xp
+    return result
 

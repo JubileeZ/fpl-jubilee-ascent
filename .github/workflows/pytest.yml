@@ -21,7 +21,7 @@ jobs:
         timeout-minutes: 5
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync python tests/check_docs.py
-      - run: node --test tests/test_fpl_site_worker.mjs
+      - run: node --test tests/test_fpl_site_worker.mjs tests/test_fpl_site_charts.mjs
       - run: >-
           uv run --no-sync pytest -n 4 --dist worksteal --durations=20
           --ignore=tests/test_produce_validation_evidence.py
