@@ -5,7 +5,6 @@ import {
   chipAdoptionChartSvg,
   componentStackHtml,
   deltaComboChartSvg,
-  explorerScatterSvg,
   fdrTier,
   gwProjectionBarsSvg,
   normalizeChip,
@@ -13,6 +12,7 @@ import {
   trajectoryChartSvg,
   xpHeatClass,
 } from "../dashboard_site/public/charts.js";
+import { chartPlayers, playersAtPoint, projectionScene } from "../dashboard_site/public/scatter3d.js";
 
 test("fdrTier, xpHeatClass, and normalizeChip map thresholds accurately", () => {
   assert.deepEqual(fdrTier(2), { label: "2", cls: "fdr-easy" });
@@ -43,6 +43,24 @@ function makeSquad() {
     mk(13, "F", 9.0, 6.8), mk(14, "F", 7.5, 6.1), mk(15, "F", 4.5, 2.5),
   ];
 }
+
+test("3D chart keeps eligible players identifiable, including identical coordinates and zero ownership", () => {
+  const shared = { name: "Smith", price: 4.5, ownership_pct: 0, perGameweek: 3, rate: 4, minutes_played: 100 };
+  const players = Array.from({ length: 251 }, (_, index) => ({ id: 1 + index, ...shared, team: "ARS" }));
+  players[250].team = "MCI";
+  players.push({ ...shared, id: 252, minutes_played: 0 }, { ...shared, id: 253, rate: null });
+  const { plotted, unavailable } = chartPlayers(players, "rate", false);
+  assert.equal(unavailable, 1);
+  assert.equal(plotted.length, 251);
+  assert.equal(chartPlayers(players, "rate", true).plotted.length, 252);
+  const initial = projectionScene(plotted, "rate");
+  const zoomed = projectionScene(plotted.toReversed(), "rate", { yaw: 0.62, pitch: 0.30, zoom: 2 });
+  const [center] = zoomed.points;
+  assert.notEqual(center.x, initial.points[0].x);
+  const ids = playersAtPoint(zoomed.points, center.x, center.y, 1).map((p) => p.id);
+  assert.equal(ids.length, 251);
+  assert.equal(ids[250], 251);
+});
 
 test("pickStartingXI picks best legal formation and honors saved MILP picks", () => {
   const squad = makeSquad();
@@ -97,19 +115,6 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
   });
   assert.match(adopt, /Global chip adoption/);
   assert.match(adopt, />BB</);
-
-  const scatter = explorerScatterSvg({
-    players: [
-      { id: 1, name: "Salah", pos: "M", team: "LIV", price: 13.0, ownership_pct: 40, perGameweek: 7.5, rate: 8.1, minutes: 88 },
-      { id: 2, name: "Palmer", pos: "M", team: "CHE", price: 11.0, ownership_pct: 30, perGameweek: 6.8, rate: 7.4, minutes: 85 },
-    ],
-    xKey: "price",
-    yKey: "perGameweek",
-    dreamPlayers: new Set([1]),
-    watchlist: [2],
-  });
-  assert.match(scatter, /data-player="1"/);
-  assert.match(scatter, /High value/);
 
   const stack = componentStackHtml([
     { key: "xp_minutes", label: "Appearance", value: 2.0 },

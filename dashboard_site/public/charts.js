@@ -9,8 +9,6 @@ const CHIP_META = {
   "3xc": { code: "TC", label: "Triple Captain", color: "#d97706" },
 };
 
-const POS_COLORS = { G: "#d97706", D: "#15803d", M: "#0066cc", F: "#dc2626" };
-const POS_LABELS = { G: "GKP", D: "DEF", M: "MID", F: "FWD" };
 const RIVAL_COLORS = ["#5856d6", "#15803d", "#d97706"];
 
 const COMP_COLORS = {
@@ -172,13 +170,6 @@ function formatAxisVal(value, metric) {
     if (value >= 1e3) return `${Math.round(value / 1e3)}k`;
   }
   return fmtInt(value);
-}
-
-function median(values) {
-  if (!values.length) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 export function trajectoryChartSvg({ weeks, series, metric = "rank", logScale = false, chips = [] }) {
@@ -392,66 +383,6 @@ export function chipAdoptionChartSvg({ globalWeeks, userChips = [] }) {
   </svg>`;
 }
 
-export function explorerScatterSvg({ players, xKey = "price", yKey = "perGameweek", dreamPlayers = new Set(), watchlist = [] }) {
-  const pts = (players ?? []).filter((p) => Number.isFinite(p[xKey]) && Number.isFinite(p[yKey]));
-  if (!pts.length) return `<p class="muted">No matching players to plot.</p>`;
-
-  const W = 760;
-  const H = 320;
-  const pad = { top: 20, right: 20, bottom: 40, left: 54 };
-  const innerW = W - pad.left - pad.right;
-  const innerH = H - pad.top - pad.bottom;
-
-  const xs = pts.map((p) => p[xKey]);
-  const ys = pts.map((p) => p[yKey]);
-  const xMin = Math.min(...xs);
-  const xMax = Math.max(...xs);
-  const yMin = Math.min(0, ...ys);
-  const yMax = Math.max(...ys);
-  const xSpan = Math.max(0.5, xMax - xMin);
-  const ySpan = Math.max(0.5, yMax - yMin);
-
-  const sx = (v) => pad.left + ((v - xMin) / xSpan) * innerW;
-  const sy = (v) => pad.top + innerH - ((v - yMin) / ySpan) * innerH;
-  const mx = sx(median(xs));
-  const my = sy(median(ys));
-  const watchSet = new Set(watchlist);
-
-  const yTicks = niceTicks(yMin, yMax, 4);
-  const xTicks = niceTicks(xMin, xMax, 5);
-  const grid = [
-    ...yTicks.map((t) => `<line x1="${pad.left}" y1="${sy(t).toFixed(1)}" x2="${W - pad.right}" y2="${sy(t).toFixed(1)}" stroke="#eef2f6" stroke-width="1"/><text x="${pad.left - 8}" y="${(sy(t) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#6e6e73">${t.toFixed(1)}</text>`),
-    ...xTicks.map((t) => `<text x="${sx(t).toFixed(1)}" y="${H - 20}" text-anchor="middle" font-size="11" fill="#6e6e73">${xKey === "price" ? `£${t.toFixed(1)}m` : `${t.toFixed(0)}%`}</text>`),
-  ].join("");
-
-  const dots = pts.slice(0, 250).map((p) => {
-    const cx = sx(p[xKey]);
-    const cy = sy(p[yKey]);
-    const r = 4 + Math.min(90, Math.max(0, Number(p.minutes) || 0)) / 90 * 7;
-    const fill = POS_COLORS[p.pos] || "#64748b";
-    const isDream = dreamPlayers.has(p.id);
-    const isWatch = watchSet.has(p.id);
-    const stroke = isDream ? "#1d1d1f" : isWatch ? "#0f766e" : "#ffffff";
-    const sw = isDream || isWatch ? 2.2 : 1;
-    const tip = `${p.name} (${p.team} ${POS_LABELS[p.pos] || p.pos}) · £${fmt(p.price)}m · Own ${fmt(p.ownership_pct)}% · ${fmt(p[yKey], 2)} ${yKey === "rate" ? "xP/90" : "xP/GW"} · ${fmt(p.minutes)} xMins${isDream ? " · Dream" : ""}${isWatch ? " · Watchlist" : ""}`;
-    return `<circle class="scatter-dot" data-player="${p.id}" tabindex="0" role="button" aria-label="${esc(tip)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${fill}" fill-opacity="0.72" stroke="${stroke}" stroke-width="${sw}"><title>${esc(tip)}</title></circle>`;
-  }).join("");
-
-  const quadLabel = xKey === "price" ? "High value" : "Differential";
-  const xLabel = xKey === "price" ? "Price (£m)" : "Ownership (%)";
-  const yLabel = yKey === "rate" ? "xP / 90" : "xP / GW";
-
-  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${yLabel} vs ${xLabel} scatter plot`)}">
-    ${grid}
-    <line x1="${mx.toFixed(1)}" y1="${pad.top}" x2="${mx.toFixed(1)}" y2="${pad.top + innerH}" stroke="#94a3b8" stroke-dasharray="4 4"/>
-    <line x1="${pad.left}" y1="${my.toFixed(1)}" x2="${W - pad.right}" y2="${my.toFixed(1)}" stroke="#94a3b8" stroke-dasharray="4 4"/>
-    <text x="${pad.left + 8}" y="${pad.top + 14}" font-size="10.5" font-weight="600" fill="#15803d">${esc(quadLabel)}</text>
-    <text x="${W / 2}" y="${H - 3}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569">${esc(xLabel)}</text>
-    <text x="14" y="${H / 2}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569" transform="rotate(-90 14 ${H / 2})">${esc(yLabel)}</text>
-    ${dots}
-  </svg>`;
-}
-
 export function componentStackHtml(entries) {
   const positives = entries.filter((e) => e.key !== "xp_conceded" && Number.isFinite(e.value) && e.value > 0);
   const conceded = entries.find((e) => e.key === "xp_conceded");
@@ -472,7 +403,7 @@ export function componentStackHtml(entries) {
     ? `<span class="comp-chip comp-neg">Conceded <b>${conceded.value.toFixed(2)}</b></span>` : "";
   const aria = positives.slice(0, 3).map((e) => `${e.label} ${((e.value / totalPos) * 100).toFixed(0)}%`).join(", ");
 
-  return `<div class="comp-bar" role="img" aria-label="${esc(`xP breakdown: ${aria}`)}">${segments}</div><div class="comp-legend">${legend}${negPill}</div>`;
+  return `<div class="comp-bar" role="img" aria-label="${esc(`Share of positive xP: ${aria}`)}">${segments}</div><div class="comp-legend">${legend}${negPill}</div>`;
 }
 
 export function gwProjectionBarsSvg(gwRows) {
@@ -504,8 +435,11 @@ export function gwProjectionBarsSvg(gwRows) {
 }
 
 export function bulletBarHtml(actual, expected, label) {
-  const a = Number.isFinite(actual) ? actual : 0;
-  const e = Number.isFinite(expected) ? expected : 0;
+  if (!Number.isFinite(actual) || !Number.isFinite(expected)) {
+    return `<div class="bullet-head"><span>${esc(label)}</span><span><b>${fmt(actual, 0)}</b> vs ${fmt(expected, 2)}</span></div>`;
+  }
+  const a = actual;
+  const e = expected;
   const max = Math.max(1, a, e);
   const delta = a - e;
   return `<div class="bullet-row">
