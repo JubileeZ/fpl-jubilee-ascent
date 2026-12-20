@@ -1,13 +1,12 @@
 ---
-description: Record progress via ROADMAP / current-state / opt-in Work Packets; compact or archive tracking docs. Use when finishing work, advancing phases, trimming bloated ROADMAP/current-state/CONTEXT, or deciding docs/archive/ moves.
+description: Close out shipped PRs/tasks, record progress across ROADMAP.md / docs/agents/current-state.md / opt-in Work Packets, compact bloated tracking docs, or audit doc drift.
 alwaysApply: false
 ---
 
 # Progress updates
 
-Follow `docs/agents/progress.md` (not always-on — load when recording progress or compacting).
+Follow `docs/agents/progress.md` (not always-on — load on closeout, phase advance, or doc bloat). Ground truth = git + disk, not chat.
 
-- Update the correct layer: ROADMAP → current-state (plus opt-in Work Packet for handoffs).
-- Compaction in place: Active-Phase Compaction; current-state = current truth; CONTEXT = glossary only.
-- Archive under `docs/archive/<kebab-slug>/` (or single `.md`) per when-to-archive; leave live pointer.
-- Never archive live `CONTEXT.md` / `CONTEXT-MAP.md`; never relocate ADRs from `docs/adr/`.
+- Start from `git diff --name-only` + `git status --short`; map each behavior/contract change to its single owner doc (`ROADMAP.md`, `docs/agents/current-state.md`, opt-in Work Packet). Pure refactor/test-only: no doc entry.
+- Compact in place or archive under `docs/archive/` when nearing budget; leave 1-line pointer. Never archive live `CONTEXT.md` / `CONTEXT-MAP.md`; never relocate `docs/adr/`.
+- Delete scratch/temp dirs, finished Work Packets, `implementation_plan.md`, `walkthrough.md`; verify `bash tests/verify.sh` exits `0`.
