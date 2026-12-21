@@ -125,8 +125,8 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
     weeks: [{ gw: 1, delta: 12, cumDelta: 12 }, { gw: 2, delta: -6, cumDelta: 6 }],
     chips: [{ event: 1, name: "bboost" }],
   });
-  assert.match(delta, /#15803d/);
-  assert.match(delta, /#dc2626/);
+  assert.match(delta, /#60e5b2/);
+  assert.match(delta, /#ff8078/);
   assert.match(delta, />BB</);
 
   const adopt = chipAdoptionChartSvg({

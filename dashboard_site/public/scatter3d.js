@@ -1,6 +1,6 @@
 const WIDTH = 760;
 const HEIGHT = 430;
-const COLORS = { G: "#b45309", D: "#15803d", M: "#0066cc", F: "#dc2626" };
+const COLORS = { G: "#ffba65", D: "#60e5b2", M: "#68b6ff", F: "#ff8078" };
 const POSITIONS = { G: "GKP", D: "DEF", M: "MID", F: "FWD" };
 const MIN_ZOOM = 0.65;
 const MAX_ZOOM = 4.0;
@@ -188,8 +188,8 @@ export function sceneSvg(scene, yKey, selected, dreamRoles, watchlist, focus = f
       const radius = dotRadius(player, zoom);
       const title = [playerName(player), playerValues(player, yKey, resolvedYLabel), role].filter(Boolean).join(" · ");
       return { role, markup: `<g opacity="${focus && !role && player.id !== selected ? .18 : 1}">
-      <circle data-point="${player.id}" cx="${x}" cy="${y}" r="${radius}" fill="${COLORS[player.pos] || "#64748b"}"
-        stroke="${watched.has(player.id) ? "#0e766e" : "#fff"}" stroke-width="1.25"><title>${escape(title)}</title></circle>
+      <circle data-point="${player.id}" cx="${x}" cy="${y}" r="${radius}" fill="${COLORS[player.pos] || "#ababb3"}"
+        stroke="${watched.has(player.id) ? "#64ddd9" : "#29292d"}" stroke-width="1.25"><title>${escape(title)}</title></circle>
       ${role ? `<circle cx="${x}" cy="${y}" r="${radius + 2.5}" class="dream-outline" data-dream-role="${role}" aria-hidden="true"/>` : ""}
     </g>` };
     }).sort((a, b) => Number(Boolean(a.role)) - Number(Boolean(b.role))).map(({ markup }) => markup).join("");
