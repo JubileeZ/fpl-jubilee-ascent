@@ -31,19 +31,18 @@ async function snapshotMeta(bucket) {
 async function preferences(request, bucket, key) {
   if (request.method === "GET") {
     const record = await bucket.get(key);
-    return json(record ? await record.json() : { entryId: null, watchlist: [] });
+    const { watchlist = [] } = record ? await record.json() : {};
+    return json({ watchlist });
   }
   const change = await request.json().catch(() => null);
-  if (!change || !(change.entryId === null || validId(change.entryId) ||
-    (validId(change.playerId) && typeof change.watched === "boolean"))) {
+  if (!change || !validId(change.playerId) || typeof change.watched !== "boolean") {
     return json({ error: "Invalid preference update." }, 400);
   }
   for (let attempt = 0; attempt < 5; attempt++) {
     const record = await bucket.get(key);
-    const state = record ? await record.json() : { entryId: null, watchlist: [] };
-    if (Object.hasOwn(change, "entryId")) {
-      state.entryId = change.entryId;
-    } else if (!change.watched) {
+    const { watchlist = [] } = record ? await record.json() : {};
+    const state = { watchlist };
+    if (!change.watched) {
       state.watchlist = state.watchlist.filter((id) => id !== change.playerId);
     } else if (!state.watchlist.includes(change.playerId)) {
       if (state.watchlist.length >= watchLimit) return json({ error: "Your Watchlist is full." }, 409);
@@ -217,7 +216,11 @@ export default {
     if (pathname === "/projections.json") {
       if (method === "POST") return json({ error: "Projection snapshots are updated by GitHub Actions." }, 405);
       const updated = await env.BUCKET.get(snapshotKey);
-      if (updated) return new Response(updated.body, { headers: { "Content-Type": mime.json, "Cache-Control": "private, no-store" } });
+      if (updated) return new Response(updated.body, { headers: {
+        "Content-Type": mime.json,
+        "Cache-Control": "private, no-store",
+        "Last-Modified": updated.uploaded.toUTCString(),
+      } });
     }
     if (method !== "GET") return json({ error: "Unknown action." }, 404);
     const entry = pathname.match(/^\/api\/entry\/([1-9]\d{0,9})(\/history)?$/);
