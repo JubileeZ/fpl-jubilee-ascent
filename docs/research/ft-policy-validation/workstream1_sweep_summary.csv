@@ -1,0 +1,7 @@
+config_id,terminal_ft_discount_mode,gk_transfer_friction,n_trajectories,n_gws_total,mean_traj_net_pts,sum_net_pts,total_gk_transfers,total_gk_transfers_nonchip,total_transfers_nonchip,total_paid_hits,min_gw_score,p10_gw_score,cert_rate,mean_wall_s_per_solved_gw
+horizon_gk0p0,horizon,0.0,6,228,2302.167,13813.0,49,15,242,29,17.0,36.0,0.6216,36.413
+horizon_gk1p5,horizon,1.5,6,228,2284.5,13707.0,40,6,246,33,25.0,38.0,0.5766,36.187
+undiscounted_gk1p5,undiscounted,1.5,6,228,2281.0,13686.0,42,7,245,32,17.0,37.7,0.6982,34.389
+cap_5_gk0p0,cap_5,0.0,6,228,2280.667,13684.0,47,13,245,32,24.0,37.0,0.6396,35.901
+undiscounted_gk0p0,undiscounted,0.0,6,228,2277.333,13664.0,53,21,244,31,17.0,38.7,0.7207,33.09
+cap_5_gk1p5,cap_5,1.5,6,228,2271.833,13631.0,42,7,243,30,27.0,38.7,0.6532,35.961

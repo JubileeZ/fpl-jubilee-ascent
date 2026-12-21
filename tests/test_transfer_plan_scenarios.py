@@ -401,8 +401,45 @@ def test_objective_modifiers_require_strategic_opt_in(arm: str) -> None:
     assert options["ft_use_penalty"] == (0.15 if strategic else 0.0)
     assert options["ft_overflow_penalty"] == (0.5 if strategic else 0.0)
     assert (options.get("no_opposing_play") == "penalty") is strategic
-    assert options.get("gk_transfer_friction", 0.0) == 0.0
+    assert options.get("gk_transfer_friction", 0.0) == (2.0 if strategic else 0.0)
     assert options["hit_cost"] == 4.0
+
+
+def test_gk_transfer_friction_opt_in_is_unscaled_across_horizons(tmp_path: Path) -> None:
+    from solver.live_ft_policy import apply_live_scenario_arm, compute_live_scenarios_digest
+
+    for horizon in (5, 10):
+        strat = apply_live_scenario_arm(
+            {"horizon": horizon, "decay_base": 0.85},
+            ARM_STRATEGIC,
+            strategic_options={"gk_transfer_friction": 1.5},
+        )
+        assert strat["gk_transfer_friction"] == pytest.approx(1.5, abs=1e-9)
+        assert strat["strategic_options"]["gk_transfer_friction"] == pytest.approx(1.5, abs=1e-9)
+        assert strat["gk_waive_if_injured"] is True
+
+        unc = apply_live_scenario_arm(
+            {"horizon": horizon, "decay_base": 0.85},
+            ARM_UNCONSTRAINED,
+            strategic_options={"gk_transfer_friction": 1.5},
+        )
+        assert unc.get("gk_transfer_friction", 0.0) == 0.0
+
+    digest_kwargs = {
+        "processed_dir": tmp_path,
+        "target_gw": 17,
+        "horizon": 10,
+        "champion": "glm_def_l10_sup_k8",
+    }
+    d_base = compute_live_scenarios_digest(**digest_kwargs)
+    d_cap5 = compute_live_scenarios_digest(**digest_kwargs, ft_options={"terminal_ft_discount_mode": "cap_5"})
+    assert d_base != d_cap5
+    assert (
+        apply_live_scenario_arm({}, ARM_STRATEGIC, ft_options={"terminal_ft_discount_mode": "undiscounted"})[
+            "terminal_ft_discount_mode"
+        ]
+        == "undiscounted"
+    )
 
 
 def test_terminal_ft_comparison_can_preserve_historical_coefficients() -> None:

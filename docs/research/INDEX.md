@@ -4,6 +4,7 @@
 
 ## Active Topics (`docs/research/`)
 
+- **Goalkeeper Rare-Event & Save-Rate Shrinkage (`A2` `open` Bundle Pool; `A1` `inconclusive`; `0` `S-2` looks, `#397–#399`, 2026-12-21):** [Note](gk-rare-event-save-shrinkage/gk-rare-event-save-shrinkage.md) · [Summary CSV](gk-rare-event-save-shrinkage/s1_standalone_summary.csv) `sum_delta_blend50` · `points_mse_delta` · [Decision Diffs](gk-rare-event-save-shrinkage/s1_decision_diffs.csv)
 - **Broad Pool Shield dated injury continuity (2026-12-16)** — [Diagnostic](internal-minutes-baseline/continuity.md) · [Stage 1](internal-minutes-baseline/continuity_stage1.csv) · [Paired decisions](internal-minutes-baseline/continuity_paired.csv)
 
 - **FT Policy Validation — Phases 1–4B (`decision — policy G adopted across all arms and replay, ADR 0065`, `#329`/`#330`/`#332`/`#331`/`#333`, 2026-12-15):** [Phase 1](ft-policy-validation/phase1-objective-audit.md) · [Phase 2](ft-policy-validation/phase2-counterfactual-diagnostic.md) · [Phase 3](ft-policy-validation/phase3-sensitivity-grid.md) · [Phase 4](ft-policy-validation/phase4-rolling-backtest.md) · [Phase 4B Follow-Up](ft-policy-validation/phase4b-arm-followup.md) · [Verdicts CSV](ft-policy-validation/phase4_verdict_summary.csv) · [4B Verdicts CSV](ft-policy-validation/phase4b_followup_verdict_summary.csv) `verdict` · `mean_delta_pm_net` · [Episodes CSV](ft-policy-validation/phase4_episodes.csv) `C_wait_plus_G_burst`

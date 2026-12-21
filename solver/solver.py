@@ -22,7 +22,14 @@ import pandas as pd
 from projections.expected_gw_score import appearance_probability
 from solver.autosub_objective import expected_autosub_points, reference_bench_weights
 from solver.data_parser import read_data
-from solver.ft_policy import DEFAULT_FT_OPTIONS, FT_OBJECTIVE_MODES, cumulative_terminal_ft_values
+from solver.ft_policy import (
+    DEFAULT_FT_OPTIONS,
+    DEFAULT_TERMINAL_FT_DISCOUNT_MODE,
+    FT_OBJECTIVE_MODES,
+    TERMINAL_FT_DISCOUNT_MODES,
+    cumulative_terminal_ft_values,
+    terminal_ft_discount_weight,
+)
 from solver.planning import chip_set_for_gw
 from solver.scenarios import (
     BENCH_COVER_MODES,
@@ -159,6 +166,7 @@ def build_solver_certification_metadata(
 def _build_ft_objective_audit(
     *,
     ft_objective_mode: str,
+    terminal_ft_discount_mode: str,
     eff_gamma: float,
     gws: list[int],
     next_gw: int,
@@ -190,6 +198,7 @@ def _build_ft_objective_audit(
     )
     return {
         "ft_objective_mode": ft_objective_mode,
+        "terminal_ft_discount_mode": terminal_ft_discount_mode,
         "decay_base": eff_gamma,
         "horizon": len(gws),
         "next_gw": int(next_gw),
@@ -742,6 +751,13 @@ def solve_multi_period_fpl(data, options):
     ft_objective_mode = str(options.get("ft_objective_mode") or DEFAULT_FT_OPTIONS["ft_objective_mode"]).strip().lower()
     if ft_objective_mode not in FT_OBJECTIVE_MODES:
         raise ValueError(f"Invalid ft_objective_mode {ft_objective_mode!r}; expected one of {FT_OBJECTIVE_MODES}")
+    terminal_ft_discount_mode = str(
+        options.get("terminal_ft_discount_mode") or DEFAULT_TERMINAL_FT_DISCOUNT_MODE
+    ).strip().lower()
+    if terminal_ft_discount_mode not in TERMINAL_FT_DISCOUNT_MODES:
+        raise ValueError(
+            f"Invalid terminal_ft_discount_mode {terminal_ft_discount_mode!r}; expected one of {TERMINAL_FT_DISCOUNT_MODES}"
+        )
     itb_value = options.get("itb_value", 0.0)
     initial_ft = max(0, data.get("ft", 1))
     raw_ft_base = data.get("ft_base")
@@ -1730,7 +1746,13 @@ def solve_multi_period_fpl(data, options):
 
     eff_gamma = 1.0 if objective == "regular" else float(decay_base)
     if ft_objective_mode == "terminal_v2":
-        terminal_ft_weight = 0.0 if last_gw >= MAX_GAMEWEEK else pow(eff_gamma, len(gws))
+        terminal_ft_weight = terminal_ft_discount_weight(
+            eff_gamma,
+            len(gws),
+            terminal_ft_discount_mode,
+            last_gw=last_gw,
+            max_gw=MAX_GAMEWEEK,
+        )
         terminal_ft_raw_expr = sum_(term_ft_state_value[s] * fts_state[last_gw + 1, s] for s in ft_states)
         terminal_ft_expr = terminal_ft_weight * terminal_ft_raw_expr if terminal_ft_weight > 0.0 else 0
         gw_ft_gain = {
@@ -1768,7 +1790,14 @@ def solve_multi_period_fpl(data, options):
         )
         if ft_objective_mode != "terminal_v2":
             return weekly
-        term = pow(gamma_val, len(gws)) * terminal_ft_raw_expr if last_gw < MAX_GAMEWEEK else 0
+        term_w = terminal_ft_discount_weight(
+            gamma_val,
+            len(gws),
+            terminal_ft_discount_mode,
+            last_gw=last_gw,
+            max_gw=MAX_GAMEWEEK,
+        )
+        term = term_w * terminal_ft_raw_expr if term_w > 0.0 else 0
         return weekly + term - undiscounted_ft_use_pen
 
     objective_expr = _objective_sum(1.0 if objective == "regular" else float(decay_base))
@@ -2234,6 +2263,7 @@ def solve_multi_period_fpl(data, options):
             terminal_ft_raw_val = float(ft_state_value[terminal_ft_state])
         ft_objective_audit = _build_ft_objective_audit(
             ft_objective_mode=ft_objective_mode,
+            terminal_ft_discount_mode=terminal_ft_discount_mode,
             eff_gamma=eff_gamma,
             gws=gws,
             next_gw=next_gw,

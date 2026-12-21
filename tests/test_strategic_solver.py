@@ -1565,7 +1565,7 @@ def test_f3_cli_underscore_and_legacy_aliases_preserve_existing_live_settings() 
         assert opts["strategic_options"]["starter_xmins_penalty"] == 8.0
         assert opts["strategic_options"]["bench_cover_min"] == 13
         assert opts["strategic_options"]["hit_friction"] == pytest.approx(2.5 * opts["horizon_scale"], rel=1e-3)
-        assert opts["strategic_options"]["gk_transfer_friction"] == 0.0
+        assert opts["strategic_options"]["gk_transfer_friction"] == 2.0
 
     # 2. --scenarios CLI forwards underscore/legacy overrides + chips intact
     scenarios_payload = {

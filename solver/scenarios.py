@@ -174,7 +174,7 @@ def normalize_strategic_options(raw: Mapping[str, Any] | None) -> dict[str, Any]
             out[canon] = int(val)
         else:
             out[canon] = float(val)
-    out["gk_transfer_friction"] = 0.0
+    out["gk_transfer_friction"] = max(0.0, float(out["gk_transfer_friction"]))
     out["xmins_ramp_width"] = max(0.0, float(out["xmins_ramp_width"]))
     out["fh_bench_cover_penalty"] = max(0.0, float(out["fh_bench_cover_penalty"]))
     out["bench_cover_min"] = max(0, int(out["bench_cover_min"]))
@@ -197,6 +197,8 @@ def upgrade_legacy_strategic_options(raw: Mapping[str, Any] | None) -> dict[str,
             canonical.pop("starter_xmins_penalty")
         if "bench_cover_min" in canonical and int(canonical["bench_cover_min"]) == 12:
             canonical.pop("bench_cover_min")
+        if "gk_transfer_friction" in canonical and abs(float(canonical["gk_transfer_friction"]) - 1.5) <= 1e-9:
+            canonical.pop("gk_transfer_friction")
     return normalize_strategic_options(canonical)
 
 
@@ -257,7 +259,7 @@ def scenario_arm_overrides(
 
     strat_scaled = dict(strat)
     strat_scaled["hit_friction"] = scaled_hit_friction
-    strat_scaled["gk_transfer_friction"] = 0.0
+    strat_scaled["gk_transfer_friction"] = round(max(0.0, float(strat.get("gk_transfer_friction", 0.0))), 4)
     strat_scaled["spare_ft_hold_weight"] = resolved_hold_weight
     strat_scaled["ft_overflow_penalty"] = resolved_overflow_pen
 

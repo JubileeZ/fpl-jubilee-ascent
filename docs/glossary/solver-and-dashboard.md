@@ -126,8 +126,12 @@ Live vice-captain credit = captain Gameweek DNP probability × vice xP (twice on
 _Avoid_: xP, score, total_xp, research total_6gw_xp, Explorer Total column
 
 **Free Transfer Value**:
-Solver Objective credit for Free Transfer Bank at planning horizon end. Shared policy G across arms and replay. Zero after GW38. [ADR 0065](../adr/0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md). Serialized `solution.json` exposes `ft`, `ft_used`, and `ft_after`. Not part of Expected GW Score.
+Solver Objective credit for Free Transfer Bank at planning horizon end. Shared policy G across arms and replay; `terminal_ft_discount_mode` defaults to `horizon` (`decay_base ** H`), with opt-in `cap_5` and `undiscounted`. Zero after GW38. [ADR 0065](../adr/0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md). Serialized `solution.json` exposes `ft`, `ft_used`, and `ft_after`. Not part of Expected GW Score.
 _Avoid_: FT bank, rollover bonus, pre-transfer terminal double-count, treating Free Transfer Value as xP, crediting spare-FT hold bonus on live WC/FH weeks
+
+**GK Transfer Friction**:
+Unscaled Strategic-arm opt-in penalty (`gk_transfer_friction`, default `0.0`; documented opt-in `1.5`) deducted on non-Wildcard/Free-Hit goalkeeper buys. Waived on `next_gw` when max owned GK projected `xMins < 65.0` (`gk_waive_if_injured=True`). Always `0.0` on Unconstrained and No Hit. [ADR 0065](../adr/0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md).
+_Avoid_: horizon-scaled GK friction, taxing injured-GK swaps, penalizing GK transfers on Unconstrained or No Hit
 
 **Purchase Eligible**:
 Per-player boolean eligibility (`can_select=True` and `not removed`, fallback `status != "u"`) gating new buys (`native_strategic_solve` / `transfer_squad`) independently from season universe registration (`eligible_since`) and owned-squad hold/sell validity (`ReplayState` allows holding or selling owned `purchase_eligible=False` players).
