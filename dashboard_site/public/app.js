@@ -29,7 +29,8 @@ const number = (value, digits = 0) => Number.isFinite(value) ? value.toFixed(dig
 const integer = (value) => Number.isFinite(value) ? formatted.format(value) : "—";
 const percent = (value, digits = 1) => Number.isFinite(value) ? `${number(value, digits)}%` : "—";
 const signed = (value, digits = 0) => Number.isFinite(value) ? `${value >= 0 ? "+" : ""}${value.toFixed(digits)}` : "—";
-const stamp = (value) => value ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(value)) + " UTC" : "Unavailable";
+const timestamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const stamp = (value) => Number.isFinite(Date.parse(value)) ? timestamp.format(new Date(value)) + " UTC" : "Unavailable";
 const option = (value, label = value, selected = false) => `<option value="${escape(value)}"${selected ? " selected" : ""}>${escape(label)}</option>`;
 const tile = (label, value, sub = "") => `<div class="tile"><small>${escape(label)}</small><b>${value}</b>${sub ? `<span class="sub">${sub}</span>` : ""}</div>`;
 const empty = (message) => `<p class="muted">${escape(message)}</p>`;
@@ -51,12 +52,17 @@ const availFlag = (p) => {
   return `<span class="pill avail-${escape(p.status)}" title="${escape(p.news || statusLabel[p.status] || p.status)}">${escape((statusLabel[p.status] || p.status).slice(0, 3))}${pct}</span>`;
 };
 
-async function get(url, options) {
+async function request(url, options) {
   const result = await fetch(url, options);
   if (!result.ok) {
     const body = await result.json().catch(() => ({}));
     throw new Error(body.error || `Could not load the dashboard (HTTP ${result.status}).`);
   }
+  return result;
+}
+
+async function get(url, options) {
+  const result = await request(url, options);
   return result.headers.get("Content-Type")?.includes("application/json") ? result.json() : result.text();
 }
 
@@ -82,18 +88,17 @@ function buildChipInventoryHtml(chips, nextGameweek) {
   return `<div class="chip-inv">${renderSet("First half (GW1–19)", 1, 19)}${renderSet("Second half (GW20–38)", 20, 38)}</div>`;
 }
 
-async function mySeason(root) {
-  const prefs = await getPrefs();
+function mySeason(root) {
   root.innerHTML = `<h1>My Season</h1>
     <section class="card season-entry" aria-labelledby="team-id-heading">
       <h2 id="team-id-heading">Load your FPL team</h2>
       <form class="row">
         <label for="team-id">FPL Team ID<input id="team-id" required name="entry" maxlength="10" inputmode="numeric"
-          pattern="[1-9][0-9]{0,9}" value="${escape(prefs.entryId)}"></label>
+          pattern="[1-9][0-9]{0,9}" autocomplete="off"></label>
         <button class="primary" type="submit">Load My Season</button>
       </form>
       <p class="notice" role="status"></p>
-      <details class="team-id-guide" ${prefs.entryId ? "" : "open"}>
+      <details class="team-id-guide" open>
         <summary>Where do I find my Team ID?</summary>
         <ol>
           <li>Sign in to <a href="https://fantasy.premierleague.com/" target="_blank" rel="noopener noreferrer">Fantasy Premier League (opens in a new tab)</a> in a web browser.</li>
@@ -101,12 +106,12 @@ async function mySeason(root) {
           <li>Copy the number after <code>/entry/</code> in the address bar. In <code>/entry/1234567/event/16</code>, use <strong>1234567</strong>.</li>
         </ol>
       </details>
-      ${prefs.entryId ? "" : '<a class="browse-players" href="#explorer">Browse Player Explorer without a Team ID →</a>'}
+      <a class="browse-players" href="#explorer">Browse Player Explorer without a Team ID →</a>
     </section><div class="results"></div>`;
   const form = el("form", root);
   const results = el(".results", root);
 
-  async function loadEntry(id, save = false) {
+  async function loadEntry(id) {
     const button = el("button", form);
     const status = el(".notice", root);
     button.disabled = true;
@@ -117,7 +122,6 @@ async function mySeason(root) {
       const [profile, history, snapshot] = await Promise.all([
         get(`/api/entry/${id}`), get(`/api/entry/${id}/history`), get("/projections.json"),
       ]);
-      if (save) await savePrefs({ entryId: id });
       const weeks = history.current ?? [];
       const chips = history.chips ?? [];
       const chipByGw = new Map(chips.map((c) => [c.event, c.name]));
@@ -339,9 +343,8 @@ async function mySeason(root) {
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    void loadEntry(Number(new FormData(form).get("entry")), true);
+    void loadEntry(Number(new FormData(form).get("entry")));
   });
-  if (prefs.entryId) await loadEntry(prefs.entryId);
 }
 
 const components = {
@@ -386,7 +389,9 @@ function fixturePills(player, weeks, count = 4) {
 }
 
 async function explorer(root) {
-  const [data, prefs] = await Promise.all([get("/projections.json"), getPrefs()]);
+  const [snapshot, prefs] = await Promise.all([request("/projections.json"), getPrefs()]);
+  const data = await snapshot.json();
+  const published = snapshot.headers.get("Last-Modified");
   const { players, meta } = data;
   let watchlist = prefs.watchlist;
   let sort = "xp";
@@ -412,7 +417,7 @@ async function explorer(root) {
   const lookup = new Map(players.map((p) => [p.id, p]));
 
   root.innerHTML = `<h1>Player Explorer</h1>
-    <p class="muted">Champion ${escape(meta.default_model)} · Generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · Next deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""}</p>
+    <p class="muted">Champion ${escape(meta.default_model)} · Projections generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · FPL deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""}</p>
     <section class="card">
       <div class="row">
         <label>Search<input id="search" type="search" placeholder="Player or club"></label>
@@ -518,6 +523,7 @@ async function explorer(root) {
       <div id="dream-result"></div>
     </section>
     <details class="card"><summary>Projection snapshot</summary>
+      ${published ? `<p>Published to Site ${escape(stamp(published))}.</p>` : "<p>Bundled snapshot.</p>"}
       <p>FPL inputs updated ${escape(stamp(meta.inputs_updated_at))}.</p>
     </details>
     <dialog id="player-dialog"></dialog>`;
