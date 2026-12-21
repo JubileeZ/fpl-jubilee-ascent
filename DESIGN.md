@@ -1,5 +1,7 @@
 # FPL Jubilee Ascent Design
 
+> Historical design for retired local dashboard. [Current Site behavior](docs/product/chatgpt-sites-dashboard.md)
+
 Apple utility/configurator direction, replacing Antigravity styling. Reference: user-supplied `DESIGN-apple.md`; palette, typography, restrained controls adapted to weekly FPL planning. Canonical Streamlit dashboard: Transfer Planner, Explorer, Research, Model Methodology.
 
 ## Product and Scope

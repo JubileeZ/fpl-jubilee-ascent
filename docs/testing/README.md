@@ -25,7 +25,7 @@ Standards, commands, and verification protocols for FPL-Jubilee-Ascent.
 
 ### 1. Unit & Functional Tests (`tests/`)
 - **Location**: `tests/`
-- **Scope**: Core mathematical models, scoring matrices, feature transformers, projection contracts, MILP solver wrappers, and Streamlit components.
+- **Scope**: Core mathematical models, scoring matrices, feature transformers, projection contracts, MILP solver wrappers, and Site snapshot and UI behavior.
 - **Safety Invariant**: Test commands must **never** make real external HTTP requests to Premier League servers; all network communication must use HTTPX mocks or static fixtures.
 
 ### 2. Delivery Gate (`tests/verify.sh`)

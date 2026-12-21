@@ -1,9 +1,28 @@
+import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from commands.export_dashboard import build_dashboard_dataset
-from dashboard_site.export_snapshot import META_FIELDS, dream_team_horizons, projection_snapshot
+from dashboard_site.export_snapshot import META_FIELDS, dream_team_horizons, main, projection_snapshot
+
+
+def test_site_snapshot_bundles_research_and_methodology(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dataset = tmp_path / "dashboard_data.json"
+    meta = {"unfinished_gameweeks": [17], "planning_gw_ids": [17], "max_horizon": 1}
+    dataset.write_text(json.dumps({"meta": meta, "players": []}), encoding="utf-8")
+    snapshot = tmp_path / "snapshot"
+    monkeypatch.setattr("sys.argv", ["export_snapshot", str(dataset), str(snapshot)])
+
+    main()
+
+    methodology = json.loads((snapshot / "methodology.json").read_text(encoding="utf-8"))
+    assert methodology["champion"]
+    assert len(methodology["pipeline_layers"]) == 4
+    topics = json.loads((snapshot / "research.json").read_text(encoding="utf-8"))
+    topic = next(topic for topic in topics if topic["slug"] == "ml-adaptive-champion")
+    assert (snapshot / "research" / topic["slug"] / topic["file"]).read_text(encoding="utf-8")
 
 
 def test_default_horizon_stops_at_a_gap_but_single_weeks_remain_available() -> None:

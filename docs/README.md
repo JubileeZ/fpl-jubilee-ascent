@@ -23,15 +23,10 @@ Core data structures, official rules, and model registries.
 
 ## 3. Product & Dashboard Specifications
 
-User guides, operator manuals, and layout architecture for the unified Streamlit application.
-
-- **[Product Specifications Hub](product/README.md)**: Overview of all product documentation mapped by persona.
-- **[Manager User Manual](product/dashboard-usage.md)**: End-user guide to launching the dashboard, inspecting players, evaluating fixtures, and managing drafts.
-- **[Transfer Planner Guide](product/streamlit-transfer-planner.md)**: Specification for interactive transfer planning, chip triggering, and strategic variance controls.
-- **[Production Deployment Guide](product/streamlit-planner-deployment.md)**: Safe operator deployment, memory bounds, and credential isolation.
-- **[Single-Product Integration Spec](product/dashboard-planner-integration.md)**: Architecture integrating the Transfer Planner and Explorer in a unified process.
-- **[Responsive Layout Standards](product/dashboard-responsive-layout.md)**: Standards for pinned columns and 390px mobile viewport compliance.
-- **[Champion Adoption Implementation Spec](product/champion-adoption-implementation.md)**: Weekly Transfer Planner model selection, portable checkpoint evidence, and protected GitHub adoption lifecycle.
+- [Private Site guide](product/chatgpt-sites-dashboard.md) — dashboard, refresh, and publishing.
+- [Local Transfer Planner](../README.md#weekly-loop) — credentialed User Squad ingest and CLI solves.
+- [Product documentation index](product/README.md) — current and historical specifications.
+- [Champion adoption implementation](product/champion-adoption-implementation.md) — model selection, checkpoint evidence, and adoption review.
 
 ---
 
