@@ -44,7 +44,7 @@ _Avoid_: Squad Gap (ambiguous), optimizer gap, Decision Regret in the Trust head
 
 **Transfer Plan Walk-Forward**:
 Research evaluation of a Transfer Plan policy. At each historical Gameweek deadline in a Season Window, solve from Projections built only on history before that deadline, then score that Gameweek's scoring 15 on Realized Points. Same This-Season Evidence clock as production (ADR 0024). Distinct from model MAE backtest and from one-Gameweek Decision Regret. Exploratory on archive data without Availability Snapshots. Not a product Transfer Plan; ranking stays in research companions, not Champion Trust chrome.
-_Avoid_: backtest (ambiguous with model MAE), hindsight oracle, treating walk-forward as the live Transfer Plan Surface, in-season Prior-Season Seed after This-Season Evidence, Walk-forward ranking in the Trust header
+_Avoid_: backtest (ambiguous with model MAE), hindsight oracle, treating walk-forward as the current Transfer Plan, in-season Prior-Season Seed after This-Season Evidence, Walk-forward ranking in the Trust header
 
 **Ideation Proposal / Idea**:
 Unverified candidate projection mechanism, mathematical formulation, parameter grid, and Python implementation skeleton (auto-scaffolded if omitted) registered in `idea_queue.csv` and documented in dedicated markdown dossier under `docs/research/candidate-ideation/ideas/<idea_id>-<slug>.md`. Transitions from `untested` to `in-progress` when selected by `explore-candidate`.

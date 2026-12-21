@@ -6,7 +6,7 @@
 **Status**: Active  
 **Purpose**: Rank starting goalkeeper rotation pairs across GW1–19 using Modified FDR, after Emiliano Martínez moved to Chelsea, and answer which partner fits Raya plus whether any £4.5 pair covers 100% of weeks at Modified FDR $\le 2.25$.  
 **Scope**: GW 1–19 fixtures (190 matches); 20 current starting goalkeepers; Modified FDR ($\pm 0.25$ home/away); live FPL prices; coverage metric `pct_gw_mod_le_2_25`.  
-**Related**: [`INDEX.md`](../INDEX.md) · [First-Half Chip Strategy](../fpl-first-half-chip-strategy/fpl-first-half-chip-strategy.md)  
+**Related**: [`INDEX.md`](../../research/INDEX.md) · [First-Half Chip Strategy](../fpl-first-half-chip-strategy/fpl-first-half-chip-strategy.md)
 **Artifact**: [gkp_rotation_pairs_summary.csv](gkp_rotation_pairs_summary.csv) `total_mod_fdr` / `pct_gw_mod_le_2_25` · [raya_rotation_partners.csv](raya_rotation_partners.csv) `total_mod_fdr` · [starting_gkps_gw1_19.csv](starting_gkps_gw1_19.csv) · [gw1_19_rotation_schedule_picks.csv](gw1_19_rotation_schedule_picks.csv)
 
 ---

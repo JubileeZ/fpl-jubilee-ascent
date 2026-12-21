@@ -1,16 +1,16 @@
 # Zero-Gap Default and Deterministic Digest Caching for 3-Arm Transfer Plans
 
-Default MILP solver relative gap across live Transfer Plans (`commands.solve`, `commands.transfer_plan_scenarios`, and `/api/solve`) transitions from 1% (`gap=0.01`) to exact mathematical optimality (`gap=0.0`). The 20-minute HiGHS execution clock (`secs=1200`) remains the failsafe backstop. To prevent redundant computation when underlying inputs remain identical, a deterministic SHA-256 digest hashes operational input parquet files (`players.parquet`, `user_picks.parquet`, `user_state.parquet`) along with target gameweek, horizon, chip bookings, and champion model. If the digest matches the cached payload in `data/transfer_plan_scenarios.json`, the solution is instantly served with zero re-solve delay. CLI `commands.solve` and Decision Tree Planner `/api/solve` default to solving all 3 canonical arms (**Optimal**, **No Hit**, and **Conservative**) concurrently, streaming progressive results as each arm completes.
+**Status:** Accepted. Supersedes ADR 0043. Current arm policy in [ADR 0061](0061-strategic-variance-scenario-and-unconstrained-rename.md) and [ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md).
 
-**Status:** Accepted. Supersedes ADR 0043.
+Live Transfer Plans default to relative MIP gap 0.0 with a 20-minute HiGHS limit. `commands.solve` defaults to one Strategic arm. `--scenarios` compares Strategic, Unconstrained, and No Hit, reports progress and mirrors the top arm to `data/solution.json`.
 
-**Considered:** Retaining 1% gap with caching (rejected: user requested exact 0% proof by default); caching solely on gameweek deadlines (rejected: misses squad edits or injury status updates); keeping CLI as single-arm only (rejected: breaks alignment with the 3-arm Transfer Plan surface and ADR 0053).
+Scenario execution stores a deterministic input digest in `data/transfer_plan_scenarios.json` and reuses matching results unless `--force` is passed. Digest covers solver inputs, horizon, chip bookings, projection source, and policy settings.
 
-**Consequences:** `LIVE_SOLVER_REL_GAP` set to `0.0`. `commands/transfer_plan_scenarios.py` stores `data_digest` in `meta` and bypasses execution on cache hit unless `--force` is passed. `commands/solve.py` executes all 3 arms by default, streams completed arms to stdout, mirrors the Rank 1 arm to `data/solution.json`, and supports `--single` for legacy single-plan execution. `/api/solve` in `commands/dashboard.py` and `DecisionTreeCanvas.jsx` support multi-arm branch generation.
+**Considered:** Retaining 1% gap, caching by deadline alone, and offering one arm only. Zero gap targets proof of optimality. Input digest invalidates stale scenario results after input changes. Scenario mode preserves Hit-policy comparison.
 
 ## Experimental expected FPL scoring
 
-Run `uv run python -m commands.solve --expected-fpl-scoring --horizon 6` with HiGHS. Add `--single` for one arm. Writes `data/solution_expected_fpl.json` and, for scenarios, `data/transfer_plan_scenarios_expected_fpl.json`. Default objective and certified native replay retain existing revision.
+Run `uv run python -m commands.solve --expected-fpl-scoring --horizon 6` with HiGHS. Omit `--scenarios` for one arm. Writes `data/solution_expected_fpl.json` and, for scenarios, `data/transfer_plan_scenarios_expected_fpl.json`. Default objective and certified native replay retain existing revision.
 
 Experimental objective credits legal ordered autosubs and probability-weighted captaincy. Bench Boost scores all 15 while submitting legal XI and ordered bench. Free Hit scores temporary squad. Existing transfer-policy terms apply. Scenario cache binds objective revision and projection CSV.
 
@@ -28,7 +28,7 @@ Paired full-budget rerun on same GW16–21 Strategic inputs used HiGHS 1.15.0, o
 
 ### Single-pass bench swap proxy
 
-Live CLI and dashboard default to single-pass bench coefficients followed by exact fixed-squad lineup selection. Run `uv run python -m commands.solve --single --flat-bench-weights` for legacy scoring. Each week builds reference XI and bench from owned squad forecasts. Propagates whole-Gameweek availability outside optimization to estimate legal call-up probability by position and slot, conditional on appearing. Multiplies unconditional bench xP by that probability. Existing captaincy and transfer policy apply. Falls back to flat weights when no legal reference squad exists. Coverage approximation uses reference XI and earlier reserves. Native certified replay retains existing policy.
+Live CLI defaults to single-pass bench coefficients followed by exact fixed-squad lineup selection. Run `uv run python -m commands.solve --flat-bench-weights` for legacy scoring. Each week builds reference XI and bench from owned squad forecasts. Propagates whole-Gameweek availability outside optimization to estimate legal call-up probability by position and slot, conditional on appearing. Multiplies unconditional bench xP by that probability. Existing captaincy and transfer policy apply. Falls back to flat weights when no legal reference squad exists. Coverage approximation uses reference XI and earlier reserves. Native certified replay retains existing policy.
 
 Paired GW16–21 Strategic rerun, same 398-player input, one thread, 120s solve cap, zero target gap. Both models had 24,829 columns and 15,421 rows. Flat weights proved optimum in 88.8s build plus solve. Proxy proved optimum in 22.1s. Shared exact rescoring favored proxy 392.9453 vs. 392.5679 (+0.3774 xP), with five vs. four transfers and zero hits for both. Single snapshot only.
 

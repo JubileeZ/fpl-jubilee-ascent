@@ -125,7 +125,7 @@ Design and implement the engineering refactor to cleanly decouple Minutes Projec
    - Computes Minutes MAE, RMSE, Brier score on participation states, and 60+ minute classification AUC/recall.
 
 4. Backward Compatibility:
-   - Existing models (`def_xg_shrink_challenger`, `learned_start_challenger`) and existing CLI commands (`commands.solve`, `commands.dashboard`) must continue to work without breaking changes.
+   - Existing models (`def_xg_shrink_challenger`, `learned_start_challenger`) and existing CLI commands (`commands.solve`, `commands.export_dashboard`) must continue to work without breaking changes.
    - All tests in `tests/` must pass, Ruff must remain clean, and `bash tests/verify.sh` must succeed.
 
 Please deliver:

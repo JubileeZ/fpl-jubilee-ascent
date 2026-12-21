@@ -6,7 +6,7 @@
 **Status**: Active  
 **Purpose**: Map which ownership, transfer-momentum, rank-tier, captain-adjusted effective ownership (EO), and mini-league fields this project can use without leaving Official FPL as Operational Dataset.  
 **Scope**: Official FPL HTTP JSON only. Excludes FBref, Understat, FPLReview/LiveFPL EO dumps, editorial 10k sheets. Does not treat overall `selected_by_percent` as EO. No product implementation.  
-**Related**: GitHub [#90](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/90) · map [#88](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/88) · [CONTEXT.md](../../../CONTEXT.md) Operational Dataset · [ADR 0023](../../adr/0023-official-fpl-operational-dataset.md) · [ADR 0032](../../adr/0032-live-season-pin-official-only.md) · [data dictionary](../../data_dictionary.md) · [INDEX](../INDEX.md)
+**Related**: GitHub [#90](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/90) · map [#88](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/88) · [Operational Dataset glossary](../../glossary/fpl-and-data.md) · [ADR 0023](../../adr/0023-official-fpl-operational-dataset.md) · [ADR 0032](../../adr/0032-live-season-pin-official-only.md) · [data dictionary](../../data_dictionary.md) · [INDEX](../../research/INDEX.md)
 
 > `Updated` is last note revision time. `Data stamp` is freshness of data or source evidence.
 

@@ -17,7 +17,7 @@
 ## Decisions
 
 1. **Default Dashboard `SP_Soft_Shield_M1` & `ADR 0052` Parity (`Track A`, `#250`):**
-   - `run_dashboard_export()` runs automated `SP_Soft_Shield_M1` by default per exported model (using each model's own native `projected_minutes` as `native_mins_map` and aligning `step = 0` at `target_start`), maintaining exact `ADR 0052` parity across `dashboard_data.json`, `data/{model}.csv`, Dashboard Explorer/Planner, and default CLI solves.
+   - `run_dashboard_export()` runs automated `SP_Soft_Shield_M1` by default per exported model (using each model's own native `projected_minutes` as `native_mins_map` and aligning `step = 0` at `target_start`), maintaining exact `ADR 0052` parity across `dashboard_data.json`, `data/{model}.csv`, Site Explorer and CLI projections using the same Minutes Cascade inputs.
    - `soft_curve` (`status='i'` unknown return, `status='n'` non-loan, `status='d'`/`chance < 100`) is bounded strictly to `step = 0..5` (`SOFT_CURVE_MAX_STEP = 5`) and reverts to native Layer 1 for `step >= 6`; `status='u'`, parsed `return_gw` hard guards, and `M1` GKP span remaining horizon.
    - Dashboard exports never silently read local `data/planner/xmins_override.csv`; explicit `--xmins_override` (opt-in) and `--no-minutes-cascade` (pure Layer 1 opt-out) supported; `meta.minutes_cascade` stamped in `dashboard_data.json`. `ADR 0069` validation captures remain pure Layer 1.
 
@@ -35,7 +35,7 @@
 ## Considered Options
 
 - **Dashboard on pure Layer 1 or Transfer-Planner-only cascade:** Rejected; violates `ADR 0052` parity between CLI solver and Dashboard Explorer/Squad Board.
-- **Auto-loading local `data/planner/xmins_override.csv` on Dashboard Refresh:** Rejected; leaks local user overrides into credential-free `commands.dashboard` deployments (`ADR 0060`).
+- **Auto-loading local `data/planner/xmins_override.csv` in dashboard exports:** Rejected. Site refresh uses Official inputs and projection exports without local planner overrides ([ADR 0084](0084-private-chatgpt-sites-dashboard.md)).
 - **Promote standalone `xMins` / Oracle-Event winners directly:** Rejected (`M4` counterexample: improved MAE `10.48m` while losing `-86` MILP pts).
 
 ---

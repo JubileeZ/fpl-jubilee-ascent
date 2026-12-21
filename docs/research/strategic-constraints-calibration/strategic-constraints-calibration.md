@@ -97,7 +97,7 @@ Full redo docs/research/strategic-constraints-calibration/strategic-constraints-
 **Verdict**: Adopt **`F3_F2_plus_gk_risk`** as the live Strategic arm policy ([ADR 0081](../../adr/0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md), `Closes #345`) while leaving frozen promotion replay (`backtesting/native_transfer_solver.py`, `backtesting/rolling_replay.py::get_strategic_replay_options()`, `solver/xmins_risk.py` defaults) untouched.
 
 **Recommended action**:
-- Ship `F3` defaults in `solver/scenarios.py`, `solver/solver.py`, `solver/transfer_plan.py`, `commands/solve.py`, `dashboard/planner.py`, and `dashboard/streamlit_planner.py`.
+- Original rollout plan: ship `F3` defaults in `solver/scenarios.py`, `solver/solver.py`, `solver/transfer_plan.py`, `commands/solve.py`, `dashboard/planner.py`, and `dashboard/streamlit_planner.py`.
 - Keep `hit_friction = 1.8`, `gk_transfer_friction = 1.5`, `def_stack_cap = 2`, and `DEFAULT_LIVE_FT_OPTIONS`.
 
 **Trigger / kill switch**:

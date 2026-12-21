@@ -6,7 +6,7 @@
 **Status**: Active  
 **Purpose**: Evaluate, rank, and schedule all 5-defender rotation structures across the first half of the season (GW1–19) by fielding the optimal 3 starting defenders each gameweek under home/away-adjusted Fixture Difficulty Ratings (FDR) across all structural budget tiers.  
 **Scope**: GW1–19 fixtures (190 matches); 20 Premier League clubs; all 42,104 valid Club Occupancies (5 slots, ≤3 per Club, distinct Clubs 2–5); starting defender mapping and pricing from `features/expected-role-gw1-5.csv` and `players.parquet` (authoritative club registration); structural budget tiers (Pure Budget £20.0m–£22.0m, 1-Premium Anchor £22.5m–£24.5m, 2-Premium Anchor £25.0m–£27.0m, and Global Unconstrained).  
-**Related**: [`INDEX.md`](../INDEX.md) · [First-Half GKP Rotation Pairs](../gkp-fdr-rotation-gw1-19/gkp-fdr-rotation-gw1-19.md) · [First-Half Chip Strategy](../fpl-first-half-chip-strategy/fpl-first-half-chip-strategy.md)  
+**Related**: [`INDEX.md`](../INDEX.md) · [First-Half GKP Rotation Pairs](../../archive/gkp-fdr-rotation-gw1-19/gkp-fdr-rotation-gw1-19.md) · [First-Half Chip Strategy](../../archive/fpl-first-half-chip-strategy/fpl-first-half-chip-strategy.md)
 **Artifact**: [def_rotation_club_occupancy.csv](def_rotation_club_occupancy.csv) `occupancy_key` / `rank_mod_fdr` · [def_rotation_5sets_summary.csv](def_rotation_5sets_summary.csv) · [starting_defs_gw1_19.csv](starting_defs_gw1_19.csv) · [gw1_19_def_rotation_schedule_picks.csv](gw1_19_def_rotation_schedule_picks.csv)
 
 ---

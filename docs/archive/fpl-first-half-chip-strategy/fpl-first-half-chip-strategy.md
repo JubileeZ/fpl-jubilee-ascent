@@ -6,7 +6,7 @@
 **Status**: Active. Source synthesis + project interpretation.  
 **Purpose**: Synthesize expert first-half chip branches (FPL Focal, FFS/Hub, Official Rules) and map them onto the first-half horizon.  
 **Scope**: Wildcard, Free Hit, Triple Captain, and Bench Boost before the GW19 deadline.  
-**Related**: [`INDEX.md`](../INDEX.md) · [First-Half GKP Rotation Pairs](../gkp-fdr-rotation-gw1-19/gkp-fdr-rotation-gw1-19.md)  
+**Related**: [`INDEX.md`](../../research/INDEX.md) · [First-Half GKP Rotation Pairs](../gkp-fdr-rotation-gw1-19/gkp-fdr-rotation-gw1-19.md)
 
 ---
 
