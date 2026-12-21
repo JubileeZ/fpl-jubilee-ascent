@@ -206,8 +206,7 @@ export default {
       return automation(request, url, env.BUCKET);
     }
     const user = request.headers.get("oai-authenticated-user-id");
-    const publisherRead = !user && method === "GET" && pathname === "/projections.json" && canPublish(request, env);
-    if (!user && !publisherRead) return new Response("Sign in with ChatGPT to open this private dashboard.", { status: 401 });
+    if (!user) return new Response("Sign in with ChatGPT to open this private dashboard.", { status: 401 });
     if (method !== "GET" && (method !== "POST" || request.headers.get("Origin") !== url.origin)) {
       return json({ error: "Request not allowed." }, 403);
     }

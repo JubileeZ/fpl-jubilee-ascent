@@ -45,29 +45,17 @@ def main() -> None:
         }, ensure_ascii=False, separators=(",", ":")).encode()
     elif args.action == "shard":
         body = (output / "results.json").read_bytes()
-    headers = {
+    request = Request(origin + path, data=body, headers={
         "Content-Type": "application/json",
         "OAI-Sites-Authorization": f"Bearer {service_token}",
         "X-FPL-Publish-Key": write_key,
-    }
-    request = Request(origin + path, data=body, headers=headers)
-    opener = build_opener(NoRedirect())
+    })
     try:
-        with opener.open(request, timeout=40) as response:
+        with build_opener(NoRedirect()).open(request, timeout=40) as response:
             if args.action == "inputs":
                 (output / "dream-inputs.json").write_bytes(response.read())
                 return
             status = json.load(response)
-        if args.action == "finish":
-            with opener.open(Request(origin + "/projections.json", headers=headers), timeout=40) as response:
-                published = response.headers.get("Last-Modified")
-                meta = json.load(response)["meta"]
-            generated = meta.get("projection_generated_at")
-            if not published or not generated or generated != status.get("updated") or (
-                str(meta.get("source_run")) != os.environ["GITHUB_RUN_NUMBER"]
-            ):
-                raise SystemExit("The Site did not serve the projection snapshot from this run.")
-            print(f"Verified live snapshot. Projections generated {generated}. Published to Site {published}.")
     except HTTPError as error:
         raise SystemExit(f"Site rejected the update (HTTP {error.code}).") from None
     print(status)

@@ -17,6 +17,7 @@ import {
   mountExplorerScatter,
   scatterMetricLabel,
 } from "./scatter3d.js";
+import { snapshotAge } from "./snapshot.js";
 import { table } from "./table.js";
 
 const main = document.querySelector("#main");
@@ -418,6 +419,7 @@ async function explorer(root) {
 
   root.innerHTML = `<h1>Player Explorer</h1>
     <p class="muted">Champion ${escape(meta.default_model)} · Projections generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · FPL deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""}</p>
+    <p class="notice" id="snapshot-age"></p>
     <section class="card">
       <div class="row">
         <label>Search<input id="search" type="search" placeholder="Player or club"></label>
@@ -527,6 +529,20 @@ async function explorer(root) {
       <p>FPL inputs updated ${escape(stamp(meta.inputs_updated_at))}.</p>
     </details>
     <dialog id="player-dialog"></dialog>`;
+
+  const ageNote = el("#snapshot-age", root);
+  function showSnapshotAge() {
+    const { label, overdue } = snapshotAge(meta.projection_generated_at);
+    ageNote.classList.toggle("error", overdue);
+    ageNote.textContent = overdue ? `Refresh overdue · ${label}. Reload to check for new projections.` : label;
+  }
+  showSnapshotAge();
+  if (root.isConnected) {
+    const ageTimer = window.setInterval(() => {
+      if (root.isConnected) showSnapshotAge();
+      else window.clearInterval(ageTimer);
+    }, 60_000);
+  }
 
   const horizon = el("#horizon", root);
   const watchStatus = el("#watch-status", root);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { snapshotAge } from "../dashboard_site/public/snapshot.js";
 
 const meta = {
   default_model: "champion", unfinished_gameweeks: [17, 18, 20],
@@ -54,7 +55,17 @@ test("preferences protect legacy Team IDs and preserve the Watchlist", async () 
   assert.deepEqual(await (await bucket.get(key)).json(), { watchlist: [4, 5] });
 });
 
-test("publishes the new timestamp and Dream Teams together and permits a publisher read-back", async () => {
+test("snapshot age shows an overdue refresh after twelve hours", () => {
+  const ageAt = (now) => snapshotAge(meta.projection_generated_at, Date.parse(now));
+  assert.deepEqual(ageAt("2026-12-20T06:22:59Z"), { label: "Snapshot age unavailable", overdue: false });
+  assert.deepEqual(snapshotAge(null), { label: "Snapshot age unavailable", overdue: false });
+  assert.deepEqual(ageAt("2026-12-20T06:23:30Z"), { label: "Snapshot age less than 1 min", overdue: false });
+  assert.deepEqual(ageAt("2026-12-20T18:22:59Z"), { label: "Snapshot age 11h 59m", overdue: false });
+  assert.deepEqual(ageAt("2026-12-20T18:23:00Z"), { label: "Snapshot age 12h 0m", overdue: true });
+  assert.deepEqual(ageAt("2026-12-21T07:23:00Z"), { label: "Snapshot age 1d 1h", overdue: true });
+});
+
+test("publishes the new timestamp and Dream Teams together", async () => {
   const env = { BUCKET: memoryBucket(), FPL_SITE_WRITE_KEY: "fixture" };
   const origin = "https://dashboard.example";
   const owner = { "oai-authenticated-user-id": "fixture-owner" };
@@ -80,7 +91,7 @@ test("publishes the new timestamp and Dream Teams together and permits a publish
   assert.equal((await visit("/api/automation/inputs?run=123-1", { headers: owner })).status, 403);
   assert.deepEqual(await (await visit("/api/automation/inputs?run=123-1", { headers: service })).json(), inputs);
   assert.equal((await active({})).status, 401);
-  assert.equal((await active({ "X-FPL-Publish-Key": "wrong" })).status, 401);
+  assert.equal((await active(service)).status, 401);
   assert.equal((await visit("/api/preferences", { headers: service })).status, 401);
   await send("shard", { part: 0, results: [
     result(17, 1, 0, {
@@ -102,11 +113,8 @@ test("publishes the new timestamp and Dream Teams together and permits a publish
   assert.deepEqual(await (await send("finish", {})).json(), { updated: meta.projection_generated_at, dream_teams: 4 });
   const live = await active();
   const published = await live.json();
-  const readBack = await active(service);
   assert.equal(live.headers.get("Cache-Control"), "private, no-store");
   assert.equal(live.headers.get("Last-Modified"), (await env.BUCKET.head("dashboard/projections.json")).uploaded.toUTCString());
-  assert.equal(readBack.headers.get("Last-Modified"), live.headers.get("Last-Modified"));
-  assert.deepEqual(await readBack.json(), published);
   assert.equal(published.meta.projection_generated_at, meta.projection_generated_at);
   assert.equal(published.meta.source_run, meta.source_run);
   assert.deepEqual(Object.keys(published.dream_teams).sort(), ["17-17", "17-18", "18-18", "20-20"]);
