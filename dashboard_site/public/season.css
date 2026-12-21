@@ -1,0 +1,58 @@
+.season-intro {
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(24px, 7vh, 92px);
+}
+.season-intro h1 {
+  font-size: clamp(3rem, 7.6vw, 6.5rem);
+  line-height: 1.06;
+  letter-spacing: -.065em;
+  background: linear-gradient(#fff 30%, #aab4c5);
+  background-clip: text;
+  color: transparent;
+  width: fit-content;
+}
+.season-summary { font-size: clamp(1rem, 1.6vw, 1.28rem); color: #b7bdc7; max-width: 40ch; text-wrap: balance; }
+.match-ball {
+  position: absolute;
+  z-index: -1;
+  width: 49%;
+  right: 0;
+  top: 8%;
+  background: radial-gradient(closest-side at 47% 40%, #4779da85 45%, transparent 100%);
+}
+.season-intro .season-entry {
+  width: min(51%, 540px);
+  margin-top: 2rem;
+  padding: clamp(18px, 2.5vw, 32px);
+  background: linear-gradient(145deg, #191b21, #0d0e11);
+}
+.season-entry .row label { flex: 1 1 135px; }
+.season-entry input { width: 100%; }
+.season-entry h2 { margin-bottom: 1rem; }
+.team-id-guide { color: #bfc4ce; }
+.team-id-guide summary { color: #ececf0; }
+.season-entry .browse-players { text-decoration: none; }
+.season-entry .browse-players:hover { text-decoration: underline; }
+.season-intro:has(+ .results:not(:empty)) { padding-block: 0; }
+.season-intro:has(+ .results:not(:empty)) :is(.match-ball,.season-summary) { display: none; }
+.season-intro:has(+ .results:not(:empty)) h1 { font-size: 2.5rem; }
+@media (max-width: 850px) {
+  .season-intro { padding-block: 12px; }
+  .season-intro .season-entry { width: 100%; margin-inline: auto; }
+  .match-ball { width: min(58%, 260px); position: relative; display: block; margin: 0 auto -16%; }
+  .season-intro h1, .season-summary { margin-inline: auto; text-align: center; }
+  .season-intro .season-entry { margin-top: 1.4rem; }
+}
+@media (max-width: 440px) {
+  .season-entry :is(.row label, button.primary) { flex: 1 0 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .match-ball { animation: kickoff 950ms cubic-bezier(.17,.75,.26,1); }
+  @keyframes kickoff {
+    from { opacity: 0; transform: translateY(12px) rotate(-6deg) scale(.97); }
+  }
+}
+@media (forced-colors: active) {
+  .season-intro h1 { color: CanvasText; }
+}

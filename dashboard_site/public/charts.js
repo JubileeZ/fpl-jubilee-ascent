@@ -3,22 +3,22 @@ const fmt = (value, digits = 1) => Number.isFinite(value) ? value.toFixed(digits
 const fmtInt = (value) => Number.isFinite(value) ? Math.round(value).toLocaleString("en-GB") : "—";
 
 const CHIP_META = {
-  wildcard: { code: "WC", label: "Wildcard", color: "#0066cc" },
-  bboost: { code: "BB", label: "Bench Boost", color: "#5856d6" },
-  freehit: { code: "FH", label: "Free Hit", color: "#15803d" },
-  "3xc": { code: "TC", label: "Triple Captain", color: "#d97706" },
+  wildcard: { code: "WC", label: "Wildcard", color: "#68b6ff" },
+  bboost: { code: "BB", label: "Bench Boost", color: "#b29aff" },
+  freehit: { code: "FH", label: "Free Hit", color: "#60e5b2" },
+  "3xc": { code: "TC", label: "Triple Captain", color: "#ffba65" },
 };
 
-const RIVAL_COLORS = ["#5856d6", "#15803d", "#d97706"];
+const RIVAL_COLORS = ["#b29aff", "#60e5b2", "#ffba65"];
 
 const COMP_COLORS = {
-  xp_minutes: "#64748b",
-  xp_goals: "#0066cc",
-  xp_assists: "#5856d6",
-  xp_clean_sheet: "#15803d",
-  xp_bonus: "#d97706",
-  xp_defcon: "#0d9488",
-  xp_saves: "#7c3aed",
+  xp_minutes: "#ababb3",
+  xp_goals: "#68b6ff",
+  xp_assists: "#b29aff",
+  xp_clean_sheet: "#60e5b2",
+  xp_bonus: "#ffba65",
+  xp_defcon: "#64ddd9",
+  xp_saves: "#b29aff",
 };
 
 export function fdrTier(difficulty) {
@@ -157,11 +157,11 @@ function niceTicks(min, max, count = 4) {
 }
 
 function chipGlyph(code, x, y, color) {
-  if (code === "WC") return `<polygon points="${x},${y - 7} ${x + 7},${y} ${x},${y + 7} ${x - 7},${y}" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
-  if (code === "FH") return `<polygon points="${x},${y - 7} ${x + 7},${y + 6} ${x - 7},${y + 6}" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
-  if (code === "BB") return `<rect x="${x - 5.5}" y="${y - 5.5}" width="11" height="11" rx="2" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
-  if (code === "TC") return `<polygon points="${x},${y - 8} ${x + 2.5},${y - 2.5} ${x + 8},${y - 2} ${x + 4},${y + 2} ${x + 5},${y + 7.5} ${x},${y + 4.5} ${x - 5},${y + 7.5} ${x - 4},${y + 2} ${x - 8},${y - 2} ${x - 2.5},${y - 2.5}" fill="${color}" stroke="#fff" stroke-width="1.2"/>`;
-  return `<circle cx="${x}" cy="${y}" r="5.5" fill="${color}" stroke="#fff" stroke-width="1.5"/>`;
+  if (code === "WC") return `<polygon points="${x},${y - 7} ${x + 7},${y} ${x},${y + 7} ${x - 7},${y}" fill="${color}" stroke="#29292d" stroke-width="1.5"/>`;
+  if (code === "FH") return `<polygon points="${x},${y - 7} ${x + 7},${y + 6} ${x - 7},${y + 6}" fill="${color}" stroke="#29292d" stroke-width="1.5"/>`;
+  if (code === "BB") return `<rect x="${x - 5.5}" y="${y - 5.5}" width="11" height="11" rx="2" fill="${color}" stroke="#29292d" stroke-width="1.5"/>`;
+  if (code === "TC") return `<polygon points="${x},${y - 8} ${x + 2.5},${y - 2.5} ${x + 8},${y - 2} ${x + 4},${y + 2} ${x + 5},${y + 7.5} ${x},${y + 4.5} ${x - 5},${y + 7.5} ${x - 4},${y + 2} ${x - 8},${y - 2} ${x - 2.5},${y - 2.5}" fill="${color}" stroke="#29292d" stroke-width="1.2"/>`;
+  return `<circle cx="${x}" cy="${y}" r="5.5" fill="${color}" stroke="#29292d" stroke-width="1.5"/>`;
 }
 
 function formatAxisVal(value, metric) {
@@ -223,25 +223,25 @@ export function trajectoryChartSvg({ weeks, series, metric = "rank", logScale = 
 
   const gridLines = gridTicks.map((t) => {
     const y = yScale(t);
-    return `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#e5e7eb" stroke-width="1"/>`
-      + `<text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#6e6e73">${esc(formatAxisVal(t, metric))}</text>`;
+    return `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#333337" stroke-width="1"/>`
+      + `<text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#ababb3">${esc(formatAxisVal(t, metric))}</text>`;
   }).join("");
 
   const step = Math.max(1, Math.ceil(weeks.length / 10));
   const xLabels = weeks.map((gw, i) => {
     if (i % step !== 0 && i !== weeks.length - 1) return "";
-    return `<text x="${xScale(gw).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#6e6e73">GW${gw}</text>`;
+    return `<text x="${xScale(gw).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#ababb3">GW${gw}</text>`;
   }).join("");
 
   const chipByGw = new Map(chips.map((c) => [c.event, normalizeChip(c.name)]));
   const paths = series.map((s, si) => {
     const valid = s.points.filter((p) => Number.isFinite(p.value) && (!isRank || p.value > 0));
     if (!valid.length) return "";
-    const color = si === 0 ? "#0066cc" : RIVAL_COLORS[(si - 1) % RIVAL_COLORS.length];
+    const color = si === 0 ? "#68b6ff" : RIVAL_COLORS[(si - 1) % RIVAL_COLORS.length];
     const d = valid.map((p, i) => `${i === 0 ? "M" : "L"}${xScale(p.gw).toFixed(1)},${yScale(p.value).toFixed(1)}`).join(" ");
     const dash = si === 0 ? "" : ' stroke-dasharray="5 4"';
     const area = si === 0 && !isRank && valid.length > 1
-      ? `<path d="${d} L${xScale(valid.at(-1).gw).toFixed(1)},${(pad.top + innerH).toFixed(1)} L${xScale(valid[0].gw).toFixed(1)},${(pad.top + innerH).toFixed(1)} Z" fill="#0066cc" fill-opacity="0.08"/>`
+      ? `<path d="${d} L${xScale(valid.at(-1).gw).toFixed(1)},${(pad.top + innerH).toFixed(1)} L${xScale(valid[0].gw).toFixed(1)},${(pad.top + innerH).toFixed(1)} Z" fill="#68b6ff" fill-opacity="0.08"/>`
       : "";
     const dots = valid.map((p) => {
       const cx = xScale(p.gw);
@@ -251,7 +251,7 @@ export function trajectoryChartSvg({ weeks, series, metric = "rank", logScale = 
       if (code) {
         return `<g>${chipGlyph(code, cx, cy, color)}<text x="${cx.toFixed(1)}" y="${(cy - 11).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="${color}">${code}</text><title>${esc(tip)}</title></g>`;
       }
-      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${si === 0 ? 3.5 : 2.5}" fill="${color}" stroke="#fff" stroke-width="1"><title>${esc(tip)}</title></circle>`;
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${si === 0 ? 3.5 : 2.5}" fill="${color}" stroke="#29292d" stroke-width="1"><title>${esc(tip)}</title></circle>`;
     }).join("");
     return `${area}<path d="${d}" fill="none" stroke="${color}" stroke-width="${si === 0 ? 2.5 : 1.75}"${dash} stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
   }).join("");
@@ -290,10 +290,10 @@ export function deltaComboChartSvg({ weeks, chips = [] }) {
     const y = yBar(w.delta);
     const h = Math.max(1, Math.abs(y - yZero));
     const top = w.delta >= 0 ? y : yZero;
-    const fill = w.delta >= 0 ? "#15803d" : "#dc2626";
+    const fill = w.delta >= 0 ? "#60e5b2" : "#ff8078";
     const chip = chipByGw.get(w.gw);
     const tip = `GW${w.gw}: ${w.delta >= 0 ? "+" : ""}${w.delta} vs avg (Cum: ${w.cumDelta >= 0 ? "+" : ""}${w.cumDelta})${chip ? ` · ${chip}` : ""}`;
-    const chipTag = chip ? `<text x="${cx.toFixed(1)}" y="${(w.delta >= 0 ? top - 4 : top + h + 11).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0066cc">${chip}</text>` : "";
+    const chipTag = chip ? `<text x="${cx.toFixed(1)}" y="${(w.delta >= 0 ? top - 4 : top + h + 11).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#68b6ff">${chip}</text>` : "";
     return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${fill}" fill-opacity="0.82"><title>${esc(tip)}</title></rect>${chipTag}`;
   }).join("");
 
@@ -306,18 +306,18 @@ export function deltaComboChartSvg({ weeks, chips = [] }) {
   const xLabels = weeks.map((w, i) => {
     if (i % step !== 0 && i !== weeks.length - 1) return "";
     const cx = pad.left + i * barStep + barStep / 2;
-    return `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#6e6e73">GW${w.gw}</text>`;
+    return `<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#ababb3">GW${w.gw}</text>`;
   }).join("");
 
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly and cumulative points delta versus FPL global average">
     <line x1="${pad.left}" y1="${yZero.toFixed(1)}" x2="${W - pad.right}" y2="${yZero.toFixed(1)}" stroke="#94a3b8" stroke-width="1"/>
-    <text x="${pad.left - 6}" y="${pad.top + 8}" text-anchor="end" font-size="10.5" fill="#15803d">+${fmtInt(maxAbs)}</text>
-    <text x="${pad.left - 6}" y="${yZero + 4}" text-anchor="end" font-size="10.5" fill="#6e6e73">0</text>
-    <text x="${pad.left - 6}" y="${H - pad.bottom}" text-anchor="end" font-size="10.5" fill="#dc2626">-${fmtInt(maxAbs)}</text>
-    <text x="${W - pad.right + 6}" y="${pad.top + 8}" text-anchor="start" font-size="10.5" fill="#0066cc">${cumMax >= 0 ? "+" : ""}${fmtInt(cumMax)}</text>
-    <text x="${W - pad.right + 6}" y="${H - pad.bottom}" text-anchor="start" font-size="10.5" fill="#0066cc">${cumMin >= 0 ? "+" : ""}${fmtInt(cumMin)}</text>
+    <text x="${pad.left - 6}" y="${pad.top + 8}" text-anchor="end" font-size="10.5" fill="#60e5b2">+${fmtInt(maxAbs)}</text>
+    <text x="${pad.left - 6}" y="${yZero + 4}" text-anchor="end" font-size="10.5" fill="#ababb3">0</text>
+    <text x="${pad.left - 6}" y="${H - pad.bottom}" text-anchor="end" font-size="10.5" fill="#ff8078">-${fmtInt(maxAbs)}</text>
+    <text x="${W - pad.right + 6}" y="${pad.top + 8}" text-anchor="start" font-size="10.5" fill="#68b6ff">${cumMax >= 0 ? "+" : ""}${fmtInt(cumMax)}</text>
+    <text x="${W - pad.right + 6}" y="${H - pad.bottom}" text-anchor="start" font-size="10.5" fill="#68b6ff">${cumMin >= 0 ? "+" : ""}${fmtInt(cumMin)}</text>
     ${bars}
-    <path d="${linePath}" fill="none" stroke="#0066cc" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${linePath}" fill="none" stroke="#68b6ff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
     ${xLabels}
   </svg>`;
 }
@@ -363,7 +363,7 @@ export function chipAdoptionChartSvg({ globalWeeks, userChips = [] }) {
     }).join("");
     const userCode = userByGw.get(r.gw);
     const marker = userCode
-      ? `<line x1="${cx.toFixed(1)}" y1="${pad.top}" x2="${cx.toFixed(1)}" y2="${pad.top + innerH}" stroke="#1d1d1f" stroke-width="1.5" stroke-dasharray="3 2"/><text x="${cx.toFixed(1)}" y="${pad.top - 5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d1d1f">${userCode}</text>`
+      ? `<line x1="${cx.toFixed(1)}" y1="${pad.top}" x2="${cx.toFixed(1)}" y2="${pad.top + innerH}" stroke="#f5f5f7" stroke-width="1.5" stroke-dasharray="3 2"/><text x="${cx.toFixed(1)}" y="${pad.top - 5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f5f5f7">${userCode}</text>`
       : "";
     return `${segs}${marker}`;
   }).join("");
@@ -372,13 +372,13 @@ export function chipAdoptionChartSvg({ globalWeeks, userChips = [] }) {
   const xLabels = rows.map((r, i) => {
     if (i % step !== 0 && i !== rows.length - 1) return "";
     const cx = pad.left + i * barStep + barStep / 2;
-    return `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6e6e73">GW${r.gw}</text>`;
+    return `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#ababb3">GW${r.gw}</text>`;
   }).join("");
 
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Global chip adoption percentage by Gameweek">
-    <text x="${pad.left - 6}" y="${pad.top + 8}" text-anchor="end" font-size="10.5" fill="#6e6e73">${maxPct.toFixed(0)}%</text>
-    <text x="${pad.left - 6}" y="${pad.top + innerH}" text-anchor="end" font-size="10.5" fill="#6e6e73">0%</text>
-    <line x1="${pad.left}" y1="${pad.top + innerH}" x2="${W - pad.right}" y2="${pad.top + innerH}" stroke="#d5e1da" stroke-width="1"/>
+    <text x="${pad.left - 6}" y="${pad.top + 8}" text-anchor="end" font-size="10.5" fill="#ababb3">${maxPct.toFixed(0)}%</text>
+    <text x="${pad.left - 6}" y="${pad.top + innerH}" text-anchor="end" font-size="10.5" fill="#ababb3">0%</text>
+    <line x1="${pad.left}" y1="${pad.top + innerH}" x2="${W - pad.right}" y2="${pad.top + innerH}" stroke="#494950" stroke-width="1"/>
     ${cols}${xLabels}
   </svg>`;
 }
@@ -391,12 +391,12 @@ export function componentStackHtml(entries) {
 
   const segments = positives.map((e) => {
     const pct = (e.value / totalPos) * 100;
-    const color = COMP_COLORS[e.key] || "#64748b";
+    const color = COMP_COLORS[e.key] || "#ababb3";
     return `<span class="comp-seg" style="width:${pct.toFixed(2)}%;background:${color}" title="${esc(e.label)}: ${e.value.toFixed(2)} xP (${pct.toFixed(0)}%)"></span>`;
   }).join("");
   const legend = positives.map((e) => {
     const pct = (e.value / totalPos) * 100;
-    const color = COMP_COLORS[e.key] || "#64748b";
+    const color = COMP_COLORS[e.key] || "#ababb3";
     return `<span class="comp-chip"><i style="background:${color}"></i>${esc(e.label)} <b>${e.value.toFixed(2)}</b> <small>(${pct.toFixed(0)}%)</small></span>`;
   }).join("");
   const negPill = conceded && Number.isFinite(conceded.value) && conceded.value < 0
@@ -416,7 +416,7 @@ export function gwProjectionBarsSvg(gwRows) {
   const maxXp = Math.max(1, ...gwRows.map((r) => Math.max(0, Number(r.xp) || 0)));
   const step = innerW / gwRows.length;
   const barW = Math.max(12, Math.min(44, step * 0.68));
-  const fillFor = (cls) => (cls === "fdr-easy" ? "#15803d" : cls === "fdr-hard" ? "#dc2626" : "#64748b");
+  const fillFor = (cls) => (cls === "fdr-easy" ? "#60e5b2" : cls === "fdr-hard" ? "#ff8078" : "#ababb3");
 
   const bars = gwRows.map((r, i) => {
     const cx = pad.left + i * step + step / 2;
@@ -426,9 +426,9 @@ export function gwProjectionBarsSvg(gwRows) {
     const tier = fdrTier(r.difficulty);
     const opp = String(r.fixture || "—").split(" ")[0];
     return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${fillFor(tier.cls)}" fill-opacity="0.82"><title>GW${r.gw} ${esc(r.fixture || "—")}: ${fmt(r.xp, 2)} xP (FDR ${tier.label})</title></rect>`
-      + `<text x="${cx.toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#1d1d1f">${fmt(r.xp, 1)}</text>`
-      + `<text x="${cx.toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="10" fill="#475569">GW${r.gw}</text>`
-      + `<text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9" fill="#6e6e73">${esc(opp)}</text>`;
+      + `<text x="${cx.toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#f5f5f7">${fmt(r.xp, 1)}</text>`
+      + `<text x="${cx.toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="10" fill="#d7d7dc">GW${r.gw}</text>`
+      + `<text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9" fill="#ababb3">${esc(opp)}</text>`;
   }).join("");
 
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gameweek expected points bars">${bars}</svg>`;
