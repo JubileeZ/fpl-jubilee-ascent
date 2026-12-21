@@ -2,7 +2,7 @@
 
 [Open FPL Jubilee Ascent](https://fpl-jubilee-ascent.jubileez.chatgpt.site) with owning ChatGPT account.
 
-- **My Season** — default landing page. Load one FPL Team ID to track rank, points, hits, bench points, chips, value and bank. View Gameweek attribution, Classic Mini-League standings, and up to three rival trajectories. Saved Team ID loads on return. The `#performance` link still opens My Season.
+- **My Season** — default landing page. Enter FPL Team ID to track rank, points, hits, bench points, chips, value and bank. View Gameweek attribution, Classic Mini-League standings, and up to three rival trajectories. Field starts blank on each visit. Site preferences store Watchlist only. The `#performance` link still opens My Season.
 - **Player Explorer** — browse without a Team ID. Search and filters, interactive 3D plot, sortable Player Pool and synced Watchlist metrics, Schedule Heatmap, Player Details, and Dream Team Pitch/Table View.
 - **More → Research** — search and download research notes and open companion CSVs.
 - **More → How Projections Work** — read the projection pipeline, model formulas, and Candidate Ledger summary.
@@ -32,7 +32,9 @@ Desktop: two primary links in the left sidebar. Narrow screens: two bottom tabs 
 
 After activation, [Update FPL Site](../../.github/workflows/update-fpl-site.yml) fetches Official FPL twice daily at 00:15 and 12:15 GMT (UTC year-round; second run acts as daily fallback) and on `main` changes under `data/archive/` or to `config/model_selection.json`. Scheduled and push runs fetch current Official data so an older Git pin cannot replace a newer Site snapshot. GitHub Actions builds projections from the runner's Official Live Season Pin and sends them to private Site storage. Workflow has read-only Git permissions. Failed ingest leaves active Site snapshot available.
 
-Explorer offers default next ten unfinished Gameweeks and each individual Gameweek in that window. GitHub Actions runs existing HiGHS solver for those options (up to 11), using the same forecast CSV and public Official inputs. Budget £100m. Explorer shows saved Dream Team when Planning Horizon changes. Projection and Dream Team coverage publish together; failed solver batch leaves previous snapshot active. Watchlist and Entry ID persist separately.
+Player Explorer shows age since projection generation and flags **Refresh overdue** after 12 hours, the configured interval between scheduled runs. Age follows the displayed snapshot. Reload to check for newer projections. **Projection snapshot** shows R2 upload time as **Published to Site** and the FPL input timestamp. FPL deadline comes from the active snapshot.
+
+Explorer offers default next ten unfinished Gameweeks and each individual Gameweek in that window. GitHub Actions runs existing HiGHS solver for those options (up to 11), using the same forecast CSV and public Official inputs. Budget £100m. Explorer shows saved Dream Team when Planning Horizon changes. Projection and Dream Team coverage publish together; failed solver batch leaves previous snapshot active. Watchlist persists separately.
 
 Selection change on `main` triggers refresh; next completed batch supplies current model to Player Explorer and all saved Dream Teams. How Projections Work content updates on Site publication. Credentialed User Squad ingest and Transfer Planner continue through [local CLI](streamlit-planner-deployment.md#cli-transfer-solver).
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { snapshotAge } from "../dashboard_site/public/snapshot.js";
 
 const meta = {
   default_model: "champion", unfinished_gameweeks: [17, 18, 20],
@@ -29,14 +30,42 @@ function memoryBucket() {
       const previous = data.get(key);
       if ((onlyIf.etagDoesNotMatch === "*" && previous) ||
         (onlyIf.etagMatches && onlyIf.etagMatches !== previous?.etag)) return null;
-      const entry = { etag: String(++version), customMetadata, body, json: async () => JSON.parse(body) };
+      const uploaded = new Date(Date.UTC(2026, 11, 20, 6, 25, version));
+      const entry = { etag: String(++version), customMetadata, uploaded, body, json: async () => JSON.parse(body) };
       data.set(key, entry);
       return entry;
     },
   };
 }
 
-test("publishes matching Dream Teams only when every valid horizon is complete", async () => {
+test("preferences protect legacy Team IDs and preserve the Watchlist", async () => {
+  const bucket = memoryBucket();
+  const origin = "https://dashboard.example";
+  const url = origin + "/api/preferences";
+  const headers = { "oai-authenticated-user-id": "fixture-owner", Origin: origin };
+  const visit = (options = {}) => worker.fetch(new Request(url, { headers, ...options }), { BUCKET: bucket });
+  const update = (value) => visit({ method: "POST", body: JSON.stringify(value) });
+  const key = "preferences/fixture-owner.json";
+  await bucket.put(key, JSON.stringify({ entryId: 1234567, watchlist: [4] }));
+
+  assert.equal((await visit({ headers: {} })).status, 401);
+  assert.deepEqual(await (await visit()).json(), { watchlist: [4] });
+  assert.equal((await update({ entryId: 7654321 })).status, 400);
+  assert.deepEqual(await (await update({ playerId: 5, watched: true })).json(), { watchlist: [4, 5] });
+  assert.deepEqual(await (await bucket.get(key)).json(), { watchlist: [4, 5] });
+});
+
+test("snapshot age shows an overdue refresh after twelve hours", () => {
+  const ageAt = (now) => snapshotAge(meta.projection_generated_at, Date.parse(now));
+  assert.deepEqual(ageAt("2026-12-20T06:22:59Z"), { label: "Snapshot age unavailable", overdue: false });
+  assert.deepEqual(snapshotAge(null), { label: "Snapshot age unavailable", overdue: false });
+  assert.deepEqual(ageAt("2026-12-20T06:23:30Z"), { label: "Snapshot age less than 1 min", overdue: false });
+  assert.deepEqual(ageAt("2026-12-20T18:22:59Z"), { label: "Snapshot age 11h 59m", overdue: false });
+  assert.deepEqual(ageAt("2026-12-20T18:23:00Z"), { label: "Snapshot age 12h 0m", overdue: true });
+  assert.deepEqual(ageAt("2026-12-21T07:23:00Z"), { label: "Snapshot age 1d 1h", overdue: true });
+});
+
+test("publishes the new timestamp and Dream Teams together", async () => {
   const env = { BUCKET: memoryBucket(), FPL_SITE_WRITE_KEY: "fixture" };
   const origin = "https://dashboard.example";
   const owner = { "oai-authenticated-user-id": "fixture-owner" };
@@ -50,7 +79,7 @@ test("publishes matching Dream Teams only when every valid horizon is complete",
   const send = (action, body, run = "123-1", key = "fixture") => visit(`/api/automation/${action}?run=${run}`, {
     method: "POST", headers: { "X-FPL-Publish-Key": key }, body: JSON.stringify(body),
   });
-  const active = async () => (await visit("/projections.json", { headers: owner })).json();
+  const active = (headers = owner) => visit("/projections.json", { headers });
   const result = (start, horizon, offset = 0, extra = {}) => ({
     model: meta.default_model, horizon_start: start, horizon, budget: 100, leftover: 0.5,
     player_ids: players.slice(offset, offset + 15).map((p) => p.id),
@@ -61,7 +90,9 @@ test("publishes matching Dream Teams only when every valid horizon is complete",
   assert.equal((await send("stage", { snapshot, solver: inputs, parts: 2 })).status, 200);
   assert.equal((await visit("/api/automation/inputs?run=123-1", { headers: owner })).status, 403);
   assert.deepEqual(await (await visit("/api/automation/inputs?run=123-1", { headers: service })).json(), inputs);
-  assert.equal((await visit("/projections.json")).status, 401);
+  assert.equal((await active({})).status, 401);
+  assert.equal((await active(service)).status, 401);
+  assert.equal((await visit("/api/preferences", { headers: service })).status, 401);
   await send("shard", { part: 0, results: [
     result(17, 1, 0, {
       lineup_ids: players.slice(0, 11).map((p) => p.id),
@@ -75,10 +106,17 @@ test("publishes matching Dream Teams only when every valid horizon is complete",
   assert.equal((await send("finish", {})).status, 409);
   await send("shard", { part: 1, results: [result(18, 1), result(17, 4)] });
   assert.equal((await send("finish", {})).status, 409);
-  assert.deepEqual(await active(), seed);
+  const previous = await active();
+  assert.equal(previous.headers.get("Last-Modified"), null);
+  assert.deepEqual(await previous.json(), seed);
   await send("shard", { part: 1, results: [result(18, 1), result(20, 1)] });
   assert.deepEqual(await (await send("finish", {})).json(), { updated: meta.projection_generated_at, dream_teams: 4 });
-  const published = await active();
+  const live = await active();
+  const published = await live.json();
+  assert.equal(live.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(live.headers.get("Last-Modified"), (await env.BUCKET.head("dashboard/projections.json")).uploaded.toUTCString());
+  assert.equal(published.meta.projection_generated_at, meta.projection_generated_at);
+  assert.equal(published.meta.source_run, meta.source_run);
   assert.deepEqual(Object.keys(published.dream_teams).sort(), ["17-17", "17-18", "18-18", "20-20"]);
   assert.equal(published.dream_teams["17-17"].player_ids[0], 1);
   assert.deepEqual(published.dream_teams["17-17"].lineup_ids, players.slice(0, 11).map((p) => p.id));
@@ -91,8 +129,8 @@ test("publishes matching Dream Teams only when every valid horizon is complete",
 
   assert.equal((await send("cleanup", {})).status, 200);
   assert.equal((await visit("/api/automation/inputs?run=123-1", { headers: service })).status, 404);
-  assert.deepEqual(await active(), published);
+  assert.deepEqual(await (await active()).json(), published);
   const oldClient = await send("projections", { snapshot: { ...snapshot, meta: { ...meta, source_run: 21 } }, solver: inputs });
   assert.deepEqual(await oldClient.json(), { retained: meta.projection_generated_at });
-  assert.deepEqual(await active(), published);
+  assert.deepEqual(await (await active()).json(), published);
 });
