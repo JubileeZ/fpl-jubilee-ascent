@@ -203,3 +203,23 @@ test("scatterMetricLabel and computeScatterValue support groups, custom mixes, a
   const negSvg = sceneSvg(negScene, "scatterPerGameweek", null, new Map(), [], false, "Conceded xP / GW");
   assert.match(negSvg, /Conceded xP \/ GW/);
 });
+
+test("projectionScene and sceneSvg adapt viewBox, scale, pan offsets, and vertical axis rotation", () => {
+  const players = [
+    { id: 1, name: "Low", price: 4.5, perGameweek: 2, ownership_pct: 2, minutes: 90, minutes_played: 90 },
+    { id: 2, name: "High", price: 11.5, perGameweek: 8, ownership_pct: 40, minutes: 0, minutes_played: 90 },
+  ];
+  const phone = projectionScene(players, "perGameweek", CAMERA_PRESETS["3d"], { width: 330, height: 380 });
+  assert.equal(phone.width, 330);
+  assert.equal(phone.height, 380);
+  const phoneSvg = sceneSvg(phone, "perGameweek", null, new Map(), []);
+  assert.match(phoneSvg, /viewBox="0 0 330 380"/);
+  assert.match(phoneSvg, /data-point="1"[^>]+r="6"/);
+  assert.match(phoneSvg, /data-point="2"[^>]+r="3"/);
+  assert.match(phoneSvg, /transform="rotate\(-90 [^"]+\)" class="scatter-axis-label">xP \/ GW<\/text>/);
+
+  const base = projectionScene(players, "perGameweek", CAMERA_PRESETS["3d"], { width: 800, height: 500 });
+  const panned = projectionScene(players, "perGameweek", { ...CAMERA_PRESETS["3d"], panX: 45, panY: -25 }, { width: 800, height: 500 });
+  assert.equal(Math.round(panned.points[0].x - base.points[0].x), 45);
+  assert.equal(Math.round(panned.points[0].y - base.points[0].y), -25);
+});

@@ -436,7 +436,7 @@ async function explorer(root) {
       </div>
     </section>
     <section class="card" id="scatter-card">
-      <div class="title-row">
+      <div class="title-row scatter-head">
         <h2>Value &amp; Differential Landscape</h2>
         <div class="scatter-header-controls">
           <div class="seg" role="group" aria-label="Y-axis metric">
@@ -454,38 +454,59 @@ async function explorer(root) {
       <div id="scatter-custom-panel" class="comp-chips" role="group" aria-label="Custom scoring components" hidden>
         ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
       </div>
-      <div class="scatter-layout">
-        <div class="scatter-canvas" data-scatter-canvas aria-live="off"></div>
-        <div class="scatter-tools">
-          <div class="scatter-presets" role="group" aria-label="Camera presets">
-            <button type="button" data-view="3d" aria-pressed="true">3D</button>
-            <button type="button" data-view="value-price" aria-pressed="false">Value vs Price</button>
-            <button type="button" data-view="value-ownership" aria-pressed="false">Value vs Own</button>
-            <button type="button" data-view="ownership-price" aria-pressed="false">Own vs Price</button>
-          </div>
-          <div class="scatter-controls" role="group" aria-label="Chart camera">
-            <button type="button" data-camera="in" aria-label="Zoom in">+</button>
-            <button type="button" data-camera="out" aria-label="Zoom out">−</button>
-            <button type="button" data-camera="left" aria-label="Rotate left">←</button>
-            <button type="button" data-camera="right" aria-label="Rotate right">→</button>
-            <button type="button" data-camera="up" aria-label="Tilt up">↑</button>
-            <button type="button" data-camera="down" aria-label="Tilt down">↓</button>
-          </div>
-          <label class="check"><input id="include-no-appearances" type="checkbox">Include players with no season minutes</label>
-          <label>Find a plotted player<select data-scatter-picker></select></label>
-          <p class="scatter-preview" data-scatter-preview></p>
-          <button type="button" data-scatter-details disabled>View Player Details</button>
-          <div class="scatter-matches" data-scatter-matches hidden></div>
+      <div class="scatter-viewbar">
+        <div class="seg scatter-presets" role="group" aria-label="Camera presets">
+          <button type="button" data-view="3d" aria-pressed="true">3D</button>
+          <button type="button" data-view="value-price" aria-pressed="false">Value vs Price</button>
+          <button type="button" data-view="value-ownership" aria-pressed="false">Value vs Own</button>
+          <button type="button" data-view="ownership-price" aria-pressed="false">Own vs Price</button>
         </div>
+        <span class="scatter-hint muted">Drag to orbit · Scroll or pinch to zoom · Shift-drag to pan · Double-click to reset</span>
       </div>
-      <label class="check"><input id="dream-focus" type="checkbox" disabled>Focus Dream Team</label>
-      <p class="notice" data-scatter-status role="status"></p>
+      <div class="scatter-stage">
+        <div class="scatter-canvas" data-scatter-canvas tabindex="0" aria-live="off"></div>
+        <div class="scatter-overlay scatter-overlay-tr" role="group" aria-label="View actions">
+          <button type="button" data-camera="reset" aria-label="Reset camera view" title="Reset view">↺</button>
+          <button type="button" data-scatter-expand aria-pressed="false" aria-label="Expand chart" title="Expand chart">⤢</button>
+        </div>
+        <div class="scatter-overlay scatter-overlay-br" role="group" aria-label="Chart camera">
+          <div class="scatter-zoom-group">
+            <button type="button" data-camera="in" aria-label="Zoom in" title="Zoom in">+</button>
+            <button type="button" data-camera="out" aria-label="Zoom out" title="Zoom out">−</button>
+          </div>
+          <div class="scatter-orbit-group">
+            <button type="button" data-camera="left" aria-label="Rotate left" title="Rotate left">←</button>
+            <button type="button" data-camera="up" aria-label="Tilt up" title="Tilt up">↑</button>
+            <button type="button" data-camera="down" aria-label="Tilt down" title="Tilt down">↓</button>
+            <button type="button" data-camera="right" aria-label="Rotate right" title="Rotate right">→</button>
+          </div>
+        </div>
+        <div class="scatter-matches" data-scatter-matches hidden></div>
+      </div>
+      <div class="scatter-dock">
+        <label class="scatter-picker-label">
+          <span>Find a plotted player</span>
+          <select data-scatter-picker></select>
+        </label>
+        <p class="scatter-preview" data-scatter-preview></p>
+        <button type="button" class="primary" data-scatter-details disabled>View Player Details</button>
+      </div>
+      <div class="scatter-footer">
+        <div class="row-center">
+          <label class="check"><input id="include-no-appearances" type="checkbox">Include players with no season minutes</label>
+          <label class="check"><input id="dream-focus" type="checkbox" disabled>Focus Dream Team</label>
+        </div>
+        <p class="notice" data-scatter-status role="status"></p>
+      </div>
       <div class="legend-row">
-        <span class="legend-item"><i class="legend-dot" style="background:#d97706"></i>GKP</span>
+        <span class="legend-item"><i class="legend-dot" style="background:#b45309"></i>GKP</span>
         <span class="legend-item"><i class="legend-dot" style="background:#15803d"></i>DEF</span>
         <span class="legend-item"><i class="legend-dot" style="background:#0066cc"></i>MID</span>
         <span class="legend-item"><i class="legend-dot" style="background:#dc2626"></i>FWD</span>
-        <span class="legend-item">Dot area = projected minutes / GW (up to 90) · Solid outline = Dream Team XI · Dashed outline = Dream Team bench · Teal edge = Watchlist</span>
+        <span class="legend-item"><i class="legend-ring legend-ring-xi"></i>Dream Team XI</span>
+        <span class="legend-item"><i class="legend-ring legend-ring-bench"></i>Dream Team bench</span>
+        <span class="legend-item"><i class="legend-ring legend-ring-watch"></i>Watchlist</span>
+        <span class="legend-item">Dot area = projected minutes / GW (up to 90)</span>
       </div>
     </section>
     <section class="card">
