@@ -90,7 +90,36 @@ function buildChipInventoryHtml(chips, nextGameweek) {
 }
 
 function mySeason(root) {
-  root.innerHTML = `<h1>My Season</h1>
+  root.innerHTML = `<div class="season-intro">
+    <svg class="match-ball" aria-hidden="true" viewBox="-210 -210 420 420">
+      <defs>
+        <radialGradient id="leather" cx=".65" cy=".82" r=".88">
+          <stop stop-color="#020307"/><stop offset=".55" stop-color="#111621"/>
+          <stop offset=".84" stop-color="#405573"/><stop offset="1" stop-color="#cbe6ff"/>
+        </radialGradient>
+        <radialGradient id="rim">
+          <stop offset=".88" stop-color="#000" stop-opacity="0"/>
+          <stop offset=".984" stop-color="#599fff" stop-opacity=".28"/>
+          <stop offset="1" stop-color="#e3f5ff"/>
+        </radialGradient>
+        <linearGradient id="shade" x2=".32" y2="1">
+          <stop stop-color="#000" stop-opacity="0"/><stop offset=".48" stop-color="#000" stop-opacity=".24"/>
+          <stop offset="1" stop-color="#000"/>
+        </linearGradient>
+        <g id="panel" stroke="#020510" stroke-width="2.5" stroke-linejoin="round">
+          <path d="M0 -68 L0 -127 M-53 -165 L-89 -123 L-115.2 -158.6 M53 -165 L89 -123 L115.2 -158.6" fill="none"/>
+          <path d="M0 -127 Q-31 -143 -53 -165 L-32 -190 Q0 -197 32 -190 L53 -165 Q31 -143 0 -127" fill="#050a15"/>
+        </g>
+      </defs>
+      <circle r="196" fill="url(#leather)"/>
+      <g transform="rotate(16)">
+        <path d="M0 -69 L66 -21 L41 56 L-41 56 L-66 -21 Z" fill="#03060d"/>
+        ${[0,72,144,216,288].map(angle => `<use href="#panel" transform="rotate(${angle})"/>`).join("")}
+      </g>
+      <circle r="196" fill="url(#rim)"/><circle r="197" fill="url(#shade)"/>
+    </svg>
+    <h1>My Season</h1>
+    <p class="season-summary">Track your points, rank and mini-league rivals.</p>
     <section class="card season-entry" aria-labelledby="team-id-heading">
       <h2 id="team-id-heading">Load your FPL team</h2>
       <form class="row">
@@ -99,7 +128,7 @@ function mySeason(root) {
         <button class="primary" type="submit">Load My Season</button>
       </form>
       <p class="notice" role="status"></p>
-      <details class="team-id-guide" open>
+      <details class="team-id-guide">
         <summary>Where do I find my Team ID?</summary>
         <ol>
           <li>Sign in to <a href="https://fantasy.premierleague.com/" target="_blank" rel="noopener noreferrer">Fantasy Premier League (opens in a new tab)</a> in a web browser.</li>
@@ -107,8 +136,8 @@ function mySeason(root) {
           <li>Copy the number after <code>/entry/</code> in the address bar. In <code>/entry/1234567/event/16</code>, use <strong>1234567</strong>.</li>
         </ol>
       </details>
-      <a class="browse-players" href="#explorer">Browse Player Explorer without a Team ID →</a>
-    </section><div class="results"></div>`;
+      <a class="browse-players" href="#explorer">Explore players without a Team ID</a>
+    </section></div><div class="results"></div>`;
   const form = el("form", root);
   const results = el(".results", root);
 
@@ -211,10 +240,10 @@ function mySeason(root) {
           ${buildChipInventoryHtml(chips, snapshot.meta.planning_gw_ids?.[0] ?? (latest?.gw === 38 ? 39 : null))}
           ${chipAdoptionChartSvg({ globalWeeks: globalGws, userChips: chips })}
           <div class="legend-row">
-            <span class="legend-item"><i class="legend-dot" style="background:#5856d6"></i>BB</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#d97706"></i>TC</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#0066cc"></i>WC</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#15803d"></i>FH</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#b29aff"></i>BB</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#ffba65"></i>TC</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#68b6ff"></i>WC</span>
+            <span class="legend-item"><i class="legend-dot" style="background:#60e5b2"></i>FH</span>
             <span class="legend-item">Dashed lines = your chip weeks</span>
           </div>
         </section>
@@ -250,7 +279,7 @@ function mySeason(root) {
           weeks: enriched.map((w) => w.gw), series, metric, logScale, chips,
         });
         el("#log-wrap", results).style.display = metric === "rank" ? "inline-flex" : "none";
-        const legendColors = ["#0066cc", "#5856d6", "#15803d", "#d97706"];
+        const legendColors = ["#68b6ff", "#b29aff", "#60e5b2", "#ffba65"];
         el("#rival-legend", results).innerHTML = series.map((s, idx) =>
           `<span class="legend-item"><i class="legend-dot" style="background:${legendColors[idx % legendColors.length]}"></i>${escape(s.name)}</span>`).join("");
       }
@@ -499,10 +528,10 @@ async function explorer(root) {
         <p class="notice" data-scatter-status role="status"></p>
       </div>
       <div class="legend-row">
-        <span class="legend-item"><i class="legend-dot" style="background:#b45309"></i>GKP</span>
-        <span class="legend-item"><i class="legend-dot" style="background:#15803d"></i>DEF</span>
-        <span class="legend-item"><i class="legend-dot" style="background:#0066cc"></i>MID</span>
-        <span class="legend-item"><i class="legend-dot" style="background:#dc2626"></i>FWD</span>
+        <span class="legend-item"><i class="legend-dot" style="background:#ffba65"></i>GKP</span>
+        <span class="legend-item"><i class="legend-dot" style="background:#60e5b2"></i>DEF</span>
+        <span class="legend-item"><i class="legend-dot" style="background:#68b6ff"></i>MID</span>
+        <span class="legend-item"><i class="legend-dot" style="background:#ff8078"></i>FWD</span>
         <span class="legend-item"><i class="legend-ring legend-ring-xi"></i>Dream Team XI</span>
         <span class="legend-item"><i class="legend-ring legend-ring-bench"></i>Dream Team bench</span>
         <span class="legend-item"><i class="legend-ring legend-ring-watch"></i>Watchlist</span>
