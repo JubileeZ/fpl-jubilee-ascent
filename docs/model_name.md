@@ -36,7 +36,7 @@ CLI identifier is `BaseModel.name`, not the Python filename. `models.get_model(n
 | `component_baseline` | `models/component_baseline.py` | Baseline | Per-90 Event Rates through the scoring matrix; Prior-Season Seed / Position-Price |
 | `linear_baseline` | `models/linear_baseline.py` | Baseline | Rolling points × Modified FDR × availability; Cold-Start projects ~0 |
 
-Fallback if `model_selection.json` missing: `calibrated_matchup_hybrid` (`models.DEFAULT_MODEL_NAME`). Unknown/retired Primary POST → Champion. Passing `--champion` or `"champion"` resolves dynamically to the active Champion.
+Fallback if `model_selection.json` missing: `calibrated_matchup_hybrid` (`models.DEFAULT_MODEL_NAME`). Passing `--champion` or `"champion"` resolves dynamically to the active Champion.
 
 ## Commands that take a name
 
@@ -45,7 +45,7 @@ Fallback if `model_selection.json` missing: `calibrated_matchup_hybrid` (`models
 | `uv run python -m commands.run_model [NAME]` | positional optional, `--model`, or `--champion` | Champion (`config/model_selection.json`) |
 | `uv run python -m commands.backtest NAME` | positional | required |
 | `uv run python -m commands.report` | `--model` optional or `--champion` | Champion (`config/model_selection.json`) |
-| `uv run python -m commands.dashboard --model NAME` | `--model` optional | Explorer and Transfer Plan default to Provisional Active when set, else Confirmed Champion. Refresh retains both tiers when either is selected. `--models` exports a Comparison Slate. |
+| `uv run python -m commands.export_dashboard --model NAME` | `--model` optional | Uses effective planner model after freshness checks. Export retains eligible Confirmed and Provisional tiers. `--models` exports a Comparison Slate. |
 | `uv run python -m commands.decision_regret` | `--model` optional or `--champion` | Champion (`config/model_selection.json`) |
 | `uv run python -m commands.solve` | `--model` optional, `--champion`, `--no_hit` | Provisional Active when set, else Confirmed Champion (`config/model_selection.json`); `--champion` selects Confirmed Champion; stale `data/user_settings.json` `datasource` ignored |
 
@@ -58,7 +58,7 @@ uv run python -m commands.run_model --horizon 5
 uv run python -m commands.solve --horizon 6 --no_hit
 uv run python -m commands.report --horizon 5
 uv run python -m commands.backtest metrics_component_hybrid --gw_range 20-30 --seed_season 2025-26
-uv run python -m commands.dashboard --model participation_state_hybrid
+uv run python -m commands.export_dashboard --model participation_state_hybrid
 ```
 
 `--seed_season` is required for Cold-Start backtests of seed-based models (`component_baseline`, `metrics_component_hybrid`, `participation_state_hybrid`). Evaluation season cannot be its own Prior-Season Seed.

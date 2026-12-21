@@ -17,7 +17,7 @@ from commands.transfer_plan_scenarios import (
 )
 from solver.solver import _exact_k_domination_prune, prep_data, solve_multi_period_fpl
 from solver.utils import load_settings
-from test_streamlit_planner import dataset
+from test_transfer_planner import dataset
 
 
 # Pre-V3+ exact golden outputs verified against main (95d22e09): (score, total_xp, iter2_score).

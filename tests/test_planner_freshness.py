@@ -536,10 +536,9 @@ def test_sync_validation_evidence_readonly_and_tampered_ledger_guard(tmp_path: P
 def test_processor_preserves_data_checked_and_contiguous_settlement_and_surface_guards(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Verify processor data_checked column, contiguous settled prefix + 24h default, no_settled fallback, and dashboard/planner guards."""
+    """Verify processor data_checked column, contiguous settled prefix + 24h default, no_settled fallback, and export/planner guards."""
     from datetime import UTC, datetime, timedelta
     from features.processor import process_directory
-    from commands import dashboard as dash
     from commands import export_dashboard
     from dashboard.planner import Planner
     from dashboard.planner_service import PlannerPaths, make_solve_request
@@ -696,18 +695,6 @@ def test_processor_preserves_data_checked_and_contiguous_settlement_and_surface_
     monkeypatch.setattr("dashboard.planner_service.check_remote_main_freshness", lambda **_kw: RemoteFreshnessResult("unverified", CHAMPION, (FINALIST_1,), True, SEASON))
     with pytest.raises(ValueError, match="unverified"):
         make_solve_request(Planner(dataset_unver), PlannerPaths(tmp_path / "d.json", p2, tmp_path / "st"))
-
-    # 6. commands/dashboard.start_transfer_plan rejects stale checkout with HTTP 409
-    monkeypatch.setattr(dash, "resolve_operational_processed_dir", lambda _r: p2)
-    monkeypatch.setattr(
-        "commands.dashboard.resolve_weekly_planner_model",
-        lambda **_kw: (_ for _ in ()).throw(StaleCheckoutError("Run manual 'git pull'")),
-    )
-    st_code, st_body = dash.start_transfer_plan(
-        target_gw=2, horizon=1, booked_chips={"use_wc": [], "use_bb": [], "use_fh": [], "use_tc": []}, enabled_chips=[]
-    )
-    assert st_code == 409
-    assert "git pull" in str(st_body["error"])
 
 
 def test_sync_root_evidence_and_live_unverified_override_when_cached_meta_stale_verified(

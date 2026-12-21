@@ -3,7 +3,7 @@
 ### Dashboard and Explorer
 
 **Planning Horizon**:
-Inclusive Gameweek window used by Explorer, Squad Board, and Component Profile. The dashboard re-slices the export, includes full projections for a live unfinished Gameweek, and clips at GW38. [Horizon limits and solver advice](../adr/0067-planning-horizon-architecture.md) · [Explorer controls](../product/dashboard-usage.md#explorer) · [CLI arguments](../../commands/solve.py).
+Inclusive Gameweek window used by Explorer, Squad Board, and Component Profile. The dashboard re-slices the export, includes full projections for a live unfinished Gameweek, and clips at GW38. [Horizon limits and solver advice](../adr/0067-planning-horizon-architecture.md) · [Explorer controls](../product/chatgpt-sites-dashboard.md#explorer-metrics-and-chart) · [CLI arguments](../../commands/solve.py).
 _Avoid_: Optimization length, 1–5 from is_next as product Explorer start, default 5 or 6, excluding the live unfinished GW after deadline from Explorer, Season Window ranking, Realized Points / All Projection in product Explorer, in-play remaining-fixtures grain
 
 **Horizon Start**:
@@ -27,8 +27,8 @@ Export of player metadata, historical rates, Event Component projections, fixtur
 _Avoid_: UI state, Transfer Plan scenarios, persisted Dream Team IDs, projection drift between CLI and Dashboard.
 
 **Dashboard Refresh**:
-In-page FPL ingest plus Primary Projection Model rewrite of the Dashboard Data Contract (Champion if none selected). Charts reload without restarting the server. Exclusive with Dream Team Solve and Transfer Plan Solve. `commands.dashboard` does not ingest on process start. When processed tables are newer than dashboard JSON (or JSON is missing), Open projects Primary from disk then serves. Else paints last JSON. `--models` still exports Comparison Slate. Does not scrape lineups. Does not require `commands.run_model` or a prior `refresh_data` before opening the dashboard. Does not Solve a Dream Team or Transfer Plan Scenarios.
-_Avoid_: Re-solve, `--rebuild-roles`, blocking process start on ingest, table-gated Project, auto-MILP on open, Dream Team Solve as Refresh, projecting Comparison Slate on Refresh
+Scheduled or operator-triggered refresh of Site projections and saved Dream Teams. Publishes both together once the batch completes.
+_Avoid_: In-page refresh job, credentialed User Squad ingest, Transfer Plan Solve.
 
 **Squad Board**:
 Explorer panel that draws the User Squad as pitch plus number strip. Header shows ITB, Free Transfer Bank, and Hit warning. Number strip shows per-Gameweek Squad xP as what-if (Δ vs User Squad). Shirt C/VC are Auto Captain and Auto Vice-Captain. When Official Captain differs from Auto Captain, a hint names the Official Captain. No User Squad: empty board and a Refresh CTA; Explorer table still works. Same Planning Horizon and Primary Projection Model as Explorer. Not a Transfer Plan. Not Interactive Squad Builder. Not Dream Team.

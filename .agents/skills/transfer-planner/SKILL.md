@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Transfer Planner
 
-Plan optimal transfers and starting lineups across upcoming Gameweeks via Mixed-Integer Linear Programming (MILP) on three-tier **Minutes Cascade**: Layer 1 (`resolve_weekly_planner_model`) → Layer 2 (external xMins CSV if supplied in prompt, else **Internal Minutes Baseline** `SP_Soft_Shield_M1`) → Layer 3a (`Availability Evidence Receipt` + `Deterministic Minutes Compiler` producing fixture-grained overrides). Preserve `commands.dashboard` isolation (`ADR 0072`); never auto-load planner receipts or override CSVs in dashboard.
+Plan optimal transfers and starting lineups across upcoming Gameweeks via Mixed-Integer Linear Programming (MILP) on three-tier **Minutes Cascade**: Layer 1 (`resolve_weekly_planner_model`) → Layer 2 (external xMins CSV if supplied in prompt, else **Internal Minutes Baseline** `SP_Soft_Shield_M1`) → Layer 3a (`Availability Evidence Receipt` + `Deterministic Minutes Compiler` producing fixture-grained overrides). Keep Site projection exports isolated from planner receipts and local override CSVs (`ADR 0072`).
 
 **Operating Rule — Default-and-Go:** Resolve defaults automatically and execute Steps 1–6 end-to-end without asking permission. Pause **only** when Conflict or Stop Gate triggers.
 

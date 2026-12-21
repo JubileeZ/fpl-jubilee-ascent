@@ -23,7 +23,7 @@ from solver.live_ft_policy import apply_live_scenario_arm
 from solver.scenarios import ARM_STRATEGIC
 from solver.solver import prep_data, solve_multi_period_fpl
 from solver.transfer_plan import serialize_transfer_plan
-from test_streamlit_planner import dataset
+from test_transfer_planner import dataset
 
 _STUDY_PATH = Path(__file__).resolve().parents[1] / "docs/research/strategic-ft-calibration/h10_hoarding_study.py"
 _STUDY_SPEC = importlib.util.spec_from_file_location("strategic_ft_h10_study", _STUDY_PATH)

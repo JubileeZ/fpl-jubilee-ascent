@@ -2,7 +2,6 @@ import pandas as pd
 from pathlib import Path
 
 from commands.export_dashboard import build_dashboard_dataset
-from dashboard.explorer import player_slice
 
 
 def test_underlying_actuals_calculation(tmp_path: Path) -> None:
@@ -326,76 +325,3 @@ def test_underlying_actuals_calculation(tmp_path: Path) -> None:
     assert z["cs_rate"] is None
     assert z["defcon_hit_rate"] is None
     assert z["saves_per_90"] is None
-
-
-def test_player_slice_underlying_fields() -> None:
-    player = {
-        "id": 1,
-        "name": "Haaland",
-        "team": "MCI",
-        "pos": "F",
-        "pos_id": 4,
-        "price": 15.0,
-        "ownership_pct": 60.0,
-        "apps": 5,
-        "actual_starts": 5,
-        "actual_minutes": 450,
-        "actual_goals": 6,
-        "actual_assists": 2,
-        "actual_gi": 8,
-        "actual_xg": 5.5,
-        "actual_xa": 1.5,
-        "actual_xgi": 7.0,
-        "goals_per_90": 1.2,
-        "assists_per_90": 0.4,
-        "gi_per_90": 1.6,
-        "xg_per_90": 1.1,
-        "xa_per_90": 0.3,
-        "xgi_per_90": 1.4,
-        "goals_per_app": 1.2,
-        "assists_per_app": 0.4,
-        "gi_per_app": 1.6,
-        "xg_per_app": 1.1,
-        "xa_per_app": 0.3,
-        "xgi_per_app": 1.4,
-        "actual_clean_sheets": 2,
-        "cs_rate": 40.0,
-        "actual_goals_conceded": 4,
-        "gc_per_90": 0.8,
-        "actual_xgc": 4.2,
-        "xgc_per_90": 0.84,
-        "defcon_hits": 0,
-        "defcon_hit_rate": 0.0,
-        "actual_saves": None,
-        "saves_per_90": None,
-        "saves_per_app": None,
-        "models": {
-            "test_model": {
-                "projections": {
-                    "gw1": {"total_xp": 7.5, "xmins": 90.0, "xp_goals": 4.0, "xp_assists": 1.5}
-                }
-            }
-        },
-    }
-
-    row = player_slice(player, "test_model", (1,))
-    assert row["Apps"] == 5
-    assert row["Starts"] == 5
-    assert row["Actual Mins"] == 450
-    assert row["Goals"] == 6
-    assert row["Assists"] == 2
-    assert row["GI"] == 8
-    assert row["xG"] == 5.5
-    assert row["xA"] == 1.5
-    assert row["xGI"] == 7.0
-    assert row["GI / 90"] == 1.6
-    assert row["xGI / 90"] == 1.4
-    assert row["GI / App"] == 1.6
-    assert row["xGI / App"] == 1.4
-    assert row["CS"] == 2
-    assert row["CS %"] == 40.0
-    assert row["GC"] == 4
-    assert row["xGC"] == 4.2
-    assert row["Defcon Hits"] == 0
-    assert row["Defcon %"] == 0.0
-

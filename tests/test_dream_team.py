@@ -7,7 +7,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
-import pytest
 
 from commands.dream_team import (
     GREENFIELD_BUDGET_M,
@@ -150,103 +149,7 @@ def test_execute_dream_team_returns_week1_ids_and_skips_dashboard_json(tmp_path:
     assert not json_path.exists()
 
 
-def test_run_dream_team_job_ok_and_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    from commands import dashboard as dash
-
-    dash.reset_dream_team_state()
-    monkeypatch.setattr(
-        "commands.dashboard.execute_dream_team",
-        lambda _processed, **_kwargs: {
-            "player_ids": list(range(1, 16)),
-            "budget": 100.0,
-            "leftover": 1.5,
-            "model": "calibrated_matchup_hybrid",
-            "horizon_start": 1,
-            "horizon": 5,
-        },
-    )
-    dash.run_dream_team_job(model_name="calibrated_matchup_hybrid", target_gw=1, horizon=5)
-    state = dash.dream_team_status()
-    assert state["status"] == "ok"
-    assert state["player_ids"] == list(range(1, 16))
-    assert state["budget"] == 100.0
-    assert state["leftover"] == 1.5
-
-    dash.reset_dream_team_state()
-
-    def boom(*_args: object, **_kwargs: object) -> dict:
-        raise ValueError("solve failed")
-
-    monkeypatch.setattr("commands.dashboard.execute_dream_team", boom)
-    dash.run_dream_team_job(model_name="x", target_gw=1, horizon=5)
-    err = dash.dream_team_status()
-    assert err["status"] == "error"
-    assert "solve failed" in str(err["error"])
-    assert err.get("player_ids") in (None, [])
-
-
-def test_handle_dashboard_api_dream_team_post_and_get(monkeypatch: pytest.MonkeyPatch) -> None:
-    from commands import dashboard as dash
-
-    dash.reset_dream_team_state()
-    captured: dict[str, object] = {}
-
-    def fake_start(**kwargs: object) -> tuple[int, dict[str, object]]:
-        captured.update(kwargs)
-        return 202, {"status": "running", "error": None, "detail": "Starting…"}
-
-    monkeypatch.setattr(dash, "start_dream_team", fake_start)
-    status, payload = dash.handle_dashboard_api(
-        "POST",
-        "/api/dream-team",
-        {"model": "linear_baseline", "horizon_start": 2, "horizon_end": 6},
-    )
-    assert status == 202
-    assert payload["status"] == "running"
-    assert captured["model_name"] == "linear_baseline"
-    assert captured["target_gw"] == 2
-    assert captured["horizon"] == 5
-
-    monkeypatch.setattr(
-        dash,
-        "dream_team_status",
-        lambda: {"status": "ok", "player_ids": [9], "error": None, "detail": "done"},
-    )
-    get_status, get_payload = dash.handle_dashboard_api("GET", "/api/dream-team", None)
-    assert get_status == 200
-    assert get_payload["player_ids"] == [9]
-
-
-def test_refresh_conflicts_with_running_dream_team() -> None:
-    from commands import dashboard as dash
-
-    dash.reset_refresh_state()
-    dash.reset_dream_team_state()
-    dash._set_dream_state(status="running", detail="Solving…")
-    status, payload = dash.handle_dashboard_api("POST", "/api/refresh", {"model": "linear_baseline"})
-    assert status == 409
-    assert "Dream Team" in str(payload["error"])
-    dash.reset_dream_team_state()
-
-
-def test_dream_team_conflicts_with_running_refresh() -> None:
-    from commands import dashboard as dash
-
-    dash.reset_refresh_state()
-    dash.reset_dream_team_state()
-    dash._set_refresh_state(status="running", detail="Ingesting…")
-    status, payload = dash.handle_dashboard_api(
-        "POST",
-        "/api/dream-team",
-        {"model": "linear_baseline", "horizon_start": 1, "horizon_end": 5},
-    )
-    assert status == 409
-    assert "Refresh" in str(payload["error"])
-    dash.reset_refresh_state()
-
-
 def test_highs_honours_parallel_and_threads_options() -> None:
     src = Path("solver/solver.py").read_text(encoding="utf-8")
     assert 'options.get("parallel", "on")' in src
     assert 'setOptionValue("threads"' in src
-

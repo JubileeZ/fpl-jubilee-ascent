@@ -1,19 +1,12 @@
 # FPL-Jubilee-Ascent
 
-FPL score projection and optimization engine. Ingests FPL API data, evaluates models via backtesting, generates transfer plans via MILP. Weekly product: Streamlit analytics dashboard with Explorer (Watchlist & Dream Team), Research, and Model Methodology; transfer plan optimization via CLI.
+FPL score projection and optimization engine. Ingests FPL API data, evaluates models via backtesting, and generates transfer plans via MILP.
 
-## Start the dashboard
+## Open the dashboard
 
-```powershell
-uv sync --locked
-uv run python -m commands.dashboard
-```
+Open [FPL Jubilee Ascent](https://fpl-jubilee-ascent.jubileez.chatgpt.site) with the owning ChatGPT account. Use My Season, Player Explorer, Watchlist, Dream Teams, Research, and How Projections Work. [Dashboard guide](docs/product/chatgpt-sites-dashboard.md)
 
-Open `http://127.0.0.1:8000`. Public analytics load immediately. Search and filter players in Explorer, track transfer targets in your interactive Watchlist, and run Dream Team optimization. Transfer planning runs privately via CLI (`uv run python -m commands.solve`).
-
-Navigation starts collapsed; open upper-left chevron to switch workspace. Smaller windows stack controls, Player groups, and charts; inspection opens focused dialog; tables scroll locally.
-
-Read [dashboard usage guide](docs/product/dashboard-usage.md) for complete workflow; [launch/deployment guide](docs/product/streamlit-planner-deployment.md) for Streamlit Community Cloud setup. Alternate `commands.streamlit_planner` launches same app on port 8501.
+Run credentialed Transfer Plans locally with `uv run python -m commands.solve`.
 
 ## Requirements
 
@@ -69,29 +62,18 @@ FPL squad with configured credentials. FPL access is read-only. Apply any
 recommended changes yourself in FPL.
 See the [lineup review skill](.agents/skills/review-fpl-lineup/SKILL.md).
 
-### Weekly loop (product path)
+### Weekly loop
 
-1. Python 3.14 + `uv sync --locked`; configure auth fallback as needed ([Installation](#installation)).
-2. Environment variables or local `.env`: `FPL_TOKEN`, or `FPL_EMAIL` and `FPL_PASSWORD` for authenticated User Squad.
-3. Open the dashboard:
+1. Open the private Site to review projections, Dream Teams, and the Watchlist.
+2. Configure local FPL authentication for User Squad access. [Installation](#installation)
+3. Run `uv run python -m commands.refresh_data` to refresh local Official data and User Squad.
+4. Run `uv run python -m commands.solve` to generate a Transfer Plan in `data/solution.json`.
 
-```bash
-uv run python -m commands.dashboard
-```
-
-4. Visit `http://127.0.0.1:8000` (prefer `127.0.0.1` over `localhost`).
-5. In **Transfer Planner**, click **Refresh**; wait for live ingest and projections to finish.
-6. Set **Horizon end**, click **Generate plan**, wait for solver completion. Choose **Preview policy**, then **Adopt preview policy**; compare Optimal / No Hit / Conservative and rolling before adoption.
-7. Click Player to inspect stats/projections. Sell or replace from selected week; bench/captain/vice overrides affect selected week. Click Position-labelled vacancy to add replacement. Complete squad, resolve conflicts, then **Optimize remaining transfers**.
-8. Read transfers, bank, Free Transfers, Hits, scores below squad. Draft autosaves; reload restores planner. Explorer What-If remains separate.
-
-Dashboard runs refresh and solver jobs; separate CLI commands optional. Without authenticated squad, Explorer can inspect cached public projections; planner/What-If require squad ingestion. Refresh needs network access. Stop with Ctrl+C. [Full usage guide](docs/product/dashboard-usage.md).
-
-Projection model names (CLI identifiers): [docs/model_name.md](docs/model_name.md).
+[Projection model names](docs/model_name.md)
 
 ### CLI projections and advanced Transfer Plan
 
-Model Champion: `config/model_selection.json` `champion`. Fixture xP scale on Feature Contract: **Calibrated Matchup Share** when this-season Official club xG exists ([ADR 0040](docs/adr/0040-calibrated-matchup-share-shrinkage.md)); else Club Strength; else neutral ×1.0 ([ADR 0037](docs/adr/0037-fdr-fallback-multiplier-neutral.md)). Modified FDR is difficulty only. Planner solve and `commands.solve` use Champion. Explorer **Projection model** selects available exported model; `--model` projects another catalog name.
+Model Champion: `config/model_selection.json` `champion`. Fixture xP scale on Feature Contract: **Calibrated Matchup Share** when this-season Official club xG exists ([ADR 0040](docs/adr/0040-calibrated-matchup-share-shrinkage.md)); else Club Strength; else neutral ×1.0 ([ADR 0037](docs/adr/0037-fdr-fallback-multiplier-neutral.md)). Modified FDR is difficulty only. Planner solve and `commands.solve` use Champion. Use `--model` to select another catalog name for local CLI runs.
 
 ```bash
 uv run python -m commands.run_model --horizon 5
@@ -113,7 +95,8 @@ Full CLI recipes follow.
 - `features/`, `models/`, `projections/` — feature contracts, projection models, solver exports, Explorer slice metrics
 - `backtesting/` — walk-forward evaluation and decision-regret logic
 - `commands/` — runnable CLI entry points
-- `dashboard/` — complete Streamlit dashboard (`uv run python -m commands.dashboard`)
+- `dashboard_site/` — private Site frontend, Worker, and snapshot export
+- `dashboard/` — snapshot content helpers, generated dashboard export, and planner helpers
 - `config/` — Model Champion selection
 - `solver/` — vendored MILP solver
 - `tests/` — automated checks
@@ -339,26 +322,13 @@ uv run python -m commands.decision_regret --entry_id PUBLIC_ENTRY_ID \
 
 The command writes `data/reports/decision_regret.csv` by default.
 
-### 8. Open and use the Dashboard
+### 8. Export dashboard data
 
 ```bash
-uv run python -m commands.dashboard
+uv run python -m commands.export_dashboard
 ```
 
-Open `http://127.0.0.1:8000`. Launcher projects from local processed tables when exported JSON missing/stale; **Refresh** explicitly ingests live data. Stop with Ctrl+C. Alternate `commands.streamlit_planner` launches identical app on port 8501. Run one launcher at a time against shared storage.
-
-Open upper-left navigation chevron; choose **Transfer Planner**, **Explorer**, **Research**, or **Model Methodology**. Close navigation for more content width. Layout adapts to available window/sidebar width; Player labels wrap, charts stack, tables keep local horizontal scroll.
-
-- **Transfer Planner:** Read deadline/data-age summary; Generate plan, Preview policy, compare with rolling, then Adopt preview policy. Choose Gameweek; click Player for inspection, Sell/Bench/Replace/captain actions. Fill vacancies with eligible replacements; resolve conflicts before Optimize remaining transfers. Draft autosaves; Reset to solver confirms replacement of manual choices.
-- **Explorer:** Projection model and independent horizon; filters apply to charts/table, including minimum minutes. Inspect chart/table selection or use Inspect Player + View player details. Squad What-If uses replacement, starter/bench, captain, and bench-order controls; session-only, separate from planner. Dream Team/advanced strategy results remain independent.
-- **Research:** search/select topic, read/download note, preview/download companion CSVs.
-- **Model Methodology:** Champion, pipeline layers/formulas, Candidate policy; draft/download research prompt without running experiment.
-
-[Complete usage and recovery guide](docs/product/dashboard-usage.md). [Launch/storage/deployment preparation](docs/product/streamlit-planner-deployment.md). [Responsive behavior and verification limits](docs/product/dashboard-responsive-layout.md).
-
-Local `.env`, User Squad, projections, solver exports, and drafts do not sync through git pull. Refresh regenerates live data/projections; disk projection/export/solve resolves Official tables from Live Season Pin when needed, leaving User Squad untouched (ADR 0036).
-
-Launcher flags: `--no-browser`, `--port`; `--model`/`--models` select models when export occurs. `--export-only` writes JSON without serving; `--horizon` (1–10, default 6) and `--target_gw` select export window. Page horizon controls slice available exported projections; changing them does not rerun projection model.
+Export writes `dashboard/dashboard_data.json` for Site snapshot packaging. Use `--model` or `--models` to select models, or `--horizon` and `--target_gw` to configure the export. The Site refresh workflow publishes projections and Dream Teams together. [Site refresh and publishing guide](docs/product/chatgpt-sites-dashboard.md)
 
 ### 9. Season Archiving
 

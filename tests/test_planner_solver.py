@@ -7,7 +7,7 @@ from commands.solve import build_my_data_from_parent_state
 from dashboard.planner import Planner
 from dashboard.planner_service import PlannerPaths, solver_options
 from solver.solver import prep_data, solve_multi_period_fpl
-from test_streamlit_planner import dataset
+from test_transfer_planner import dataset
 
 
 def test_real_milp_preserves_manual_transfer_bench_and_captain(tmp_path: Path) -> None:

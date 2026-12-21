@@ -1,5 +1,7 @@
 # Streamlit Dashboard Launch and Deployment Guide
 
+> Historical record of retired local dashboard. [Current Site and publishing guide](chatgpt-sites-dashboard.md) · [Local Transfer Planner CLI](../../README.md#weekly-loop)
+
 Status: decoupled public analytics dashboard + local CLI transfer solver. Single manager, one web application process. Explorer (with Watchlist & Dream Team), Research, Model Methodology share public web app. Transfer optimization exclusively CLI. ADR 0060.
 
 Daily workflow: [dashboard usage guide](dashboard-usage.md). Window/sidebar behavior: [responsive layout](dashboard-responsive-layout.md).
