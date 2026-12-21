@@ -195,3 +195,55 @@ PREDECLARED_VARIANTS: dict[str, Callable[[], GkRareEventSaveShrinkModel]] = {
     "a2_saves_k1080": lambda: GkRareEventSaveShrinkModel(rare_k=None, saves_k=1080.0, variant_name="a2_saves_k1080"),
     "a2_saves_k1800": lambda: GkRareEventSaveShrinkModel(rare_k=None, saves_k=1800.0, variant_name="a2_saves_k1800"),
 }
+
+
+class A1RareK3600(GkRareEventSaveShrinkModel):
+    def __init__(self) -> None:
+        super().__init__(rare_k=3600.0, saves_k=None, variant_name="a1_rare_k3600")
+
+
+class A1RareKInf(GkRareEventSaveShrinkModel):
+    def __init__(self) -> None:
+        super().__init__(rare_k=math.inf, saves_k=None, variant_name="a1_rare_kinf")
+
+
+class A2SavesK1080(GkRareEventSaveShrinkModel):
+    def __init__(self) -> None:
+        super().__init__(rare_k=None, saves_k=1080.0, variant_name="a2_saves_k1080")
+
+
+class A2SavesK1800(GkRareEventSaveShrinkModel):
+    def __init__(self) -> None:
+        super().__init__(rare_k=None, saves_k=1800.0, variant_name="a2_saves_k1800")
+
+
+class BundleA1K3600A2K1080(GkRareEventSaveShrinkModel):
+    def __init__(self) -> None:
+        super().__init__(rare_k=3600.0, saves_k=1080.0, variant_name="bundle_a1_k3600_a2_k1080")
+
+
+class BundleA1K3600A2K1800(GkRareEventSaveShrinkModel):
+    def __init__(self) -> None:
+        super().__init__(rare_k=3600.0, saves_k=1800.0, variant_name="bundle_a1_k3600_a2_k1800")
+
+
+class BundleA1KInfA2K1080(GkRareEventSaveShrinkModel):
+    def __init__(self) -> None:
+        super().__init__(rare_k=math.inf, saves_k=1080.0, variant_name="bundle_a1_kinf_a2_k1080")
+
+
+class BundleA1KInfA2K1800(GkRareEventSaveShrinkModel):
+    def __init__(self) -> None:
+        super().__init__(rare_k=math.inf, saves_k=1800.0, variant_name="bundle_a1_kinf_a2_k1800")
+
+
+PROTOTYPES: dict[str, type[GkRareEventSaveShrinkModel]] = {
+    "a1_rare_k3600": A1RareK3600,
+    "a1_rare_kinf": A1RareKInf,
+    "a2_saves_k1080": A2SavesK1080,
+    "a2_saves_k1800": A2SavesK1800,
+    "bundle_a1_k3600_a2_k1080": BundleA1K3600A2K1080,
+    "bundle_a1_k3600_a2_k1800": BundleA1K3600A2K1800,
+    "bundle_a1_kinf_a2_k1080": BundleA1KInfA2K1080,
+    "bundle_a1_kinf_a2_k1800": BundleA1KInfA2K1800,
+}

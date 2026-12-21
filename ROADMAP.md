@@ -5,7 +5,7 @@ Active work and deferred decisions only. Shipped system truth → [current-state
 ## Active work
 
 - **2026-27 shadow capture & next-gen candidate search vs `glm_def_l10_sup_k8`.** Dynamic live `collect` captures second-half `2026-27` shadow receipts and auto-rolls into `2027-28 GW1` strict `ADR 0070` confirmation ([ADR 0078](docs/adr/0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md), [ADR 0080](docs/adr/0080-champion-glm-def-l10-sup-k8.md)); Layer 1/2/3 candidate search targets `2027-28 GW1` finalist freezing.
-- **GK transfer churn root-cause fix ([#393](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/393)).** Workstream 1 (`#394–#396`) shipped (`horizon` & `0.0` defaults kept; opt-in `terminal_ft_discount_mode` + unscaled `gk_transfer_friction`); next: Workstream 2 (`#398–#399`) `S-1`/`S-2` evaluation of rare-event & GKP save shrinkage subclass (`2027-28 GW1` slate).
+- **GK transfer churn root-cause fix ([#393](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/393), closed).** Workstream 1 (`#394–#396`) kept `horizon` & `0.0` defaults + unlocked opt-in `terminal_ft_discount_mode` / unscaled `gk_transfer_friction` ([ADR 0065](docs/adr/0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md)). Workstream 2 (`#397–#399`) screened `A1`/`A2` on `S-1`: `0/4` standalone pass (`S-2` preserved); `A2` (`a2_saves_k1080`/`k1800`) admitted `open` to Bundle Pool for `2027-28 GW1` composition; `A1` `inconclusive` ([note](docs/research/gk-rare-event-save-shrinkage/gk-rare-event-save-shrinkage.md)).
 
 ## Deferred work
 
