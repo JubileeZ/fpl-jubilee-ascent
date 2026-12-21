@@ -6,7 +6,7 @@
 **Status**: Active — Champion promoted (ADR 0045)  
 **Purpose**: Find Candidate beating Champion `hold_chase_challenger` on Historical Promotion Gate; record lever evidence.  
 **Scope**: 5 parallel smoke lanes (fit layer, top-end ordering, minutes/defence, learned model, ensembles) → stacked Candidate → gate. No feature-builder changes.  
-**Related**: [ADR 0045](../../adr/0045-champion-face-value-challenger.md) · [ADR 0044](../../adr/0044-blended-eval-target-promotion-primary.md) · [layer-diagnosis-133](../champion-component-gap/layer-diagnosis-133.md) · [Eval canon](../INDEX.md)  
+**Related**: [ADR 0045](../../adr/0045-champion-face-value-challenger.md) · [ADR 0044](../../adr/0044-blended-eval-target-promotion-primary.md) · [layer-diagnosis-133](../../research/champion-component-gap/layer-diagnosis-133.md) · [Eval canon](../../research/EVAL-CANON.md)
 **Artifact**: [face_value_gate_summary.csv](face_value_gate_summary.csv) `combined_delta` / `boot_p_gt0` · [smoke_lane_results.csv](smoke_lane_results.csv) `combined_delta` (frozen smoke snapshot)
 
 ## Sources

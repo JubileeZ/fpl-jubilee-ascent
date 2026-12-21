@@ -6,7 +6,7 @@
 **Status**: Closed — archived, neither arm admitted; Champion stands
 **Purpose**: Test whether adjusted-additive or multiplicative attack fixture scale restores xP swing toward blend behavior without breaking blend MAE
 **Scope**: Three-arm walk-forward (Champion default / additive-adjusted / multiplicative). Model-effect-only: builder defaults unchanged, variants pass explicit params (blend_weight precedent). DEF/GKP untouched. Easy-slice spend bounded at +0.450 process bias. Not a live change; winner enters via Candidate Admission.
-**Related**: [ADR 0040](../../adr/0040-calibrated-matchup-share-shrinkage.md) · [ADR 0044](../../adr/0044-blended-eval-target-promotion-primary.md) · [Cross-GW dispersion](../research/xp-cross-gw-dispersion/xp-cross-gw-dispersion.md) · [INDEX](../research/INDEX.md)
+**Related**: [ADR 0040](../../adr/0040-calibrated-matchup-share-shrinkage.md) · [ADR 0044](../../adr/0044-blended-eval-target-promotion-primary.md) · [Cross-GW dispersion](../xp-cross-gw-dispersion/xp-cross-gw-dispersion.md) · [INDEX](../../research/INDEX.md)
 **Artifact**: [candidate_swing_summary.csv](candidate_swing_summary.csv) `blend_mae` (to be written)
 
 > `Updated` is last note revision time. `Data stamp` is freshness of data or source evidence. Do not add duplicate `Last update` fields.

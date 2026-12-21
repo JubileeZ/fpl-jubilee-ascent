@@ -73,7 +73,7 @@ See the [lineup review skill](.agents/skills/review-fpl-lineup/SKILL.md).
 
 ### CLI projections and advanced Transfer Plan
 
-Model Champion: `config/model_selection.json` `champion`. Fixture xP scale on Feature Contract: **Calibrated Matchup Share** when this-season Official club xG exists ([ADR 0040](docs/adr/0040-calibrated-matchup-share-shrinkage.md)); else Club Strength; else neutral ×1.0 ([ADR 0037](docs/adr/0037-fdr-fallback-multiplier-neutral.md)). Modified FDR is difficulty only. Planner solve and `commands.solve` use Champion. Use `--model` to select another catalog name for local CLI runs.
+Model Champion: `config/model_selection.json` `champion`. Fixture xP scale on Feature Contract: **Calibrated Matchup Share** when this-season Official club xG exists ([ADR 0040](docs/adr/0040-calibrated-matchup-share-shrinkage.md)); else Club Strength; else neutral ×1.0 ([ADR 0037](docs/adr/0037-fdr-fallback-multiplier-neutral.md)). Modified FDR is difficulty only. Transfer Planner model selection uses freshness checks. Pass `--champion` to select the Confirmed Champion. Use `--model` to select another catalog name for local CLI runs.
 
 ```bash
 uv run python -m commands.run_model --horizon 5
@@ -81,7 +81,7 @@ uv run python -m commands.solve --horizon 5
 uv run python -m commands.report --horizon 5
 ```
 
-`commands.solve` defaults to a single-arm no-hit MILP (`weekly_hit_limit=0`, gap 0.0) and writes to `data/solution.json`. Add `--scenarios` to solve all 3 scenario arms (Optimal, No Hit, Conservative) into `data/transfer_plan_scenarios.json`; add `--allow-hits` to permit transfer hits. Use CLI for preseason draft and advanced flags:
+`commands.solve` defaults to a single Strategic arm with a weekly hit limit of two and writes `data/solution.json`. Use `--no-hit` for Free Transfers only, or `--scenarios` to compare Strategic, Unconstrained, and No Hit in `data/transfer_plan_scenarios.json`. Use CLI for preseason draft and advanced flags:
 
 ```bash
 uv run python -m commands.solve --preseason --xmin_lb 0
@@ -167,9 +167,7 @@ the projection run.
 
 ### 3. Generate Transfer Plan (Solve MILP)
 
-**Weekly path:** dashboard **Transfer Planner** → **Generate plan**; inspect/edit recommendations by Gameweek. **Optimize remaining transfers** preserves explicit choices. Saved dashboard draft/results under `data/planner/`. See [dashboard usage guide](docs/product/dashboard-usage.md).
-
-**CLI** for preseason draft or advanced flags:
+Use the local Transfer Planner CLI after [refreshing your User Squad](#weekly-loop).
 
 **Preseason solver** (new squad selection):
 
@@ -183,7 +181,7 @@ uv run python -m commands.solve --preseason --xmin_lb 0
 uv run python -m commands.solve --horizon 10
 ```
 
-Live Transfer Plans (dashboard **Generate plan** / **Optimize remaining transfers**, and `commands.solve`) default to exact mathematical proof with zero gap (`gap=0.0`, [ADR 0057](docs/adr/0057-zero-gap-digest-caching-3-arm-transfer-plan.md), superseding ADR 0043). Solver scenarios use deterministic input digest caching when inputs unchanged. `commands.solve` executes all 3 arms (Optimal, No Hit, Conservative) concurrently by default; pass `--single` for single-plan execution or `--force` to bypass cache. The 20-minute clock remains safety backstop.
+The default relative optimality gap is 0.0. A time limit can still end a solve before it proves optimality. Repeated scenario solves can reuse results via the input digest. Pass `--force` to bypass the cache. [Solve policy](docs/adr/0057-zero-gap-digest-caching-3-arm-transfer-plan.md)
 
 **No Hit solver** (disallows paid transfer hits; free transfers only, matching ADR 0042 No Hit arm):
 
@@ -191,13 +189,13 @@ Live Transfer Plans (dashboard **Generate plan** / **Optimize remaining transfer
 uv run python -m commands.solve --horizon 6 --no_hit
 ```
 
-**Full proof** (`--gap 0`): search until the Solver Objective is proven, instead of stopping within 1% of the best value. Live default is `--gap 0.01`.
+Use `--gap 0` to request a zero relative gap explicitly.
 
 ```bash
 uv run python -m commands.solve --horizon 6 --gap 0
 ```
 
-**Booked chips:** force one chip onto a gameweek inside the horizon. At most one chip per gameweek. The horizon must include every booked gameweek (default horizon 6 from the next deadline does not reach a later chip week).
+**Booked chips:** force one chip onto a gameweek inside the horizon. At most one chip per gameweek. The horizon must include every booked gameweek (default horizon is 10 Gameweeks from the next deadline).
 
 | Flag | Chip |
 |------|------|
@@ -206,15 +204,15 @@ uv run python -m commands.solve --horizon 6 --gap 0
 | `--use_fh` | Free Hit |
 | `--use_tc` | Triple Captain |
 
-Pass a gameweek, or comma-separated gameweeks. No Hit plus a full proof, with Triple Captain in GW11 and Free Hit in GW12, starting from the next deadline (GW6 needs horizon 7 to include GW12):
+Pass a gameweek, or comma-separated gameweeks. No Hit with a zero target gap, with Triple Captain in GW11 and Free Hit in GW12, starting from the next deadline (GW6 needs horizon 7 to include GW12):
 
 ```bash
 uv run python -m commands.solve --horizon 7 --use_tc 11 --use_fh 12 --no_hit --gap 0
 ```
 
-The solver reads `data/<champion>.csv` (Champion from `config/model_selection.json`), not a leftover `datasource` in `data/user_settings.json`. Pass `--model NAME` only to score a different catalog CSV (or pass `--champion`).
+The solver uses projections for the model selected by Transfer Planner preflight. Pass `--model NAME` for a specific model or `--champion` for the Confirmed Champion, subject to freshness and eligibility checks.
 
-*Note:* Tune the horizon, decay, hit cost, No Hit mode (`--no_hit` / `--weekly_hit_limit 0`), Solver Objective gap (`--gap 0` for a full proof; live default 0.01), booked chips (`--use_wc`, `--use_bb`, `--use_fh`, `--use_tc`), and other supported solver options explicitly
+*Note:* Tune the horizon, decay, hit cost, No Hit mode (`--no_hit` / `--weekly_hit_limit 0`), Solver Objective gap (`--gap 0` for a zero target gap, the default), booked chips (`--use_wc`, `--use_bb`, `--use_fh`, `--use_tc`), and other supported solver options explicitly
 (for example `--horizon 6 --decay_base 0.85 --hit_cost 4 --xmin_lb 0`).
 Unsupported solver options fail before solving.
 

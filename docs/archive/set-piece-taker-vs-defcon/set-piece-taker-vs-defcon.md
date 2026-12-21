@@ -6,7 +6,7 @@
 **Status**: Active
 **Purpose**: Decide when a set-piece taker with weaker Defcon is the better pick than a non-taker with stronger expected Defcon.
 **Scope**: Outfield regulars (≥900 minutes and ≥10 starts of 60+). Penalty / corner / direct-FK primary from FPL `*_order==1`. Not set-piece *targets* (box headers). Not live 2026/27 projections (`data/processed` absent this session).
-**Related**: [`INDEX.md`](../INDEX.md) · [ADR 0003](../../adr/0003-reconstruct-points-from-event-components.md) · `models/participation_penalty_hybrid.py` penalty isolation
+**Related**: [`INDEX.md`](../../research/INDEX.md) · [ADR 0003](../../adr/0003-reconstruct-points-from-event-components.md) · `models/participation_penalty_hybrid.py` penalty isolation
 **Artifact**: [def_breakeven.csv](def_breakeven.csv) `net_sp_vs_high_defcon` · [mid_breakeven.csv](mid_breakeven.csv) `mean_pts_per_start` · [def_examples.csv](def_examples.csv) `pts_per_start` · [implied_setpiece_xp.csv](implied_setpiece_xp.csv) `xp_per90`
 
 > `Updated` is last note revision time. `Data stamp` is freshness of data or source evidence.

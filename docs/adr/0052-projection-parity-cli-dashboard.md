@@ -13,6 +13,6 @@ Root cause:
 ## Decision
 1. **Projection Parity Invariant**: For all unfinished Gameweeks $g \ge \text{target\_gw}$, projected points and minutes across all players in `data/{model_name}.csv` and `data/dashboard_data.json` strictly identical ($\Delta = 0.00$).
 2. **Operational Horizon Origin**: Dashboard features and predictions start at `horizon_start = resolve_horizon_start(processed_dir)` through `SEASON_END_GW = 38`. Finished weeks not projected.
-3. **Atomic Dual Emission**: `commands.export_dashboard` / `commands.dashboard` share canonical `run_dashboard_export()`. Single in-memory model predict pass emits both `data/{model_name}.csv` (`write_solver_projection_csvs`) and `dashboard_data.json` (`build_dashboard_dataset`).
+3. **Atomic Dual Emission**: `commands.export_dashboard` runs canonical `run_dashboard_export()`. Site snapshot packaging consumes its export ([ADR 0084](0084-private-chatgpt-sites-dashboard.md)). Single in-memory model predict pass emits both `data/{model_name}.csv` (`write_solver_projection_csvs`) and `dashboard_data.json` (`build_dashboard_dataset`).
 4. **Defense-in-Depth Model Guard**: `models.base.resolve_asof_target_gw` advances `target_gw` past latest finished Gameweek in history if features start earlier.
 5. **Continuous Verification**: Enforced via `tests/test_projection_parity.py` in standard pytest suite and pre-commit gate.

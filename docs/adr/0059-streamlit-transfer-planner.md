@@ -1,6 +1,6 @@
 # Single Editable Transfer Plan in Streamlit
 
-**Status:** Accepted, 2026-10-08. Implementation authorized through `/implement`; supersedes ADR 0058's branching UI for new Streamlit planner. Existing React dashboard retained for Explorer and legacy access.
+**Status:** Superseded by [ADR 0084](0084-private-chatgpt-sites-dashboard.md). Originally accepted 2026-10-08. Implementation authorized through `/implement`; supersedes ADR 0058's branching UI for new Streamlit planner. Existing React dashboard retained for Explorer and legacy access.
 
 Replace branching canvas with single editable Gameweek plan. Player click opens details; distinct sell/bench actions update ownership or selected-week lineup. Automatic legal XI + manual overrides, persistent incomplete drafts, visible solver recommendations, and future-week recalculation address user's planning workflow. Retain Optimal / No Hit / Conservative and ADR 0057 solver settings.
 

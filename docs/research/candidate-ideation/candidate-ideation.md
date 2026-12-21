@@ -396,7 +396,7 @@ The lever is logged as **Dead** in `docs/research/candidate-ledger/candidate_led
 ## Sources & Ideation Pipeline
 
 - **Primary**: Frontier LLM Collaborations via structured prompt briefs.
-- **Repository data**: [`candidate_ledger.csv`](../candidate-ledger/candidate_ledger.csv), [`config/model_selection.json`](../../config/model_selection.json), [`backtesting/promotion.py`](../../backtesting/promotion.py).
+- **Repository data**: [`candidate_ledger.csv`](../candidate-ledger/candidate_ledger.csv), [`config/model_selection.json`](../../../config/model_selection.json), [`backtesting/promotion.py`](../../../backtesting/promotion.py).
 
 ```mermaid
 flowchart LR

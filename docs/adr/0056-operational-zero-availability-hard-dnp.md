@@ -8,7 +8,7 @@ Enforces immediate next-gameweek hard DNP (`p_dnp = 1.0`, `0.0` projected minute
 
 ADR 0010 defined the Participation State contract and established that players with `chance_of_playing <= 0.0` for the immediate next gameweek (`is_immediate_next_gw == True`) receive a hard DNP override. To prevent post-hoc injury knowledge from contaminating historical backtest evaluations, this override was explicitly guarded by `has_availability_snapshot == True`.
 
-In live operational environments (such as `commands.refresh_data`, `commands.dashboard`, and `commands.solve`), features are constructed from the active FPL `bootstrap-static` elements API (`as_of_gw is None`), meaning `has_availability_snapshot` is `False`. Because of this guard, red-flagged assets (injured `'i'`, suspended `'s'`, unavailable `'u'`, or ineligible to face parent club `'n'`) bypassed the hard DNP override in live runs, receiving Bayesian prior appearance minutes (20–60 minutes) and nonzero expected points.
+In live operational environments (such as `commands.refresh_data`, `commands.export_dashboard`, and `commands.solve`), features are constructed from the active FPL `bootstrap-static` elements API (`as_of_gw is None`), meaning `has_availability_snapshot` is `False`. Because of this guard, red-flagged assets (injured `'i'`, suspended `'s'`, unavailable `'u'`, or ineligible to face parent club `'n'`) bypassed the hard DNP override in live runs, receiving Bayesian prior appearance minutes (20–60 minutes) and nonzero expected points.
 
 ## Decision
 

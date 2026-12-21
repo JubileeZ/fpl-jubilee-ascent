@@ -61,7 +61,7 @@ Source: [standalone_summary.csv](standalone_summary.csv) (all 13 variants passed
 
 ## Stage 2: ADR 0075 Bundles & LOO Ablations (`2025-26` `S-1`)
 
-Source: [bundle_summary.csv](bundle_summary.csv) (all 4 bundles passed `15/15` guards, `14/14` prefix parity, and `inert = False`). Notice `bundle_sched_all3` swaps GW2–3 assist fallback cleanly to `att_deb_s20` and switches assists to `glm_ast_l15` in GW4+ with zero double-counting ([prototypes](../../candidate-ideation/prototypes/sched_glm_bundles/prototypes.py)).
+Source: [bundle_summary.csv](bundle_summary.csv) (all 4 bundles passed `15/15` guards, `14/14` prefix parity, and `inert = False`). Notice `bundle_sched_all3` swaps GW2–3 assist fallback cleanly to `att_deb_s20` and switches assists to `glm_ast_l15` in GW4+ with zero double-counting ([prototypes](../candidate-ideation/prototypes/sched_glm_bundles/prototypes.py)).
 
 | Bundle | Blended (`blend50`) | Realized | Process | HGW Decayed | `p_sup` | `points_mse_delta` | LOO `def` | LOO `ast` | LOO `att` | `s1_finalist_ready` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|

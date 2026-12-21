@@ -79,7 +79,7 @@ Evidence: [candidate_gate.csv](candidate_gate.csv) (2 rows).
 | **2024–25** | `confirm` | GW1–38 | None | **-0.1528 pts/GW** | **0.3764** | **1 / 3** | **PASS (5/5)** | **FAIL** |
 
 #### Why did it fail Confirmation Season (2024–25)?
-In `2024–25`, the confirmation season runs **without prior-season seed data** (ADR 0047). Without prior-season history, in-season ML feature tables lack the historical baseline depth available in `dev`. Furthermore, the 2024–25 season featured extreme high-volume scoring runs by elite talisman assets (e.g. Cole Palmer and Erling Haaland). Champion [`def_xg_shrink_challenger`](../def_xg_shrink_challenger/def_xg_shrink_challenger.md) with static empirical Bayes shrinkage ($K=2400$) captures their raw output without dampening, whereas within-season ML models over-regularized goal residuals, producing a $-0.959$ pts/GW deficit in the `early_mid` segment.
+In `2024–25`, the confirmation season runs **without prior-season seed data** (ADR 0047). Without prior-season history, in-season ML feature tables lack the historical baseline depth available in `dev`. Furthermore, the 2024–25 season featured extreme high-volume scoring runs by elite talisman assets (e.g. Cole Palmer and Erling Haaland). Champion [`def_xg_shrink_challenger`](../../adr/0055-champion-def-xg-shrink-challenger.md) with static empirical Bayes shrinkage ($K=2400$) captures their raw output without dampening, whereas within-season ML models over-regularized goal residuals, producing a $-0.959$ pts/GW deficit in the `early_mid` segment.
 
 Because the candidate produced a negative net delta ($-0.153$) and bootstrap $P = 0.376 < 0.60$ on `confirm`, it fails the two-season gate under ADR 0047.
 
@@ -87,11 +87,11 @@ Because the candidate produced a negative net delta ($-0.153$) and bootstrap $P 
 
 ## Decision
 
-**Verdict**: Candidate evaluated and rejected under ADR 0047 confirmation protocol. Model Champion [`def_xg_shrink_challenger`](../../models/def_xg_shrink_challenger.py) in [`config/model_selection.json`](../../config/model_selection.json) stands unchanged.
+**Verdict**: Candidate evaluated and rejected under ADR 0047 confirmation protocol. Model Champion [`def_xg_shrink_challenger`](../../../models/def_xg_shrink_challenger.py) in [`config/model_selection.json`](../../../config/model_selection.json) stands unchanged.
 
 **Details**:
-- Built candidate [`ApexPredatorChallengerModel`](../../models/apex_predator_challenger.py) and registered in [`docs/model_name.md`](../../docs/model_name.md).
-- Passed all unit and leakage tests in [`tests/test_apex_predator_challenger.py`](../../tests/test_apex_predator_challenger.py) and [`tests/test_ml_panel_leakage.py`](../../tests/test_ml_panel_leakage.py).
+- Built candidate [`ApexPredatorChallengerModel`](../../../models/apex_predator_challenger.py) and registered in [`docs/model_name.md`](../../model_name.md).
+- Passed all unit and leakage tests in [`tests/test_apex_predator_challenger.py`](../../../tests/test_apex_predator_challenger.py) and [`tests/test_ml_panel_leakage.py`](../../../tests/test_ml_panel_leakage.py).
 - Staged results in [`smoke.csv`](smoke.csv) and [`candidate_gate.csv`](candidate_gate.csv).
 - Logged lever as `dead` in [`candidate_ledger.csv`](../../research/candidate-ledger/candidate_ledger.csv) and [`candidate-ledger.md`](../../research/candidate-ledger/candidate-ledger.md) (`revisit_after = 2027-10-21`).
 

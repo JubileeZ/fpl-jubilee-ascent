@@ -6,7 +6,7 @@
 **Status**: Active
 **Purpose**: Settle whether weekly points are holdable (buy good, HODL) or chaseable (fixture/form trading) — and where fixtures actually pay
 **Scope**: Descriptive panel only (correlations, hit rates, persistence). No transfer-policy simulation; no blending (raw Realized grain). Not a model evaluation.
-**Related**: [ADR 0033](../../adr/0033-transfer-plan-hits-until-champion-bias.md) · [Cross-GW dispersion](../xp-cross-gw-dispersion/xp-cross-gw-dispersion.md) · [INDEX](../INDEX.md)
+**Related**: [ADR 0033](../../adr/0033-transfer-plan-hits-until-champion-bias.md) · [Cross-GW dispersion](../xp-cross-gw-dispersion/xp-cross-gw-dispersion.md) · [INDEX](../../research/INDEX.md)
 **Artifact**: [hold_chase_summary.csv](hold_chase_summary.csv) `value`
 
 > `Updated` is last note revision time. `Data stamp` is freshness of data or source evidence. Do not add duplicate `Last update` fields.

@@ -16,7 +16,7 @@ Standalone qualification of EXT-40 static controls reproduced under EXT-41. Fixe
 
 ## Evidence and protocol
 
-Certified rolling Strategic replay, six-Gameweek planning horizon, zero target gap, 600-second cap per solve. Independent ownership trajectories use the same neutral opening anchor and native chip calendar. Paired native FPL net points subtract hit costs. Qualification requires a positive net difference and all applicable projection and segment guards in both seasons. [Historical boundaries](../adr/0069-annual-rolling-validation-and-dual-tier-promotion.md) · [Qualification policy](../adr/0071-certified-solver-budget-and-milp-qualification-calibration.md)
+Certified rolling Strategic replay, six-Gameweek planning horizon, zero target gap, 600-second cap per solve. Independent ownership trajectories use the same neutral opening anchor and native chip calendar. Paired native FPL net points subtract hit costs. Qualification requires a positive net difference and all applicable projection and segment guards in both seasons. [Historical boundaries](../../adr/0069-annual-rolling-validation-and-dual-tier-promotion.md) · [Qualification policy](../../adr/0071-certified-solver-budget-and-milp-qualification-calibration.md)
 
 Recomputed all three paired season results from 38 unique weekly rows per test. Hit counts in the paired score tables represent four FPL points per hit. Verified weekly gross-to-net reconciliation, checkpoint counts, reviewed source hashes and all independent prefix matches. Branch includes `origin/main` at `2dfdc1bf`. Historical replay protocol and Champion fingerprints still match. Repository suite passed 1,245 tests on the merged tree.
 
