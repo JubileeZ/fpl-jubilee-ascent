@@ -48,42 +48,6 @@ def get_research_topics() -> list[dict[str, object]]:
     return topics
 
 
-def get_research_topic_detail(slug: str) -> dict[str, object]:
-    if slug not in {topic["slug"] for topic in get_research_topics()}:
-        return {"error": "Research topic not found"}
-    topic_dir = PROJECT_ROOT / "docs" / "research" / slug
-    if not topic_dir.exists() or not topic_dir.is_dir():
-        return {"error": f"Topic '{slug}' not found"}
-    md_files = list(topic_dir.glob("*.md"))
-    if not md_files:
-        return {"error": "No markdown file in topic"}
-    main_md = topic_dir / f"{slug}.md"
-    if not main_md.exists():
-        main_md = md_files[0]
-    content = main_md.read_text(encoding="utf-8")
-
-    companions: dict[str, object] = {}
-    for csv_path in sorted(topic_dir.glob("*.csv")):
-        try:
-            full_df = pd.read_csv(csv_path)
-            total_rows = len(full_df)
-            df = full_df.head(100)
-            companions[csv_path.name] = {
-                "columns": list(df.columns),
-                "rows": df.fillna("").values.tolist(),
-                "total_rows": total_rows,
-            }
-        except Exception as exc:
-            logger.warning("Failed to read CSV %s: %s", csv_path, exc)
-
-    return {
-        "slug": slug,
-        "filename": main_md.name,
-        "content": content,
-        "companions": companions,
-    }
-
-
 def get_model_methodology() -> dict[str, object]:
     champion = get_default_model_name()
     comparison_slate = [m for m in list_model_names() if m != champion]

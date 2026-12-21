@@ -15,7 +15,7 @@ from solver.scenarios import (
 )
 from solver.solver import prep_data, solve_multi_period_fpl
 from solver.transfer_plan import format_strategic_audit_lines, serialize_transfer_plan
-from test_streamlit_planner import dataset
+from test_transfer_planner import dataset
 
 
 def test_format_strategic_audit_lines_clean_and_slacked() -> None:

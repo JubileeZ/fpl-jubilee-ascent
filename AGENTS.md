@@ -21,7 +21,8 @@ projections/   # ProjectionContract exporter + Explorer slice + Expected GW Scor
 solver/        # Vendored open-fpl-solver + planning/scenarios
 backtesting/   # Backtest evaluation engine and metrics
 commands/      # CLI + dashboard/scenarios entry points
-dashboard/     # Explorer + Transfer Plan Surface (commands.dashboard)
+dashboard/     # Site content and planner helpers, generated dashboard export
+dashboard_site/ # Private ChatGPT Site frontend, Worker, and snapshot exporter
 config/        # Model Champion selection
 tests/         # pytest suite
 data/          # Raw API cache, season snapshots, solver reports
@@ -43,7 +44,7 @@ docs/          # Durable project documentation and decision records
 | `bash tests/verify.sh` | Run commit checks |
 | `uv run python -m commands.refresh_data` | Ingest live FPL; pin Official-only Live Season Pin; print hash changed/unchanged; never git commit. `--official-only`: skip squad endpoints, require complete Official cache |
 | `uv run python -m commands.review_lineup` | Generate read-only fixed-squad evidence. See the [lineup skill](.agents/skills/review-fpl-lineup/SKILL.md) for squad options and replay. |
-| `uv run python -m commands.dashboard` | Export/helper module (`--export-only`). Local Streamlit UI retired; live dashboard served via private ChatGPT Site (`dashboard_site/`). Credentialed Transfer Planner remains on local CLI (`commands.solve`). |
+| `uv run python -m commands.export_dashboard` | Generate projection export for private ChatGPT Site snapshot packaging. |
 | `uv run python -m commands.solve` | CLI Transfer Plan MILP → `data/solution.json`. Default single-arm no-hit (weekly_hit_limit=0) gap 0.0 with deterministic digest caching; `--scenarios` for 3 arms; `--allow-hits` to permit hits; `--force` to re-solve |
 | `uv run python -m commands.snapshot_season --season <2023-24\|2024-25> --from-vaastav-dir <csv-dir>` | Frozen reconstruct of 2023-24 or 2024-25 Season Archive only |
 | `uv run python -m commands.snapshot_season --season 2024-25 --from-raw-dir <raw>` | Process local FPL raw JSON into `data/archive/<season>/processed` |

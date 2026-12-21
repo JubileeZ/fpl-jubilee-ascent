@@ -1,5 +1,7 @@
 # Using the Dashboard
 
+> Historical record of retired local dashboard. [Current Site and publishing guide](chatgpt-sites-dashboard.md) · [Local Transfer Planner CLI](../../README.md#weekly-loop)
+
 One Streamlit application: Explorer (with Watchlist & Dream Team), Research, Model Methodology. Public scouting and analytics; no credentials required. Transfer planning runs exclusively via CLI (`uv run python -m commands.solve`). [Launch and deployment preparation](streamlit-planner-deployment.md).
 
 ## Start locally

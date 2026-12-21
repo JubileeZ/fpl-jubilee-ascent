@@ -1,5 +1,7 @@
 # Dashboard Responsive Layout
 
+> Historical record of retired local dashboard. [Current Site and publishing guide](chatgpt-sites-dashboard.md) · [Local Transfer Planner CLI](../../README.md#weekly-loop)
+
 Status: implemented; checks complete except actual browser zoom. Q1–Q9 + shared understanding approved through `/implement`, 2026-10-09. Existing behavior: [integration](dashboard-planner-integration.md), [planner](streamlit-transfer-planner.md). Direction: [DESIGN.md](../../DESIGN.md).
 
 Daily workflow, navigation, inspection controls, recovery: [dashboard usage guide](dashboard-usage.md).

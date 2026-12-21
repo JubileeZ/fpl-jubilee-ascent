@@ -36,7 +36,7 @@ Player Explorer shows age since projection generation and flags **Refresh overdu
 
 Explorer offers default next ten unfinished Gameweeks and each individual Gameweek in that window. GitHub Actions runs existing HiGHS solver for those options (up to 11), using the same forecast CSV and public Official inputs. Budget £100m. Explorer shows saved Dream Team when Planning Horizon changes. Projection and Dream Team coverage publish together; failed solver batch leaves previous snapshot active. Watchlist persists separately.
 
-Selection change on `main` triggers refresh; next completed batch supplies current model to Player Explorer and all saved Dream Teams. How Projections Work content updates on Site publication. Credentialed User Squad ingest and Transfer Planner continue through [local CLI](streamlit-planner-deployment.md#cli-transfer-solver).
+Selection change on `main` triggers refresh; next completed batch supplies current model to Player Explorer and all saved Dream Teams. How Projections Work content updates on Site publication. Credentialed User Squad ingest and Transfer Planner continue through [local CLI](../../README.md#weekly-loop).
 
 Activation requires workflow on `main`, new owner-private Site deployment, and these settings:
 
@@ -46,8 +46,8 @@ Activation requires workflow on `main`, new owner-private Site deployment, and t
 | GitHub Actions secret | `FPL_SITE_SERVICE_TOKEN` | Sites service access for private URL |
 | GitHub Actions and Site secrets | `FPL_SITE_WRITE_KEY` | Same dedicated publishing key on both sides |
 
-Run workflow with task `daily` once. Verify new projection timestamp and saved Dream Teams for multiple horizons in Player Explorer. Local Streamlit UI and skill are retired; credentialed Transfer Planner stays on local CLI. If a batch fails, rerun all jobs. Task `refresh` replays the current Git pin with no FPL fetch. My Season fetches Entry History on load. Research and How Projections Work update on Site publication.
+Run workflow with task `daily` once. Verify new projection timestamp and saved Dream Teams for multiple horizons in Player Explorer. If a batch fails, rerun all jobs. Task `refresh` replays the current Git pin with no FPL fetch. My Season fetches Entry History on load. Research and How Projections Work update on Site publication.
 
 ## Publish UI or bundled content changes
 
-Site source lives under `dashboard_site/`. Open existing Site source with Sites source workflow, preserve project identity and `r2: BUCKET` binding, and copy `build.mjs`, `worker.mjs`, and `public/` into Site checkout. Run exporter with Site checkout's `snapshot/` destination and omit `--projection-only` to include Research and Model Methodology. Run `node build.mjs` from Site checkout, package, and publish owner-private. Existing stored snapshot takes precedence over bundled seed. During rollout, legacy publisher can refresh projections until first complete Dream Team batch becomes active.
+Site source lives under `dashboard_site/`. Open existing Site source with Sites source workflow, preserve project identity and `r2: BUCKET` binding, and copy `build.mjs`, `worker.mjs`, and `public/` into Site checkout. Run `uv run python -m commands.export_dashboard`, then `uv run python -m dashboard_site.export_snapshot dashboard/dashboard_data.json <site-checkout>/snapshot`. Full snapshot includes Research and Model Methodology. Run `node build.mjs` from Site checkout, package, and publish owner-private. Existing stored snapshot takes precedence over bundled seed. During rollout, legacy publisher can refresh projections until first complete Dream Team batch becomes active.
