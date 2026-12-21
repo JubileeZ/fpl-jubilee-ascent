@@ -2,7 +2,9 @@ name: Update FPL Site
 
 on:
   schedule:
-    - cron: '0 0 * * *'
+    # Avoid GitHub's top-of-hour load; second run acts as daily fallback.
+    - cron: '15 0 * * *'
+    - cron: '15 12 * * *'
   push:
     branches: [main]
     paths:

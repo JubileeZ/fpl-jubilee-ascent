@@ -12,7 +12,15 @@ import {
   trajectoryChartSvg,
   xpHeatClass,
 } from "../dashboard_site/public/charts.js";
-import { chartPlayers, playersAtPoint, projectionScene, sceneSvg } from "../dashboard_site/public/scatter3d.js";
+import {
+  CAMERA_PRESETS,
+  chartPlayers,
+  computeScatterValue,
+  playersAtPoint,
+  projectionScene,
+  scatterMetricLabel,
+  sceneSvg,
+} from "../dashboard_site/public/scatter3d.js";
 
 test("Dream Team focus keeps all 15 outlined and dims other players without hiding them", () => {
   const players = Array.from({ length: 16 }, (_, id) => ({ id, name: `Player ${id}`, price: 5,
@@ -142,4 +150,56 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
 
   const bullet = bulletBarHtml(5, 3.8, "Goals vs xG");
   assert.match(bullet, /\+1\.20/);
+});
+
+test("camera presets hide collapsed depth axes and keep Ownership vs Price oriented properly", () => {
+  const players = [
+    { id: 1, name: "Cheap Low", price: 4.0, perGameweek: 2, ownership_pct: 1, minutes: 90, minutes_played: 90 },
+    { id: 2, name: "Expensive High", price: 12.0, perGameweek: 8, ownership_pct: 60, minutes: 90, minutes_played: 90 },
+  ];
+  const labelMatches = (svg) => [...svg.matchAll(/class="scatter-axis-label">([^<]+)</g)].map((m) => m[1]);
+
+  const threeD = sceneSvg(projectionScene(players, "perGameweek", CAMERA_PRESETS["3d"]), "perGameweek", null, new Map(), []);
+  assert.deepEqual(labelMatches(threeD), ["Price (£m)", "xP / GW", "Ownership (%)"]);
+
+  const vp = sceneSvg(projectionScene(players, "perGameweek", CAMERA_PRESETS["value-price"]), "perGameweek", null, new Map(), []);
+  assert.deepEqual(labelMatches(vp), ["Price (£m)", "xP / GW"]);
+
+  const vo = sceneSvg(projectionScene(players, "perGameweek", CAMERA_PRESETS["value-ownership"]), "perGameweek", null, new Map(), []);
+  assert.deepEqual(labelMatches(vo), ["xP / GW", "Ownership (%)"]);
+
+  const opScene = projectionScene(players, "perGameweek", CAMERA_PRESETS["ownership-price"]);
+  const op = sceneSvg(opScene, "perGameweek", null, new Map(), []);
+  assert.deepEqual(labelMatches(op), ["Price (£m)", "Ownership (%)"]);
+  const lowPt = opScene.points.find((p) => p.player.id === 1);
+  const highPt = opScene.points.find((p) => p.player.id === 2);
+  assert.ok(highPt.x > lowPt.x, "Higher price plots further right");
+  assert.ok(highPt.y < lowPt.y, "Higher ownership plots higher up");
+});
+
+test("scatterMetricLabel and computeScatterValue support groups, custom mixes, and negative components", () => {
+  assert.equal(scatterMetricLabel(["xpGoals", "xpAssists", "xpCs", "xpDefcon", "xpSaves", "xpBonus", "xpAppearance", "xpConceded"], "perGameweek"), "xP / GW");
+  assert.equal(scatterMetricLabel(["xpGoals", "xpAssists"], "rate"), "Attacking xP / 90");
+  assert.equal(scatterMetricLabel(["xpCs", "xpDefcon", "xpSaves", "xpConceded"], "perGameweek"), "Defensive xP / GW");
+  assert.equal(scatterMetricLabel(["xpGoals"], "perGameweek"), "Goals xP / GW");
+  assert.equal(scatterMetricLabel(["xpBonus", "xpGoals"], "rate"), "Goals + Bonus xP / 90");
+  assert.equal(scatterMetricLabel(["xpGoals", "xpAssists", "xpBonus"], "perGameweek"), "Custom xP (3) / GW");
+
+  const row = {
+    xp: 20, minutes: 90,
+    xpGoals: 8, xpAssists: 4, xpCs: 2, xpDefcon: 1, xpSaves: 0, xpBonus: 2, xpAppearance: 4, xpConceded: -1,
+  };
+  assert.deepEqual(computeScatterValue(row, "total", [], 4), { total: 20, perGameweek: 5, rate: 5 });
+  assert.deepEqual(computeScatterValue(row, "attack", ["xpGoals", "xpAssists"], 4), { total: 12, perGameweek: 3, rate: 3 });
+  assert.deepEqual(computeScatterValue(row, "defence", ["xpCs", "xpDefcon", "xpSaves", "xpConceded"], 4), { total: 2, perGameweek: 0.5, rate: 0.5 });
+  const custom = computeScatterValue({ ...row, minutes: 45 }, "custom", ["xpGoals", "xpBonus"], 2);
+  assert.deepEqual(custom, { total: 10, perGameweek: 5, rate: 10 });
+
+  const negScene = projectionScene([
+    { id: 1, name: "A", price: 5, scatterPerGameweek: -0.5, ownership_pct: 5, minutes: 90 },
+    { id: 2, name: "B", price: 6, scatterPerGameweek: -1.5, ownership_pct: 10, minutes: 90 },
+  ], "scatterPerGameweek");
+  assert.deepEqual(negScene.ranges[1], [-1.5, 0]);
+  const negSvg = sceneSvg(negScene, "scatterPerGameweek", null, new Map(), [], false, "Conceded xP / GW");
+  assert.match(negSvg, /Conceded xP \/ GW/);
 });
