@@ -7,7 +7,7 @@
 - **More → Research** — search and download research notes and open companion CSVs.
 - **More → How Projections Work** — read the projection pipeline, model formulas, and Candidate Ledger summary.
 
-Desktop: two primary links in the left sidebar. Narrow screens: two bottom tabs and **More** in the header.
+Desktop header with two primary links and **More**. Narrow screens retain bottom tabs. Black dashboard theme with reduced-motion support. My Season Team ID instructions expand on demand.
 
 ### Find your FPL Team ID
 
