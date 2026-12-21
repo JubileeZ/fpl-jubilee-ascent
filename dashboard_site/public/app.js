@@ -10,7 +10,13 @@ import {
   trajectoryChartSvg,
   xpHeatClass,
 } from "./charts.js";
-import { mountExplorerScatter } from "./scatter3d.js";
+import {
+  SCATTER_COMPONENTS,
+  SCATTER_GROUPS,
+  computeScatterValue,
+  mountExplorerScatter,
+  scatterMetricLabel,
+} from "./scatter3d.js";
 import { table } from "./table.js";
 
 const main = document.querySelector("#main");
@@ -357,13 +363,15 @@ function totals(player, weeks) {
   const xpConceded = sum("xp_conceded");
   const xpBonus = sum("xp_bonus");
   const xpGi = xpGoals != null && xpAssists != null ? xpGoals + xpAssists : null;
+  const xpDefNet = [xpCs, xpDefcon, xpSaves, xpConceded].every(Number.isFinite)
+    ? xpCs + xpDefcon + xpSaves + xpConceded : null;
   const perGameweek = xp === null ? null : xp / weeks.length;
   const value = perGameweek != null && player.price > 0 ? perGameweek / player.price : null;
   return {
     xp, perGameweek, value,
     minutes: minutes === null ? null : minutes / weeks.length,
     rate: xp !== null && minutes > 0 ? xp / (minutes / 90) : null,
-    xpGoals, xpAssists, xpGi, xpCs, xpDefcon, xpSaves, xpConceded, xpBonus, xpAppearance: sum("xp_minutes"),
+    xpGoals, xpAssists, xpGi, xpCs, xpDefcon, xpSaves, xpConceded, xpDefNet, xpBonus, xpAppearance: sum("xp_minutes"),
   };
 }
 
@@ -387,6 +395,8 @@ async function explorer(root) {
   let preset = "overview";
   let watchMode = "schedule";
   let scatterY = "perGameweek";
+  let scatterMode = "total";
+  let scatterCustom = [...SCATTER_GROUPS.total];
   let selectedPlayer = null;
   let dreamMode = "pitch";
   let page = 0;
@@ -421,14 +431,31 @@ async function explorer(root) {
     <section class="card" id="scatter-card">
       <div class="title-row">
         <h2>Value &amp; Differential Landscape</h2>
-          <div class="seg" role="group" aria-label="Y axis">
-            <button type="button" data-sy="perGameweek" aria-pressed="true">xP / GW</button>
-            <button type="button" data-sy="rate" aria-pressed="false">xP / 90</button>
+        <div class="scatter-header-controls">
+          <div class="seg" role="group" aria-label="Y-axis metric">
+            <button type="button" data-smetric="total" aria-pressed="true">Total xP</button>
+            <button type="button" data-smetric="attack" aria-pressed="false">Attacking</button>
+            <button type="button" data-smetric="defence" aria-pressed="false">Defensive</button>
+            <button type="button" data-smetric="custom" aria-pressed="false">Custom</button>
           </div>
+          <div class="seg" role="group" aria-label="Y axis scale">
+            <button type="button" data-sy="perGameweek" aria-pressed="true">/ GW</button>
+            <button type="button" data-sy="rate" aria-pressed="false">/ 90</button>
+          </div>
+        </div>
+      </div>
+      <div id="scatter-custom-panel" class="comp-chips" role="group" aria-label="Custom scoring components" hidden>
+        ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
       </div>
       <div class="scatter-layout">
         <div class="scatter-canvas" data-scatter-canvas aria-live="off"></div>
         <div class="scatter-tools">
+          <div class="scatter-presets" role="group" aria-label="Camera presets">
+            <button type="button" data-view="3d" aria-pressed="true">3D</button>
+            <button type="button" data-view="value-price" aria-pressed="false">Value vs Price</button>
+            <button type="button" data-view="value-ownership" aria-pressed="false">Value vs Own</button>
+            <button type="button" data-view="ownership-price" aria-pressed="false">Own vs Price</button>
+          </div>
           <div class="scatter-controls" role="group" aria-label="Chart camera">
             <button type="button" data-camera="in" aria-label="Zoom in">+</button>
             <button type="button" data-camera="out" aria-label="Zoom out">−</button>
@@ -436,7 +463,6 @@ async function explorer(root) {
             <button type="button" data-camera="right" aria-label="Rotate right">→</button>
             <button type="button" data-camera="up" aria-label="Tilt up">↑</button>
             <button type="button" data-camera="down" aria-label="Tilt down">↓</button>
-            <button type="button" data-camera="reset">Reset view</button>
           </div>
           <label class="check"><input id="include-no-appearances" type="checkbox">Include players with no season minutes</label>
           <label>Find a plotted player<select data-scatter-picker></select></label>
@@ -520,6 +546,8 @@ async function explorer(root) {
     return window ? allWeeks.filter((week) => week >= window[0] && week <= window[1]) : allWeeks.slice(0, 10);
   };
 
+  const activeScatterKeys = () => scatterMode === "custom" ? scatterCustom : SCATTER_GROUPS[scatterMode];
+
   function filteredRows(selected) {
     const query = el("#search", root).value.trim().toLowerCase();
     const pos = el("#position", root).value;
@@ -529,8 +557,13 @@ async function explorer(root) {
     const minMins = Number(el("#min-mins", root).value) || 0;
     const hideUnavail = el("#hide-unavail", root).checked;
     const pool = tab === "watchlist" ? watchlist.map((id) => lookup.get(id)).filter(Boolean) : players;
+    const keys = activeScatterKeys();
     return pool
-      .map((p) => ({ ...p, minutes_played: p.minutes, ...totals(p, selected) }))
+      .map((p) => {
+        const base = { ...p, minutes_played: p.minutes, ...totals(p, selected) };
+        const sv = computeScatterValue(base, scatterMode, keys, selected.length);
+        return { ...base, scatterTotal: sv.total, scatterPerGameweek: sv.perGameweek, scatterRate: sv.rate };
+      })
       .filter((p) => (!pos || p.pos === pos)
         && (!club || p.team === club)
         && (maxPrice === Infinity || (Number.isFinite(p.price) && p.price <= maxPrice))
@@ -566,8 +599,12 @@ async function explorer(root) {
     el("#watch-seg", root).hidden = tab !== "watchlist";
     el("#preset-seg", root).hidden = tab === "watchlist" && watchMode === "schedule";
 
+    const activeKeys = activeScatterKeys();
     if (updateChart) scatter.update({
-      rows, yKey: scatterY, includeNoAppearances: el("#include-no-appearances", root).checked,
+      rows,
+      yKey: scatterY === "rate" ? "scatterRate" : "scatterPerGameweek",
+      yLabel: scatterMetricLabel(activeKeys, scatterY),
+      includeNoAppearances: el("#include-no-appearances", root).checked,
       dreamRoles, watchlist, playerId: selectedPlayer, focus: dreamRoles.size > 0 && el("#dream-focus", root).checked,
     });
 
@@ -623,9 +660,12 @@ async function explorer(root) {
         ["actual_clean_sheets", "CS"], ["actual_xgc", "xGC"], ["xpCs", "xP CS"]],
       attack: [["xpGi", "xP GI"], ["xpGoals", "xP Goals"], ["xpAssists", "xP Assists"],
         ["xpBonus", "xP Bonus"], ["actual_xg", "xG"], ["actual_xa", "xA"], projectedMinutes, ownership],
-      defence: [["xpCs", "xP CS"], ["xpDefcon", "xP DefCon"], ["xpSaves", "xP Saves"],
+      defence: [["xpDefNet", "Def xP"], ["xpCs", "xP CS"], ["xpDefcon", "xP DefCon"], ["xpSaves", "xP Saves"],
         ["xpConceded", "xP Conceded"], ["actual_clean_sheets", "CS"], defconAverage, projectedMinutes, ownership],
-      components: [["xpGi", "xP GI"], ...projected, projectedMinutes, ownership],
+      components: [
+        ...(scatterMode === "custom" ? [[scatterY === "rate" ? "scatterRate" : "scatterPerGameweek", scatterY === "rate" ? "Selected / 90" : "Selected / GW"]] : []),
+        ["xpGi", "xP GI"], ...projected, projectedMinutes, ownership,
+      ],
       underlyingAttack: [...appearances, ...attackRates],
       underlyingDefence: [...appearances, ...defenceRates, defconAverage],
     };
@@ -860,9 +900,59 @@ async function explorer(root) {
     draw();
   }));
   el("#include-no-appearances", root).addEventListener("change", () => draw());
+  const customPanel = el("#scatter-custom-panel", root);
+  function syncCustomChips() {
+    root.querySelectorAll("[data-scomp]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(scatterCustom.includes(btn.dataset.scomp)));
+    });
+  }
+  function syncTableFromScatter() {
+    if (scatterMode === "total") {
+      preset = "overview";
+      sort = scatterY === "rate" ? "rate" : "perGameweek";
+    } else if (scatterMode === "attack") {
+      preset = "attack";
+      sort = "xpGi";
+    } else if (scatterMode === "defence") {
+      preset = "defence";
+      sort = "xpDefNet";
+    } else {
+      preset = "components";
+      sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
+    }
+    direction = -1;
+    root.querySelectorAll("[data-preset]").forEach((b) => b.classList.toggle("active", b.dataset.preset === preset));
+    page = 0;
+  }
+  root.querySelectorAll("[data-smetric]").forEach((btn) => btn.addEventListener("click", () => {
+    const next = btn.dataset.smetric;
+    if (next === "custom" && scatterMode !== "custom") {
+      scatterCustom = [...SCATTER_GROUPS[scatterMode]];
+      syncCustomChips();
+    }
+    scatterMode = next;
+    customPanel.hidden = scatterMode !== "custom";
+    root.querySelectorAll("[data-smetric]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    syncTableFromScatter();
+    draw();
+  }));
+  root.querySelectorAll("[data-scomp]").forEach((btn) => btn.addEventListener("click", () => {
+    const key = btn.dataset.scomp;
+    if (scatterCustom.includes(key)) {
+      if (scatterCustom.length === 1) return;
+      scatterCustom = scatterCustom.filter((item) => item !== key);
+    } else {
+      scatterCustom = [...scatterCustom, key];
+    }
+    syncCustomChips();
+    syncTableFromScatter();
+    draw();
+  }));
   root.querySelectorAll("[data-sy]").forEach((btn) => btn.addEventListener("click", () => {
     scatterY = btn.dataset.sy;
     root.querySelectorAll("[data-sy]").forEach((b) => b.setAttribute("aria-pressed", b === btn));
+    if (sort === "perGameweek" || sort === "rate") sort = scatterY === "rate" ? "rate" : "perGameweek";
+    if (sort === "scatterPerGameweek" || sort === "scatterRate") sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
     draw();
   }));
   root.querySelectorAll("[data-dmode]").forEach((btn) => btn.addEventListener("click", () => {
