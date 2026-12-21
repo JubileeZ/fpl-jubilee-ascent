@@ -2,9 +2,7 @@ name: Update FPL Site
 
 on:
   schedule:
-    # Avoid GitHub's top-of-hour load; second run acts as daily fallback.
-    - cron: '15 0 * * *'
-    - cron: '15 12 * * *'
+    - cron: '17 */2 * * *'
   push:
     branches: [main]
     paths:
@@ -14,7 +12,7 @@ on:
     inputs:
       task:
         type: choice
-        options: [daily, refresh]
+        options: [daily, refresh, check]
         default: daily
 
 permissions:
@@ -25,7 +23,52 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  freshness:
+    if: github.event_name == 'schedule' || inputs.task == 'check'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+      last: ${{ steps.check.outputs.last }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          # Skipped checks also conclude successfully. Require a completed publish step.
+          echo "due=true" >> "$GITHUB_OUTPUT"
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/update-fpl-site.yml/runs?branch=main&status=completed&per_page=20" \
+            --jq '.workflow_runs[] | select(.event == "schedule" or .event == "push" or .event == "workflow_dispatch") | [.id, .updated_at] | @tsv')
+          oldest=""
+          while read -r id completed; do
+            [[ -n "$id" ]] || continue
+            oldest=$completed
+            stamp=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '
+              [.jobs[].steps[]? | select(.conclusion == "success")] |
+              select(any(.name == "Publish the complete snapshot")) |
+              .[] | select(.name == "Generate projections and plan Dream Team batches") | .started_at')
+            if [[ -n "$stamp" ]]; then
+              last=$(date -u -d "$stamp" +%s)
+              age=$(( $(date +%s) - last ))
+              echo "Last published batch started $stamp ($age seconds ago)"
+              echo "last=$last" >> "$GITHUB_OUTPUT"
+              if (( age >= 0 && age < 21600 )); then
+                echo "due=false" >> "$GITHUB_OUTPUT"
+              fi
+              exit 0
+            fi
+          done <<< "$runs"
+          # No publish in recent history. Use the observed outage duration as a lower bound.
+          if [[ -n "$oldest" ]]; then
+            echo "last=$(date -u -d "$oldest" +%s)" >> "$GITHUB_OUTPUT"
+          fi
+
   prepare:
+    needs: freshness
+    if: "!cancelled() && (needs.freshness.outputs.due != 'false')"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -60,6 +103,7 @@ jobs:
 
   solve:
     needs: prepare
+    if: "!cancelled() && needs.prepare.result == 'success'"
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -103,6 +147,8 @@ jobs:
     if: always() && needs.prepare.outputs.run != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      published: ${{ steps.finish.outcome }}
     env:
       SITE_ORIGIN: ${{ vars.FPL_SITE_ORIGIN }}
       SITES_SERVICE_TOKEN: ${{ secrets.FPL_SITE_SERVICE_TOKEN }}
@@ -113,8 +159,40 @@ jobs:
         with:
           persist-credentials: false
       - name: Publish the complete snapshot
-        if: needs.solve.result == 'success'
+        id: finish
+        if: always() && needs.prepare.result == 'success' && needs.solve.result == 'success'
         run: python3 -m dashboard_site.publish finish
       - name: Clear staged data
         if: always()
         run: python3 -m dashboard_site.publish cleanup
+
+  stale-alert:
+    needs: [freshness, publish]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.publish.outputs.published == 'success' ||
+       (needs.freshness.outputs.due == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Track one issue per overdue snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAST: ${{ needs.freshness.outputs.last }}
+          PUBLISHED: ${{ needs.publish.outputs.published }}
+        shell: bash
+        run: |
+          title="FPL Site projections overdue"
+          if [[ "$PUBLISHED" != success ]]; then
+            if [[ -z "$LAST" ]] || (( $(date +%s) - LAST < 43200 )); then exit 0; fi
+          fi
+          issue=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D" \
+            --jq '.[] | select(.title == "FPL Site projections overdue" and (has("pull_request") | not)) | .number')
+          if [[ "$PUBLISHED" == success && -n "$issue" ]]; then
+            gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --reason completed
+          elif [[ "$PUBLISHED" != success && -z "$issue" ]]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --body "No successful refresh for 12 hours or more. Automatic retries continue. See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
