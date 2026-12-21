@@ -38,7 +38,7 @@
 
 ## Layer 2 vs Layer 3a boundary and precedence
 
-- Keep Layer 2 `SP_Soft_Shield_M1` (`features/internal_xmins.py`) unchanged for `commands.dashboard` ([ADR 0072](0072-dashboard-minutes-cascade-and-split-backtesting.md)) and historical backtests. Without valid receipt, report fallback to existing Layer 2 + Layer 1.
+- Keep Layer 2 `SP_Soft_Shield_M1` (`features/internal_xmins.py`) unchanged for `commands.export_dashboard` ([ADR 0072](0072-dashboard-minutes-cascade-and-split-backtesting.md)) and historical backtests. Without valid receipt, report fallback to existing Layer 2 + Layer 1.
 - Per-fixture precedence with valid receipt:
   1. **Tier 0 (Protected exclusions):** Surviving binding exclusions locked to `0.0m` after all inputs, including `--base-csv`.
   2. **Tier 1 (Receipt-compiled Layer 3a):** Compiled `(availability, selection)` trajectories; [ADR 0082](0082-planner-availability-evidence.md) `hard_dnp_exception` explicitly lifts Layer 2's immediate `0.0m` guard for that named fixture.

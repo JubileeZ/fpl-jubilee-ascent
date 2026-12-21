@@ -6,7 +6,7 @@
 **Status**: Active
 **Purpose**: Test whether Model Champion xP swings across gameweeks like Realized Points and Process Points, or too stable to capture fixture impact
 **Scope**: Headline pool `60+` (≥60 mins that GW). Sensitivities `all`, `min>0`, position splits. Live GW6–11 descriptive only, not alignment. Not a calibration layer (ADR 0033). Not forecast revision (needs Availability Snapshots, unimplemented).
-**Related**: [ADR 0033](../../adr/0033-transfer-plan-hits-until-champion-bias.md) · [ADR 0038](../../adr/0038-process-points-eval-target.md) · [ADR 0040](../../adr/0040-calibrated-matchup-share-shrinkage.md) · [Champion signed bias](../champion-signed-bias-2025-26/champion-signed-bias-2025-26.md) · [INDEX](../INDEX.md)
+**Related**: [ADR 0033](../../adr/0033-transfer-plan-hits-until-champion-bias.md) · [ADR 0038](../../adr/0038-process-points-eval-target.md) · [ADR 0040](../../adr/0040-calibrated-matchup-share-shrinkage.md) · [Champion signed bias](../../research/champion-signed-bias-2025-26/champion-signed-bias-2025-26.md) · [INDEX](../../research/INDEX.md)
 **Artifact**: [dispersion_summary.csv](dispersion_summary.csv) `mean_SD` · [fixture_component_swing.csv](fixture_component_swing.csv) `mean_SD`
 
 > `Updated` is last note revision time. `Data stamp` is freshness of data or source evidence. Do not add duplicate `Last update` fields.

@@ -6,7 +6,7 @@
 **Status**: Active — Candidate Frozen & Evaluated (PASS Dev & PASS Confirm)  
 **Purpose**: Replace Model Champion (`def_xg_shrink_challenger`) with a frozen Candidate passing the Historical Promotion Gate on both ADR 0047 seasons, solving the unseeded early-sample estimation variance of prior ML candidates.  
 **Scope**: Decoupled Causal Panel ML (Tier 1 Ridge $p_{\text{start}}$ and duration offset, Tier 2 shrunk xG residual goals and calibrated LOO assist finishing) with 100% Champion stability across GW1–19, activating at GW20+ once complete round-robin match data is observed. Dead congestion lever strictly excluded.  
-**Related**: [ADR 0047](../../adr/0047-two-season-promotion-gate.md) · [ADR 0049](../../adr/0049-gate-bootstrap-060-no-min-effect.md) · [ADR 0054](../../adr/0054-formation-constrained-xi-regret-and-playable-pool-guardrails.md) · [ADR 0062](../../adr/0062-non-catastrophic-segment-loss-promotion-guardrail.md) · [Candidate Ledger](../candidate-ledger/candidate-ledger.md) · [Apex Predator Challenger](../apex-predator-challenger/apex-predator-challenger.md) · [ML Component Champion Blueprint](../ml-component-champion-blueprint/ml-component-champion-blueprint.md)  
+**Related**: [ADR 0047](../../adr/0047-two-season-promotion-gate.md) · [ADR 0049](../../adr/0049-gate-bootstrap-060-no-min-effect.md) · [ADR 0054](../../adr/0054-formation-constrained-xi-regret-and-playable-pool-guardrails.md) · [ADR 0062](../../adr/0062-non-catastrophic-segment-loss-promotion-guardrail.md) · [Candidate Ledger](../candidate-ledger/candidate-ledger.md) · [Apex Predator Challenger](../../archive/apex-predator-challenger/apex-predator-challenger.md) · [ML Component Champion Blueprint](../../archive/ml-component-champion-blueprint/ml-component-champion-blueprint.md)
 **Artifact**: [smoke_results.csv](smoke_results.csv) · [candidate_gate.csv](candidate_gate.csv)
 
 ---
@@ -92,12 +92,12 @@ Evidence: [candidate_gate.csv](candidate_gate.csv) (2 rows).
 
 ## Decision
 
-**Verdict**: Candidate [`AdaptiveCausalChallengerModel`](../../models/adaptive_causal_challenger.py) (**`adaptive_causal_challenger`**) **PASSED** both Development (`2025–26`) and Confirmation (`2024–25`) Historical Promotion Gates under ADR 0047, ADR 0049, ADR 0054, and ADR 0062.
+**Verdict**: Candidate [`AdaptiveCausalChallengerModel`](../../../models/adaptive_causal_challenger.py) (**`adaptive_causal_challenger`**) **PASSED** both Development (`2025–26`) and Confirmation (`2024–25`) Historical Promotion Gates under ADR 0047, ADR 0049, ADR 0054, and ADR 0062.
 
 **Human Gate Adoption Bundle Queued**:
-- Model registered in [`models/adaptive_causal_challenger.py`](../../models/adaptive_causal_challenger.py) and [`docs/model_name.md`](../../docs/model_name.md).
-- Unit tests pass in [`tests/test_adaptive_causal_challenger.py`](../../tests/test_adaptive_causal_challenger.py).
-- Next action for User: Approve promotion to replace `def_xg_shrink_challenger` as Model Champion in [`config/model_selection.json`](../../config/model_selection.json).
+- Model registered in [`models/adaptive_causal_challenger.py`](../../../models/adaptive_causal_challenger.py) and [`docs/model_name.md`](../../model_name.md).
+- Unit tests pass in [`tests/test_adaptive_causal_challenger.py`](../../../tests/test_adaptive_causal_challenger.py).
+- Next action for User: Approve promotion to replace `def_xg_shrink_challenger` as Model Champion in [`config/model_selection.json`](../../../config/model_selection.json).
 
 ---
 

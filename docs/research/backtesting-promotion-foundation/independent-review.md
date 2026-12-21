@@ -38,7 +38,7 @@ Sources do not validate project-specific thresholds, runtime, or future model pe
 
 Fixed six-week Strategic policy/shared calendar is valid controlled comparison. It establishes projection improvement under that policy, not under every arm or full delivered recommendation procedure.
 
-Evidence: [scenario ranking](../../../solver/scenarios.py) `rank_scenarios` sorts by `horizon_egs`; [CONTEXT](../../../CONTEXT.md) Transfer Plan Scenarios describes multiple displayed arms and manual choice. No basis to assume user always follows first-ranked arm.
+Evidence: [scenario ranking](../../../solver/scenarios.py) `rank_scenarios` sorts by `horizon_egs`; [Transfer planning glossary](../../glossary/solver-and-dashboard.md) describes multiple displayed arms and manual choice. No basis to assume user always follows first-ranked arm.
 
 **Preferred architecture:** Two evaluation tracks. Controlled projection benchmark freezes policy. Product-policy evaluation fixes and tests entire deployed procedure, including arm selection, runtime/fallback rules, and chips. Use expensive product check for finalists, not every prototype.
 

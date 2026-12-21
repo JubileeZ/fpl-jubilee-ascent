@@ -6,7 +6,7 @@
 **Status**: Active — experiment won its scorecard; pending gate plumbing + admission
 **Purpose**: Test whether scaling attack down in hard fixtures only (MID/FWD, floor 0.7, never inflate easy) restores swing without spending easy-ceiling bias
 **Scope**: Two arms (Champion / downside) on the same Champion model. Coherence: attack and clean swings reported per arm; conceded-delta path untouched; share-gating retained. Slices in two families: FDR slices carry the gate (caps transfer); xG-profile slices (rolling opp xGC/game vs league median, DGW opp = max) are sensitivity only. Not a live change; winner enters via Candidate Admission.
-**Related**: [ADR 0040](../../adr/0040-calibrated-matchup-share-shrinkage.md) · [ADR 0044](../../adr/0044-blended-eval-target-promotion-primary.md) · [Cross-GW dispersion](../xp-cross-gw-dispersion/xp-cross-gw-dispersion.md) · [Closed swing candidates](../../archive/fixture-swing-candidates/fixture-swing-candidates.md) · [INDEX](../INDEX.md)
+**Related**: [ADR 0040](../../adr/0040-calibrated-matchup-share-shrinkage.md) · [ADR 0044](../../adr/0044-blended-eval-target-promotion-primary.md) · [Cross-GW dispersion](../xp-cross-gw-dispersion/xp-cross-gw-dispersion.md) · [Closed swing candidates](../../archive/fixture-swing-candidates/fixture-swing-candidates.md) · [INDEX](../../research/INDEX.md)
 **Artifact**: [downside_swing_summary.csv](downside_swing_summary.csv) `blend_mae` (to be written by full run)
 
 > `Updated` is last note revision time. `Data stamp` is freshness of data or source evidence. Do not add duplicate `Last update` fields.

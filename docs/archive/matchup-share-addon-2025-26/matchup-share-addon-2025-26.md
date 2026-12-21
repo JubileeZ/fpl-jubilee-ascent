@@ -6,7 +6,7 @@
 **Status**: Active — Calibrated Matchup Share shipped to production ([ADR 0040](../../adr/0040-calibrated-matchup-share-shrinkage.md)).  
 **Purpose**: Test opponent matchup with calibrated shrinkage ($s=0.40$), Bayesian positional priors ($\beta=4.0$), decoupled saves/defcon, and model-only penalty isolation vs ADR 0037 neutral ×1.0 and shrinkage variants.  
 **Scope**: All positions × all fixtures. `easy_mid_fwd` and `easy_def_gk` secondary slices.  
-**Related**: [ADR 0040](../../adr/0040-calibrated-matchup-share-shrinkage.md) · [ADR 0037](../../adr/0037-fdr-fallback-multiplier-neutral.md) · [ADR 0038](../../adr/0038-process-points-eval-target.md) · [INDEX](../INDEX.md)  
+**Related**: [ADR 0040](../../adr/0040-calibrated-matchup-share-shrinkage.md) · [ADR 0037](../../adr/0037-fdr-fallback-multiplier-neutral.md) · [ADR 0038](../../adr/0038-process-points-eval-target.md) · [INDEX](../../research/INDEX.md)
 **Artifact**: [matchup_share_summary.csv](matchup_share_summary.csv) `signed_bias`
 
 ## Method

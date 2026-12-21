@@ -46,7 +46,7 @@ Supported `--focus` modes:
 - `budget-enablers`: Focuses on £4.5m–£5.5m asset valuation under the 15-player £100.0m squad rolling replay (ADR 0066) to fund premium talismans without squad churn.
 - `fixtures`: Focuses on fixture difficulty context, venue gradients, and opponent strength elasticity ($M_{\text{events}} / M_{\text{mins}}$) to ensure fixtures impact player projections without over-inflating green matches (ARCH-05).
 
-Generated output written to [`docs/research/candidate-ideation/candidate_model_ideation_prompt.md`](docs/research/candidate-ideation/candidate_model_ideation_prompt.md) (and optional `--artifact-out` path / native UI Artifact in interactive sessions).
+Generated output written to [`docs/research/candidate-ideation/candidate_model_ideation_prompt.md`](../../../docs/research/candidate-ideation/candidate_model_ideation_prompt.md) (and optional `--artifact-out` path / native UI Artifact in interactive sessions).
 
 ### 2. Dispatch to External Model
 
@@ -69,8 +69,8 @@ Paste raw model response directly into conversation chat. Handling:
 2. Validate input covariates against the Operational Data Catalog (`features.<col>` and `history.<col>`), flagging unobserved telemetry as `status: blocked`.
 3. Check against `candidate_ledger.csv` active `dead` levers only (`status == "dead"` with `revisit_after > today` or `never`, tagging `dead-match` when matching locked archetypes; `inconclusive` and `invalid` rows are not locked).
 4. Auto-scaffold Python code skeletons if Section 9 omitted.
-5. Atomically dual-write markdown dossiers to [`docs/research/candidate-ideation/ideas/<idea_id>-<slug>.md`](docs/research/candidate-ideation/ideas/).
-6. Append rows (`status: untested`, `status: dead-match`, or `status: blocked`) to [`docs/research/candidate-ideation/idea_queue.csv`](docs/research/candidate-ideation/idea_queue.csv).
+5. Atomically dual-write markdown dossiers to [`docs/research/candidate-ideation/ideas/<idea_id>-<slug>.md`](../../../docs/research/candidate-ideation/ideas/).
+6. Append rows (`status: untested`, `status: dead-match`, or `status: blocked`) to [`docs/research/candidate-ideation/idea_queue.csv`](../../../docs/research/candidate-ideation/idea_queue.csv).
 
 #### Path B: Headless CLI Ingest (Scripted)
 Save raw response to file and run:

@@ -6,7 +6,7 @@
 **Status**: Active. Source synthesis of CLI emit vs dashboard load.  
 **Purpose**: Inventory what `commands.solve` already writes for a Transfer Plan (buys/sells, XI, bench, captain, Hits, chips, ITB, Free Transfer Bank, per-GW 15, Solver Objective). Cite flags, paths, fields. Note what dashboard does not load.  
 **Scope**: Included: `python -m commands.solve` JSON + stdout. Excluded: implementing dashboard UI; changing serializer; issue 88.  
-**Related**: [GitHub #92](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/92) · [ADR 0021](../../adr/0021-ownership-explorer-dashboard-planning-horizon.md) · [INDEX](../INDEX.md)
+**Related**: [GitHub #92](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/92) · [ADR 0021](../../adr/0021-ownership-explorer-dashboard-planning-horizon.md) · [INDEX](../../research/INDEX.md)
 
 > Code-derived claims from opened files on this SHA. No live MILP run this session.
 

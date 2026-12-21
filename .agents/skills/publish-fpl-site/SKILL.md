@@ -26,7 +26,7 @@ Update and republish `https://fpl-jubilee-ascent.jubileez.chatgpt.site` (owner-p
    - Done when Sites publish reports success.
 6. **Verify live Site & report:**
    - Open `https://fpl-jubilee-ascent.jubileez.chatgpt.site` and confirm UI changes from `<HEAD_SHA>` render cleanly.
-   - Confirm existing R2 projection timestamp, Dream Teams, saved Team ID, and Watchlist persist unchanged.
+   - Verify the active projection snapshot and Dream Teams still load, the Watchlist persists, and My Season starts with a blank Team ID.
    - Report `<HEAD_SHA>`, published URL, and whether `commands/export_dashboard.py` or `dashboard_site/export_snapshot.py` changed since the previous publish (if so, note that running `update-fpl-site.yml` with task `daily` refreshes R2 schema).
 
 ## Reference

@@ -14,9 +14,9 @@ Catalog: SHA256-keyed bytes. Pinned synthetic authority: version, season/GW scop
 
 ## Current coverage
 
-[Local audit](../research/backtesting-promotion-foundation/ownership_local_coverage.csv): performance rows across 38 GWs in 2023-24, 2024-25, 2025-26; deadline ownership/price semantics uncertified; player snapshots and price history absent. Row coverage is not admission.
+[Local audit](../../research/backtesting-promotion-foundation/ownership_local_coverage.csv): performance rows across 38 GWs in 2023-24, 2024-25, 2025-26; deadline ownership/price semantics uncertified; player snapshots and price history absent. Row coverage is not admission.
 
-[Opening provenance](../research/backtesting-promotion-foundation/ownership_snapshot_provenance.csv) and [samples](../research/backtesting-promotion-foundation/ownership_snapshot_samples.csv): three pinned opening payloads with recorded predeadline commits and matching hashes; freshness and eligibility unapproved. [Acquisition manifest](../research/backtesting-promotion-foundation/acquisition_manifest.csv) and [report](../research/backtesting-promotion-foundation/acquisition-report.md): three opening packages plus GW2 bootstrap/fixture material acquired under 2026-10-29 scope; raw material unadmitted. No full-season or exact-lock inference.
+[Opening provenance](../../research/backtesting-promotion-foundation/ownership_snapshot_provenance.csv) and [samples](../../research/backtesting-promotion-foundation/ownership_snapshot_samples.csv): three pinned opening payloads with recorded predeadline commits and matching hashes; freshness and eligibility unapproved. [Acquisition manifest](../../research/backtesting-promotion-foundation/acquisition_manifest.csv) and [report](../../research/backtesting-promotion-foundation/acquisition-report.md): three opening packages plus GW2 bootstrap/fixture material acquired under 2026-10-29 scope; raw material unadmitted. No full-season or exact-lock inference.
 
 Per-origin causal universe, eligibility, six-GW as-of fixtures, availability, price, seed mappings, finalized fixture-grain outcomes/components and rule applicability remain unverified unless independently evidenced. Missing audit measurement does not prove absence. No empirical origin admitted.
 

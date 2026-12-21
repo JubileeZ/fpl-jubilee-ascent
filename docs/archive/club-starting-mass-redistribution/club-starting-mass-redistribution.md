@@ -6,7 +6,7 @@
 **Status**: Completed — Dead (revisit after 2027-10-01)  
 **Purpose**: Evaluate whether enforcing per-club 11-man starting mass conservation ($\sum_{\text{Club}} p_{\text{start}} = 11.0$) and reallocating sidelined regular starters' vacant starting probability to squad-mates improves starting XI selection under ADR 0054 formation-constrained regret.  
 **Scope**: 2 lanes (`pos_cap` position capacity-capped redistribution and `form_slot` formation-constrained tactical slot allocation), 6 variants total.  
-**Related**: [Candidate Ledger](../../research/candidate-ledger/candidate-ledger.md) · [Eval canon](../INDEX.md) · [component-model-ideas](../component-model-ideas/component-model-ideas.md)\
+**Related**: [Candidate Ledger](../../research/candidate-ledger/candidate-ledger.md) · [Eval canon](../../research/EVAL-CANON.md) · [component-model-ideas](../component-model-ideas/component-model-ideas.md)\
 **Artifact**: [smoke_results.csv](smoke_results.csv) — 6 smoke prototype evaluations on dev season (2025-26)  
 
 ## Sources

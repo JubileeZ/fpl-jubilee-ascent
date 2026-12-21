@@ -6,7 +6,7 @@
 **Status**: Ranked  
 **Purpose**: Rank Starting Shape, Transfer Target Policy, and Defcon-Floor vs Attack-Ceiling tilts on 2025-26 GW1–19 as 2026/27 playbook evidence. Answer: how to draft and spend Free Transfers in the first half of this season.  
 **Scope**: GW1–19 only. Hits forbidden. BB/FH/TC off. GW1 empty-squad construction uses solver Wildcard (MILP Free Transfer ub=5). Free Transfer Bank cap 5 after GW1. Unconstrained baseline plus one-factor-at-a-time (OAT) arms, then one winner cross. Club Occupancy is diagnostic only. Not model MAE. Not a hindsight 15. Not GW20–38. Not Chip Set 2.  
-**Related**: [ADR 0020](../../adr/0020-transfer-plan-walk-forward-first-half.md) · [INDEX](../INDEX.md) · [First-Half 5-DEF Rotation](../def-fdr-rotation-gw1-19/def-fdr-rotation-gw1-19.md) · [First-Half GKP Rotation](../gkp-fdr-rotation-gw1-19/gkp-fdr-rotation-gw1-19.md)  
+**Related**: [ADR 0020](../../adr/0020-transfer-plan-walk-forward-first-half.md) · [INDEX](../INDEX.md) · [First-Half 5-DEF Rotation](../def-fdr-rotation-gw1-19/def-fdr-rotation-gw1-19.md) · [First-Half GKP Rotation](../../archive/gkp-fdr-rotation-gw1-19/gkp-fdr-rotation-gw1-19.md)
 **Artifact**: [tp_walkforward_summary.csv](tp_walkforward_summary.csv) `realized_points` · [def_rotation_club_occupancy.csv](def_rotation_club_occupancy.csv) `rank_mod_fdr`
 
 ## Sources

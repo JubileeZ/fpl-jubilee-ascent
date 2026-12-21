@@ -9,7 +9,7 @@ Single-owner documentation rules, size budgets, and archive protocol.
 | Active priorities, next milestone, deferred work | `ROADMAP.md` |
 | Shipped system state, active gaps, runtime invariants | `docs/agents/current-state.md` |
 | Models (`models/`, `config/model_selection.json`) | `docs/model_name.md` (+ `current-state.md` if Champion changed) |
-| Dashboard / Explorer / Planner UI (`dashboard/`) | Matching guide in `docs/product/` |
+| Site UI and refresh (`dashboard_site/`) | Matching guide in `docs/product/` |
 | Research eval rules or active/closed topic list | `docs/research/EVAL-CANON.md` or `docs/research/INDEX.md` |
 | Candidate evaluation / Dead Lever disposition | `docs/research/candidate-ledger/candidate_ledger.csv` |
 | Domain vocabulary (`_Avoid_` or new terms) | Matching glossary in `docs/glossary/` (routed via `CONTEXT-MAP.md`) |
