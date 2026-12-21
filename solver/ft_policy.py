@@ -2,8 +2,12 @@
 
 from typing import Any, Mapping
 
+TERMINAL_FT_DISCOUNT_MODES: tuple[str, ...] = ("horizon", "cap_5", "undiscounted")
+DEFAULT_TERMINAL_FT_DISCOUNT_MODE: str = "horizon"
+
 DEFAULT_FT_OPTIONS: dict[str, Any] = {
     "ft_objective_mode": "terminal_v2",
+    "terminal_ft_discount_mode": DEFAULT_TERMINAL_FT_DISCOUNT_MODE,
     "ft_value": 0.0,
     "ft_value_list": {"2": 1.60, "3": 0.70, "4": 0.20, "5": 0.00},
     "ft_use_penalty": 0.0,
@@ -13,6 +17,29 @@ DEFAULT_FT_OPTIONS: dict[str, Any] = {
 
 
 FT_OBJECTIVE_MODES: tuple[str, ...] = ("legacy_diff", "terminal_v2")
+
+
+def terminal_ft_discount_weight(
+    gamma: float,
+    horizon: int,
+    mode: str = DEFAULT_TERMINAL_FT_DISCOUNT_MODE,
+    *,
+    last_gw: int,
+    max_gw: int = 38,
+) -> float:
+    """Discount weight applied to terminal_v2 FT bank value V(b_{H+1})."""
+    norm_mode = str(mode or DEFAULT_TERMINAL_FT_DISCOUNT_MODE).strip().lower()
+    if norm_mode not in TERMINAL_FT_DISCOUNT_MODES:
+        raise ValueError(
+            f"Invalid terminal_ft_discount_mode {mode!r}; expected one of {TERMINAL_FT_DISCOUNT_MODES}"
+        )
+    if int(last_gw) >= int(max_gw):
+        return 0.0
+    if norm_mode == "horizon":
+        return pow(float(gamma), int(horizon))
+    if norm_mode == "cap_5":
+        return pow(float(gamma), min(int(horizon), 5))
+    return 1.0
 
 
 def cumulative_terminal_ft_values(

@@ -42,7 +42,14 @@ Keep arm-specific hit limits, risk settings, native season caps and planning hor
 
 Shared live and native replay defaults set the FT overflow penalty, weekly bank reward, and direct FT-use fee to zero. Opposing-player penalties are off by default. Live Strategic arms can opt into these terms. Goalkeeper transfer friction stays zero in Strategic arms, including when older settings supply a value. The five-FT cap, terminal FT valuation, squad budget, and paid hits still apply. Explicit historical FT presets retain their recorded coefficients. Replay runs under the new defaults have a new evaluation identity.
 
-**Status:** Accepted. Policy G adopted `2026-12-15` (`#329`). Prior amendments `2026-11-24` (`#231`), `2026-12-06` (`m3c_zero_v24_u4`), `2026-12-13` ([ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md)). Amends ADR 0061.
+### H=10 Terminal FT & Opt-In GK Friction Calibration (2026-12-21, #395/#396)
+
+- Keep defaults `terminal_ft_discount_mode="horizon"` (`decay_base ** H`) and `gk_transfer_friction=0.0` (amends forced-zero clamp above).
+- Evidence (`2025-26` + `2024-25`, 36 `H=10` trajectories, [workstream1_sweep_summary.csv](../research/ft-policy-validation/workstream1_sweep_summary.csv)): `horizon_gk0p0` ranked `#1` (`2302.17` mean net); `cap_5` (`gamma ** min(H, 5)`) and `undiscounted` (`1.0`) lost `-17.08`/`-14.17` pts/traj without shifting mean FT bank (`1.14-1.20`).
+- Strategic arms now allow **unscaled** opt-in `gk_transfer_friction` (`1.5` cut non-chip GK transfers `59%`, `49 -> 20`, and lifted `min_gw_score` `17 -> 25` under `horizon`, waived on WC/FH and when max owned GK `xMins < 65.0`; paired mean delta `-7.61` pts/traj, `SE = 10.5`). Unconstrained and No Hit stay `0.0`.
+- Frozen promotion replay (`backtesting/native_transfer_solver.py`, `get_strategic_replay_options()`) and replay solver identity remain unchanged under defaults.
+
+**Status:** Accepted. Policy G adopted `2026-12-15` (`#329`). Prior amendments `2026-11-24` (`#231`), `2026-12-06` (`m3c_zero_v24_u4`), `2026-12-13` ([ADR 0081](0081-strategic-arm-f3-outfield-cover-gk-risk-and-chip-waivers.md)), `2026-12-21` (`#395`/`#396`). Amends ADR 0061.
 
 **Considered:**
 - *Non-linear injury risk penalty*: Scale FT value dynamically with squad doubtful count. Deferred: requires coupling solver state with dynamic injury news priors; static diminishing schedule provides clean linear MILP formulation.

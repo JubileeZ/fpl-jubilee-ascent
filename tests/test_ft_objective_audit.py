@@ -673,3 +673,55 @@ def test_solver_exposes_incumbent_best_bound_abs_gap_and_certification(tmp_path:
     assert opt_loose_target["solver_certification_label"] == "uncertified:Optimal"
 
 
+@pytest.mark.parametrize(
+    ("mode", "horizon", "expected_weight"),
+    [
+        ("horizon", 5, 0.85**5),
+        ("horizon", 10, 0.85**10),
+        ("cap_5", 5, 0.85**5),
+        ("cap_5", 10, 0.85**5),
+        ("undiscounted", 5, 1.0),
+        ("undiscounted", 10, 1.0),
+    ],
+)
+def test_terminal_ft_discount_modes_across_horizons(
+    tmp_path: Path,
+    mode: str,
+    horizon: int,
+    expected_weight: float,
+) -> None:
+    d, opts = _build_audit_fixture(tmp_path, next_gw=1, horizon=horizon, ft=2)
+    opts["ft_objective_mode"] = "terminal_v2"
+    opts["terminal_ft_discount_mode"] = mode
+    opts["decay_base"] = 0.85
+    sol = solve_multi_period_fpl(d, opts)[0]
+    audit = sol["ft_objective_audit"]
+    assert audit["terminal_ft_discount_mode"] == mode
+    assert audit["terminal_ft_weight"] == pytest.approx(expected_weight, abs=1e-9)
+    assert audit["terminal_ft_contribution"] == pytest.approx(
+        audit["terminal_ft_raw_value"] * expected_weight,
+        abs=1e-6,
+    )
+
+
+@pytest.mark.parametrize("mode", ["horizon", "cap_5", "undiscounted"])
+def test_terminal_ft_discount_modes_zero_at_gw38(tmp_path: Path, mode: str) -> None:
+    d, opts = _build_audit_fixture(tmp_path, next_gw=37, horizon=2, ft=2)
+    opts["ft_objective_mode"] = "terminal_v2"
+    opts["terminal_ft_discount_mode"] = mode
+    sol = solve_multi_period_fpl(d, opts)[0]
+    audit = sol["ft_objective_audit"]
+    assert audit["terminal_ft_discount_mode"] == mode
+    assert audit["terminal_ft_weight"] == pytest.approx(0.0, abs=1e-9)
+    assert audit["terminal_ft_contribution"] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_terminal_ft_discount_mode_invalid_raises(tmp_path: Path) -> None:
+    d, opts = _build_audit_fixture(tmp_path, next_gw=1, horizon=2, ft=1)
+    opts["ft_objective_mode"] = "terminal_v2"
+    opts["terminal_ft_discount_mode"] = "bogus_mode"
+    with pytest.raises(ValueError, match="terminal_ft_discount_mode"):
+        solve_multi_period_fpl(d, opts)
+
+
+
