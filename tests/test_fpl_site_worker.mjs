@@ -14,7 +14,7 @@ const players = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, name:
 const snapshot = { meta, players };
 const seed = { ...snapshot, meta: { ...meta, source_run: 19, projection_generated_at: "2026-12-19T06:23:00Z" } };
 const source = await readFile(new URL("../dashboard_site/worker.mjs", import.meta.url), "utf8");
-const bootstrap = "const files = " + JSON.stringify({ "/projections.json": JSON.stringify(seed) }) + ";\n";
+const bootstrap = "const files = " + JSON.stringify({ "/index.html": "<!doctype html>", "/projections.json": JSON.stringify(seed) }) + ";\n";
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(bootstrap + source).toString("base64"));
 crypto.subtle.timingSafeEqual = timingSafeEqual;
 
@@ -133,4 +133,15 @@ test("publishes the new timestamp and Dream Teams together", async () => {
   const oldClient = await send("projections", { snapshot: { ...snapshot, meta: { ...meta, source_run: 21 } }, solver: inputs });
   assert.deepEqual(await oldClient.json(), { retained: meta.projection_generated_at });
   assert.deepEqual(await (await active()).json(), published);
+});
+
+test("static asset CSP allows Inter font stylesheet and files from Google Fonts", async () => {
+  const env = { BUCKET: memoryBucket() };
+  const headers = { "oai-authenticated-user-id": "fixture-owner" };
+  const response = await worker.fetch(new Request("https://dashboard.example/", { headers }), env);
+  assert.equal(response.status, 200);
+  const csp = response.headers.get("Content-Security-Policy") ?? "";
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /style-src 'self' https:\/\/fonts\.googleapis\.com/);
+  assert.match(csp, /font-src 'self' https:\/\/fonts\.gstatic\.com/);
 });

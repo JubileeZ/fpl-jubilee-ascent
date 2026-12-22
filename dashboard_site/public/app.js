@@ -91,32 +91,109 @@ function buildChipInventoryHtml(chips, nextGameweek) {
 
 function mySeason(root) {
   root.innerHTML = `<div class="season-intro">
-    <svg class="match-ball" aria-hidden="true" viewBox="-210 -210 420 420">
+    <svg class="hero-ascent" aria-hidden="true" viewBox="0 0 560 440" fill="none" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <radialGradient id="leather" cx=".65" cy=".82" r=".88">
-          <stop stop-color="#020307"/><stop offset=".55" stop-color="#111621"/>
-          <stop offset=".84" stop-color="#405573"/><stop offset="1" stop-color="#cbe6ff"/>
+        <radialGradient id="ha-glow" cx="62%" cy="38%" r="54%">
+          <stop stop-color="#60e5b2" stop-opacity=".15"/>
+          <stop offset=".48" stop-color="#68b6ff" stop-opacity=".14"/>
+          <stop offset="1" stop-color="#000" stop-opacity="0"/>
         </radialGradient>
-        <radialGradient id="rim">
-          <stop offset=".88" stop-color="#000" stop-opacity="0"/>
-          <stop offset=".984" stop-color="#599fff" stop-opacity=".28"/>
-          <stop offset="1" stop-color="#e3f5ff"/>
-        </radialGradient>
-        <linearGradient id="shade" x2=".32" y2="1">
-          <stop stop-color="#000" stop-opacity="0"/><stop offset=".48" stop-color="#000" stop-opacity=".24"/>
-          <stop offset="1" stop-color="#000"/>
+        <linearGradient id="ha-line" x1="177" y1="292.8" x2="396.7" y2="135.8" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#68b6ff"/>
+          <stop offset=".55" stop-color="#7fd5ff"/>
+          <stop offset="1" stop-color="#60e5b2"/>
         </linearGradient>
-        <g id="panel" stroke="#020510" stroke-width="2.5" stroke-linejoin="round">
-          <path d="M0 -68 L0 -127 M-53 -165 L-89 -123 L-115.2 -158.6 M53 -165 L89 -123 L115.2 -158.6" fill="none"/>
-          <path d="M0 -127 Q-31 -143 -53 -165 L-32 -190 Q0 -197 32 -190 L53 -165 Q31 -143 0 -127" fill="#050a15"/>
-        </g>
+        <linearGradient id="ha-fan" x1="177" y1="0" x2="396.7" y2="0" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#a8ccf5" stop-opacity=".34"/>
+          <stop offset=".65" stop-color="#7fbdf7" stop-opacity=".18"/>
+          <stop offset="1" stop-color="#60e5b2" stop-opacity=".08"/>
+        </linearGradient>
+        <linearGradient id="ha-floor" x1="110" y1="357" x2="462" y2="340" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#142336" stop-opacity=".38"/>
+          <stop offset=".5" stop-color="#122b29" stop-opacity=".28"/>
+          <stop offset="1" stop-color="#0e1b2d" stop-opacity=".32"/>
+        </linearGradient>
       </defs>
-      <circle r="196" fill="url(#leather)"/>
-      <g transform="rotate(16)">
-        <path d="M0 -69 L66 -21 L41 56 L-41 56 L-66 -21 Z" fill="#03060d"/>
-        ${[0,72,144,216,288].map(angle => `<use href="#panel" transform="rotate(${angle})"/>`).join("")}
+      <ellipse cx="290" cy="222" rx="255" ry="198" fill="url(#ha-glow)"/>
+      <polygon points="256.7,296.4 461.8,339.7 315.3,400.3 110.2,357" fill="url(#ha-floor)"/>
+      <g stroke="#8fb6e8" stroke-opacity=".15" stroke-width="1">
+        <line x1="256.7" y1="296.4" x2="110.2" y2="357"/>
+        <line x1="256.7" y1="296.4" x2="461.8" y2="339.7"/>
+        <line x1="307.9" y1="307.2" x2="161.5" y2="367.9"/>
+        <line x1="220.1" y1="311.6" x2="425.2" y2="354.9"/>
+        <line x1="359.2" y1="318.1" x2="212.8" y2="378.7"/>
+        <line x1="183.5" y1="326.7" x2="388.5" y2="370"/>
+        <line x1="410.5" y1="328.9" x2="264.1" y2="389.5"/>
+        <line x1="146.8" y1="341.9" x2="351.9" y2="385.2"/>
+        <line x1="461.8" y1="339.7" x2="315.3" y2="400.3"/>
+        <line x1="110.2" y1="357" x2="315.3" y2="400.3"/>
       </g>
-      <circle r="196" fill="url(#rim)"/><circle r="197" fill="url(#shade)"/>
+      <g stroke="#60e5b2" stroke-opacity=".19" stroke-width="1.15" fill="none">
+        <polygon points="320.9,355.7 315.3,357.6 308.7,359.1 301.2,360.2 293.1,360.9 284.7,361 276.3,360.7 268.4,359.9 261.1,358.7 254.8,357 249.7,355.1 245.9,352.9 243.7,350.5 243.2,348 244.3,345.5 246.9,343.2 251.1,341 256.7,339.1 263.3,337.6 270.8,336.5 278.9,335.9 287.3,335.7 295.7,336 303.6,336.8 310.9,338.1 317.2,339.7 322.3,341.7 326.1,343.9 328.3,346.3 328.8,348.8 327.7,351.2 325.1,353.6"/>
+        <line x1="359.2" y1="318.1" x2="212.8" y2="378.7"/>
+        <polyline points="221.5,311 260.5,319.2 184.4,350.7 145.4,342.5"/>
+        <polyline points="426.6,354.2 387.6,346 311.5,377.5 350.5,385.8"/>
+      </g>
+      <g stroke="#ababb3" stroke-opacity=".68" stroke-width="1.35">
+        <line x1="256.7" y1="296.4" x2="461.8" y2="339.7"/>
+        <line x1="256.7" y1="296.4" x2="256.7" y2="55.7"/>
+        <line x1="256.7" y1="296.4" x2="110.2" y2="357"/>
+      </g>
+      <g fill="#c9ced8">
+        <circle cx="256.7" cy="296.4" r="2.2"/><circle cx="307.9" cy="307.2" r="2.2"/><circle cx="359.2" cy="318.1" r="2.2"/><circle cx="410.5" cy="328.9" r="2.2"/><circle cx="461.8" cy="339.7" r="2.2"/>
+        <circle cx="256.7" cy="236.2" r="2.2"/><circle cx="256.7" cy="176.1" r="2.2"/><circle cx="256.7" cy="115.9" r="2.2"/><circle cx="256.7" cy="55.7" r="2.2"/>
+        <circle cx="220.1" cy="311.6" r="2.2"/><circle cx="183.5" cy="326.7" r="2.2"/><circle cx="146.8" cy="341.9" r="2.2"/><circle cx="110.2" cy="357" r="2.2"/>
+      </g>
+      <g stroke="url(#ha-fan)" stroke-width="1.05" fill="none">
+        <path d="M177 292.8 Q284 282 396.7 298.4"/>
+        <path d="M177 292.8 Q284 270 396.7 270.7"/>
+        <path d="M177 292.8 Q284 256 396.7 244.2"/>
+        <path d="M177 292.8 Q284 242 396.7 217.7"/>
+        <path d="M177 292.8 Q284 228 396.7 191.2"/>
+        <path d="M177 292.8 Q284 214 396.7 169.6"/>
+        <path d="M177 292.8 Q284 202 396.7 150.3"/>
+      </g>
+      <g stroke-dasharray="2 4" stroke-width="1">
+        <line x1="301" y1="208" x2="301" y2="371.7" stroke="#ff8078" stroke-opacity=".26"/>
+        <line x1="223.9" y1="210.7" x2="223.9" y2="360" stroke="#60e5b2" stroke-opacity=".26"/>
+        <line x1="344.6" y1="168.4" x2="344.6" y2="356.2" stroke="#68b6ff" stroke-opacity=".28"/>
+        <line x1="396.7" y1="135.8" x2="396.7" y2="352.5" stroke="#60e5b2" stroke-opacity=".34"/>
+        <line x1="274.9" y1="190.6" x2="274.9" y2="354.3" stroke="#68b6ff" stroke-opacity=".28"/>
+        <line x1="405.5" y1="164.3" x2="405.5" y2="342.5" stroke="#ff8078" stroke-opacity=".24"/>
+        <line x1="344.3" y1="180.7" x2="344.3" y2="339.6" stroke="#60e5b2" stroke-opacity=".26"/>
+        <line x1="320" y1="156.8" x2="320" y2="325.3" stroke="#68b6ff" stroke-opacity=".26"/>
+        <line x1="279.8" y1="186.6" x2="279.8" y2="321.4" stroke="#60e5b2" stroke-opacity=".26"/>
+      </g>
+      <path d="M177 292.8 C222 260, 246 238, 257.6 231.7 C292 212, 314 190, 327.9 178 C352 158, 376 146, 396.7 135.8" stroke="url(#ha-line)" stroke-width="2.9" stroke-linecap="round"/>
+      <g>
+        <circle cx="320.6" cy="237.2" r="5.2" fill="#ff8078" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="301" cy="208" r="6" fill="#ff8078" stroke="#151922" stroke-width="1.25"/><circle cx="301" cy="208" r="9" fill="none" stroke="#ffba65" stroke-width="1.6"/>
+        <circle cx="276.4" cy="230.8" r="5.4" fill="#68b6ff" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="240" cy="259.4" r="5" fill="#60e5b2" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="223.9" cy="210.7" r="6" fill="#60e5b2" stroke="#151922" stroke-width="1.25"/><circle cx="223.9" cy="210.7" r="9" fill="none" stroke="#ffba65" stroke-width="1.6"/>
+        <circle cx="344.6" cy="168.4" r="6.5" fill="#68b6ff" stroke="#151922" stroke-width="1.25"/><circle cx="344.6" cy="168.4" r="9.5" fill="none" stroke="#ffba65" stroke-width="1.6"/>
+        <circle cx="288.4" cy="233.7" r="5.2" fill="#ff8078" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="274.9" cy="190.6" r="6.2" fill="#68b6ff" stroke="#64ddd9" stroke-width="1.25"/><circle cx="274.9" cy="190.6" r="9.2" fill="none" stroke="#64ddd9" stroke-width="1.6"/>
+        <circle cx="174.1" cy="282.7" r="4.8" fill="#68b6ff" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="224.5" cy="287.2" r="4.6" fill="#ffba65" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="405.5" cy="164.3" r="5.6" fill="#ff8078" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="344.3" cy="180.7" r="5.8" fill="#60e5b2" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="194.9" cy="238.7" r="5.2" fill="#60e5b2" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="320" cy="156.8" r="5.6" fill="#68b6ff" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="249.1" cy="238.7" r="5" fill="#ffba65" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="279.8" cy="186.6" r="5.5" fill="#60e5b2" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="334.9" cy="229.1" r="4.6" fill="#ff8078" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="255.8" cy="260.3" r="4.4" fill="#ffba65" stroke="#151922" stroke-width="1.25"/>
+        <circle cx="177" cy="292.8" r="10" fill="#68b6ff" fill-opacity=".18"/><circle cx="177" cy="292.8" r="4.8" fill="#68b6ff"/><circle cx="177" cy="292.8" r="2" fill="#f5faff"/>
+        <circle cx="396.7" cy="135.8" r="20" fill="#60e5b2" fill-opacity=".16"/><circle cx="396.7" cy="135.8" r="11" fill="none" stroke="#60e5b2" stroke-opacity=".55" stroke-width="1.3"/><circle cx="396.7" cy="135.8" r="6.5" fill="#60e5b2" stroke="#061914" stroke-width="1.25"/>
+      </g>
+      <g fill="#aeb6c4" font-size="12" font-weight="600" text-anchor="middle">
+        <text x="256.7" y="38">xP / GW</text>
+        <text x="466" y="362">Price (£m)</text>
+        <text x="110" y="382">Ownership (%)</text>
+      </g>
+      <rect x="352" y="92" width="90" height="24" rx="12" fill="#10251f" stroke="#60e5b2" stroke-opacity=".45"/>
+      <text x="397" y="108" text-anchor="middle" fill="#60e5b2" font-size="12" font-weight="600">+8.4 xP ▲</text>
     </svg>
     <h1>My Season</h1>
     <p class="season-summary">Track your points, rank and mini-league rivals.</p>

@@ -1,25 +1,34 @@
 .season-intro {
   position: relative;
   isolation: isolate;
+  min-height: min(520px, 66vh);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding-block: clamp(24px, 7vh, 92px);
 }
 .season-intro h1 {
-  font-size: clamp(3rem, 7.6vw, 6.5rem);
-  line-height: 1.06;
-  letter-spacing: -.065em;
+  font-size: clamp(2.9rem, 7vw, 6rem);
+  line-height: 1.14;
+  letter-spacing: -.04em;
+  padding: .04em .06em .12em 0;
+  margin-bottom: .35rem;
   background: linear-gradient(#fff 30%, #aab4c5);
+  -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   width: fit-content;
 }
 .season-summary { font-size: clamp(1rem, 1.6vw, 1.28rem); color: #b7bdc7; max-width: 40ch; text-wrap: balance; }
-.match-ball {
+.hero-ascent {
   position: absolute;
   z-index: -1;
-  width: 49%;
-  right: 0;
-  top: 8%;
-  background: radial-gradient(closest-side at 47% 40%, #4779da85 45%, transparent 100%);
+  width: min(54%, 560px);
+  right: -1%;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  filter: drop-shadow(0 24px 56px rgba(71, 121, 218, 0.14));
 }
 .season-intro .season-entry {
   width: min(51%, 540px);
@@ -34,13 +43,13 @@
 .team-id-guide summary { color: #ececf0; }
 .season-entry .browse-players { text-decoration: none; }
 .season-entry .browse-players:hover { text-decoration: underline; }
-.season-intro:has(+ .results:not(:empty)) { padding-block: 0; }
-.season-intro:has(+ .results:not(:empty)) :is(.match-ball,.season-summary) { display: none; }
-.season-intro:has(+ .results:not(:empty)) h1 { font-size: 2.5rem; }
+.season-intro:has(+ .results:not(:empty)) { min-height: 0; padding-block: 0; }
+.season-intro:has(+ .results:not(:empty)) :is(.hero-ascent,.season-summary) { display: none; }
+.season-intro:has(+ .results:not(:empty)) h1 { font-size: 2.5rem; padding: 0; margin-bottom: .65rem; }
 @media (max-width: 850px) {
-  .season-intro { padding-block: 12px; }
+  .season-intro { min-height: 0; padding-block: 12px; }
   .season-intro .season-entry { width: 100%; margin-inline: auto; }
-  .match-ball { width: min(58%, 260px); position: relative; display: block; margin: 0 auto -16%; }
+  .hero-ascent { width: min(94%, 400px); position: relative; right: auto; top: auto; transform: none; display: block; margin: 0 auto 4px; }
   .season-intro h1, .season-summary { margin-inline: auto; text-align: center; }
   .season-intro .season-entry { margin-top: 1.4rem; }
 }
@@ -48,9 +57,9 @@
   .season-entry :is(.row label, button.primary) { flex: 1 0 100%; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .match-ball { animation: kickoff 950ms cubic-bezier(.17,.75,.26,1); }
+  .hero-ascent { animation: kickoff 820ms cubic-bezier(.17,.75,.26,1); }
   @keyframes kickoff {
-    from { opacity: 0; transform: translateY(12px) rotate(-6deg) scale(.97); }
+    from { opacity: 0; translate: 0 10px; scale: .98; }
   }
 }
 @media (forced-colors: active) {
