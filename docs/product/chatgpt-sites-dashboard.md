@@ -7,7 +7,7 @@
 - **More → Research** — search and download research notes and open companion CSVs.
 - **More → How Projections Work** — read the projection pipeline, model formulas, and Candidate Ledger summary.
 
-Desktop header with two primary links and **More**. Narrow screens retain bottom tabs. Black dashboard theme with reduced-motion support. My Season Team ID instructions expand on demand.
+Desktop header with Ascent brand mark, two primary links and **More**. Narrow screens retain bottom tabs. Black dashboard theme with Inter typography (Google Fonts CSP-allowed), 3D-axis My Season hero, and reduced-motion support. My Season Team ID instructions expand on demand.
 
 ### Find your FPL Team ID
 
