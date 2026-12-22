@@ -232,7 +232,7 @@ export default {
     return new Response(body ?? "Not found", { status: body === null ? 404 : 200, headers: {
       "Content-Type": mime[route.split(".").at(-1)] ?? "text/plain",
       "Cache-Control": "private, no-store",
-      "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",
+      "Content-Security-Policy": "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",
       "X-Content-Type-Options": "nosniff",
     } });
   },
