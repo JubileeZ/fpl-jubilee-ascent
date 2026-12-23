@@ -10,4 +10,4 @@ Normal `commands.dashboard` launches complete Streamlit app on port 8000. Altern
 
 **Consequences:** Single persistent draft; compare-and-save prevents stale browser overwrites. Shared exclusive queue covers all heavy jobs within one application process. What-If remains ephemeral; advanced results isolated. Legacy branching saves retained as downloads. Existing HTTP helpers retained for compatibility/tests; no default legacy server. Container hosts complete dashboard with persistent data volume; Linux build + hosting capacity validation deferred.
 
-Acceptance: [integration spec](../product/dashboard-planner-integration.md).
+Acceptance: [integration spec](../archive/streamlit-dashboard/dashboard-planner-integration.md).

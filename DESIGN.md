@@ -6,9 +6,9 @@ Apple utility/configurator direction, replacing Antigravity styling. Reference: 
 
 ## Product and Scope
 
-Single-manager projection + transfer planning workspace. One native Streamlit dashboard, prepared for later private deployment. All four surfaces share navigation, theme, job coordination. Product behavior: [planner spec](docs/product/streamlit-transfer-planner.md).
+Single-manager projection + transfer planning workspace. One native Streamlit dashboard, prepared for later private deployment. All four surfaces share navigation, theme, job coordination. Product behavior: [planner spec](docs/archive/streamlit-dashboard/streamlit-transfer-planner.md).
 
-Dashboard integration agreed 2026-10-09: normal dashboard command opens same complete Streamlit app. Native Explorer selection/replacement/swap controls; persistent transfer draft/results; isolated What-If and advanced results. Scope: [integration spec](docs/product/dashboard-planner-integration.md).
+Dashboard integration agreed 2026-10-09: normal dashboard command opens same complete Streamlit app. Native Explorer selection/replacement/swap controls; persistent transfer draft/results; isolated What-If and advanced results. Scope: [integration spec](docs/archive/streamlit-dashboard/dashboard-planner-integration.md).
 
 ## Character
 
@@ -67,7 +67,7 @@ System font stack: `-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`. 
 - Controls: intrinsic wrapping with readable minimum widths; complete labels; vertical scroll preferred over shrinking text or targets.
 - Explorer: charts stack when available width insufficient; Player, Position, Price, projection first in table; extra columns scroll within table.
 - Research and methodology: prose and code formulas wrap; long tables and rendered KaTeX equations retain local scroll.
-- Responsive acceptance: 320, 390, 768, 870, 1024, 1440px; sidebar open/closed; actual 200% zoom; preserved selections/edits. [Spec](docs/product/dashboard-responsive-layout.md).
+- Responsive acceptance: 320, 390, 768, 870, 1024, 1440px; sidebar open/closed; actual 200% zoom; preserved selections/edits. [Spec](docs/archive/streamlit-dashboard/dashboard-responsive-layout.md).
 - Touch targets: minimum 44px; keyboard reachability + visible focus; Escape closes dismissible panels or cancels confirmation. Native Streamlit reruns do not guarantee focus returns to originating Player; Tab resumes navigation.
 - Text at 200% zoom reflows; dialogs/search avoid clipped content.
 - Loading, empty, stale, incomplete, infeasible, and error states name cause + next action.

@@ -6,8 +6,9 @@
 
 ## Historical specifications
 
-- [Local dashboard usage](dashboard-usage.md)
-- [Streamlit Transfer Planner](streamlit-transfer-planner.md)
-- [Streamlit deployment](streamlit-planner-deployment.md)
-- [Dashboard integration](dashboard-planner-integration.md)
-- [Responsive layout](dashboard-responsive-layout.md)
+- [Local dashboard usage](../archive/streamlit-dashboard/dashboard-usage.md)
+- [Streamlit Transfer Planner](../archive/streamlit-dashboard/streamlit-transfer-planner.md)
+- [Streamlit deployment](../archive/streamlit-dashboard/streamlit-planner-deployment.md)
+- [Dashboard integration](../archive/streamlit-dashboard/dashboard-planner-integration.md)
+- [Responsive layout](../archive/streamlit-dashboard/dashboard-responsive-layout.md)
+- [Streamlit preview](../archive/streamlit-dashboard/streamlit-planner-preview.jpg)
