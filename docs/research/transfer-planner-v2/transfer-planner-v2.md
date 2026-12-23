@@ -1,9 +1,9 @@
 # Transfer Planner V2 — minutes research plan
 
-**Updated** 2026-12-23T13:17:00+07:00
+**Updated** 2026-12-23T14:07:00+07:00
 **Data stamp** Repository baseline `97371805`, 2026-12-23. No experimental results.
 **Season** Multi-season
-**Status** Draft protocol. Phase 1 shadow eligibility agreed. Budget and adoption criteria open.
+**Status** Phase 1 eligibility and review priorities agreed. Live review criteria open. Phase 2 shared refresh design agreed in principle, implementation pending.
 **Purpose** Determine whether better discovery, team selection and workload estimates improve Transfer Plans.
 **Scope** Participation forecasts, review selection, evidence reconciliation and decision value.
 **Related** [Roadmap](../../../ROADMAP.md) · [Operational handoff](../../product/transfer-planner-v2.md) · [Phase 1 map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411)
@@ -93,9 +93,11 @@ Use adjacent completed club fixtures in kickoff order before the deadline. Count
 
 **Synthetic example.** Let S mean start and B mean confirmed bench. Sequence `B B S B | S S S S B S` passes the gain test with one earlier and five later starts. The final two results alone cannot explain the change. Pair the challenger with the incumbent when a direct rival is identifiable. Confirmed absence suggests temporary cover. Selection over a fit incumbent suggests possible displacement. Unknown fitness leaves both unresolved. Never infer a rival solely from the same FPL position.
 
-#### Open question — how to spend the review budget
+#### Agreed review priorities and comparison baseline
 
-One illustrative split of 30 market places follows. Compare with existing position quotas under the same search budget. No allocation approved. A role category should use only signals available in that phase.
+[Review budget decision](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/414#issuecomment-7982811084). Check freshness across all clubs. Protect squad risks, mandatory injury triage and material transfer decisions first. Then review changing roles and rivals, minutes-sensitive alternatives, finally remaining high-value players. Group rivals at highest applicable priority, deduplicate players and reuse sources. Break ties by decision impact, stale evidence first, then player ID. Log deferrals and unresolved protected checks at configurable ceiling.
+
+Earlier illustrative split below retained only for comparison. Test adaptive review against production position quotas at equal cost. No fixed allocation adopted.
 
 | Primary reason | Example places | Evidence to look for |
 |---|---:|---|
@@ -114,6 +116,29 @@ Record multiple reasons per player and count each review once. Test redistributi
 Compare current compiler with revised review inputs while freezing model, squad, horizon, chips and solver options. Trace availability, role evidence, external CSV positives, missing or zero cells and protected exclusions through final fixture minutes. Test unilateral and paired changes, conflicting sources, expired evidence, incomplete searches, blank and asymmetric double Gameweeks. Preserve local-only receipts and Site isolation.
 
 **Exit** Same inputs reproduce same compiled digest. Incomplete search alone cannot promote a player. Append-only revision, at most one rerun on changed CSV, explicit residual uncertainty and tested rollback to original queue. Compare changed first actions and realized value separately. Hand off forecast errors remaining after evidence corrections.
+
+#### Shared refresh and data storage
+
+**Phase 2 direction.** Keep production code and scheduled workflows on personal repository `main`. Share one official ingestion per refresh across Site and planner. Separate downstream jobs, freshness clocks and failure handling. Preserve historical archives on `main`. Avoid routine live-data commits there. No deployment or storage changes in this research phase.
+
+**Current baseline.** [Site workflow](../../../.github/workflows/update-fpl-site.yml) checks every two hours, normally skips successful batches younger than six hours and runs [official-only refresh](../../../commands/refresh_data.py) on runner. Manual `refresh` replays Git pin. [Site Worker](../../../dashboard_site/worker.mjs) reads published projections from private R2 object `dashboard/projections.json`. That object serves Site output. Runner-local raw and processed files do not automatically sync to other devices. [Validation collector](../../../.github/workflows/validation-collector.yml) maintains separate availability and validation histories.
+
+| Proposed owner | Contents and boundary |
+|---|---|
+| Personal GitHub Actions | Fetch official FPL data once when due. Validate completeness. Prepare deterministic role alerts, schedule context and outstanding research questions. No scheduled Codex or background LLM calls. |
+| Dedicated live storage | Prefer data-only `live-football-data` branch for compact official tables, manifest, derived alerts and reusable public football facts. Compare Git growth and retention with versioned object storage before choosing backend. Public facts describe source material, not permission to publish private data. |
+| Existing data branches | Keep `availability-snapshots` and `validation-evidence` isolated for historical evidence and validation. Never overwrite them with latest planner state. |
+| Private Site | Generate projections and Dream Teams from validated official snapshot. Publish complete output independently. Exclude planner research, personal overrides and squad data. |
+| Local planner | Download changed public inputs, verify freshness, sync private squad locally, run targeted Codex research on demand. Keep credentials, picks, preferences, external CSVs, receipts, overrides and plans local. |
+
+**Snapshot lifecycle**
+
+1. Record season, observation time, fixture coverage, schema version, producing commit and content hashes. Write immutable files first. Advance latest manifest only after validation. Skip unchanged payloads while retaining last successful freshness check.
+2. Let Site and planner preparation independently consume same snapshot ID. Record source ID and consumer revision with outputs. A failed Dream Team solve retains previous complete Site snapshot. Failed planner preparation must not block Site publication. Neither failure should force another official fetch when data remains fresh.
+3. On any device, verify manifest, hashes, season and deadline before reuse. If missing, stale or incompatible, refresh official inputs locally or flag incomplete state. Recheck late news without forcing a Site rebuild. Keep private squad refresh separate from public hydration.
+4. Sync only allowlisted public observations with source URL, publication and retrieval times, player, club, fixture scope, expiry and supersession. Revalidate each Gameweek and invalidate on new facts. Preserve prior versions for as-of replay. Merge concurrent updates by stable observation identity, prevent older writes replacing newer evidence and retain unresolved conflicts.
+
+**Phase 2 decisions and checks.** Specify backend, retention, access controls, write ownership, expiry by evidence type and deadline freshness thresholds. Test two devices consuming identical hashes, stale and corrupt inputs, failed publication, concurrent evidence writes and recovery from last known good snapshot. Verify no private fields enter shared artifacts. Compare official fetch count and elapsed time against separate refreshes. Keep fallback until parity and rollback demonstrated.
 
 ### 3. Role persistence
 
