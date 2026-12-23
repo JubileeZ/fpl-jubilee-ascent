@@ -5,7 +5,7 @@ Active work and deferred decisions only. Shipped system truth → [current-state
 ## Active work
 
 - **Transfer Planner V2** — [research design and session handoff](docs/product/transfer-planner-v2.md) · [GitHub copy](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411#issuecomment-7981369322). One Wayfinder map per delivery phase. Preserve three Minutes Cascade responsibilities, external CSV support and deterministic evidence compilation. Chart each subsequent map after preceding delivery.
-  1. [Shadow discovery and review transparency](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) — compare role changes across clubs against current shortlist. Explain inclusions and exclusions. Preserve live CSV and solution.
+  1. [Shadow discovery](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) — [replay](docs/research/transfer-planner-v2/discovery-replay.md). Pending blinded review. Preserve live CSV and solution.
     Phase 1 decision order — [Role changes](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/412) → [Review coverage and cost](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/414) → [Live review criteria](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/413).
   2. [Shared refresh and data storage](docs/research/transfer-planner-v2/transfer-planner-v2.md#shared-refresh-and-data-storage) — one official fetch on `main`, independent Site and planner jobs, cross-device public evidence. Live review, audit and rollback.
   3. Role persistence — evaluate adaptive Layer 1 start probabilities against `0.70` decay.

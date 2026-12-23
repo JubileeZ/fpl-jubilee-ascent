@@ -1,9 +1,9 @@
 # Transfer Planner V2 — minutes research plan
 
 **Updated** 2026-12-23T14:07:00+07:00
-**Data stamp** Repository baseline `97371805`, 2026-12-23. No experimental results.
+**Data stamp** Design baseline `97371805`, 2026-12-23. [Development replay](discovery-replay.md) covers 2025–26.
 **Season** Multi-season
-**Status** Phase 1 eligibility and review priorities agreed. Live review criteria open. Phase 2 shared refresh design agreed in principle, implementation pending.
+**Status** Phase 1 [shadow replay](discovery-replay.md). [Live review criteria agreed](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/413#issuecomment-7983626234). Phase 2 shared refresh design agreed in principle, implementation pending.
 **Purpose** Determine whether better discovery, team selection and workload estimates improve Transfer Plans.
 **Scope** Participation forecasts, review selection, evidence reconciliation and decision value.
 **Related** [Roadmap](../../../ROADMAP.md) · [Operational handoff](../../product/transfer-planner-v2.md) · [Phase 1 map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411)

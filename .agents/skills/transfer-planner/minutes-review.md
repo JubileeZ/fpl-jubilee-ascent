@@ -11,7 +11,7 @@ Omit open 20-club scans and free-form minute guesses. Build exact bounded review
    - `squad_rotation_risk` (unflagged User Squad members with `< 60m` / non-start recent games, `> 25m` gap vs Layer 2, or multi-week cliffs)
    - `market_flagged_by_tier` (top flagged market assets by Position × Price tier)
 2. **`commands.transfer_scouting`** (`--target-gw <gw> --horizon <h> [--base-csv <path>]`, omitting `--model` so scouting uses Confirmed Champion):
-   - Up to `30` market candidates (`4 GKP`, `10 DEF`, `10 MID`, `6 FWD`) prioritized by `scenario_three_gw_xpts_delta` and Champion xP.
+   - Up to `30` market candidates (`4 GKP`, `10 DEF`, `10 MID`, `6 FWD`). Supplied role events first, then positive xP in market order. Standard invocation supplies no role file. Scenario delta alone gives no production priority.
 3. **Required Counterparts (`required_counterpart`):** Include directly competing clubmates when role shift or lineup contest needs paired evaluation (e.g., rival club GKPs).
 
 Deduplicate by `player_id`. For revision `0`, tag every initial shortlist member `added_for: "initial"` in `review_list` (including Blank GW players and completed searches yielding no news -> Python resolves `no_change`). In Step 5 revision `1`, keep all revision-0 reviews immutable and tag only newly surfaced additions `"solution_player"` or `"required_counterpart"`. Record `search: "complete" | "incomplete" | "failed"` honestly; failed or partial searches preserve restrictions and block clearances/promotions.
@@ -82,4 +82,6 @@ Python compiles fixture-grained `data/planner/xmins_override.csv` (`player_id,ga
 
 ## 5. Shadow Comparison (Only When Requested)
 
-When user requests shadow mode, run `uv run python -m commands.transfer_scouting --target-gw <gw> --horizon <h> [--base-csv <path>] --shadow`, review candidate union once using closed-enum observations in scratch files, and log queue overlap, forecast deltas, first-action delta, and elapsed time. Keep live plans compiled strictly via `--observations-file` / `--evidence-file`.
+When requested, run `uv run python -m commands.transfer_scouting --target-gw <gw> --horizon <h> [--base-csv <path>] --shadow [--shadow-budget 30]`. Budget counts extra players after protected checks. Inspect `shadow.v2.rows` for fixture evidence, counterpart hypotheses, priority and deferrals. Flag unresolved protected checks explicitly. Signals and sensitivity estimates authorize review only.
+
+Review `shadow.audit.blind_ids` once with approved pre-deadline sources. Give reviewer only shuffled list and player identities. Keep `outside` sampling key separate until adjudication. Record verified, unresolved and incomplete checks locally. Log searches, source reads, elapsed time and available usage. Report overlap, missed changes, forecast and first-action differences only where measured. Never feed shadow-only observations into production receipt, overrides or solution. See [replay protocol](../../../docs/research/transfer-planner-v2/discovery-replay.md).
