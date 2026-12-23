@@ -67,7 +67,9 @@ Preserve existing invocation, horizon, chip controls and external CSV option. Ke
 
 Keep three responsibilities. Layer 1 predicts participation and scoring. Layer 2 supplies external or internal minutes and may later reconcile team selections. Layer 3 applies verified evidence deterministically. Separate review eligibility, numerical forecasts and solver selection. A missed review alone cannot establish forecast error or lost transfer value.
 
-One Wayfinder map per delivery. Resolve design questions, deliver separately, then chart next map using retained evidence. Each later phase can retain prior baseline if proposed change fails. No automatic promotion.
+[Phase 1 · Discovery](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) · [Phase 2 · Live review](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) · [Phase 3 · Persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424) · [Phase 4 · Team XI](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425) · [Phase 5 · Rotation](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/426)
+
+[Decision index](../../product/transfer-planner-v2.md#wayfinder-decision-index). Maps charted upfront. Resolve design questions before delivery. Retain prior baseline if proposed change fails. No automatic promotion.
 
 ### 1. Shadow discovery and transparency
 
@@ -239,4 +241,4 @@ Before evaluation register comparison, thresholds, calendar guards, cohort defin
 
 ## Agent Prompt and refresh checklist
 
-Resume from [Phase 1 map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411). Recheck dependencies and assignments before claiming one decision. Refresh source paths, lifecycle, ledger locks and evidence coverage before each phase. Record resolutions on tickets. Link subsequent maps from roadmap after preceding delivery. For future results cite companion path and named columns, regenerate summaries from those cells and update [research index](../INDEX.md).
+Resume from [Phase 2 live review](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423). Recheck dependencies and assignments before claiming one decision. Refresh source paths, lifecycle, ledger locks and evidence coverage before each phase. Record resolutions on tickets. For future results cite companion path and named columns, regenerate summaries from those cells and update [research index](../INDEX.md).

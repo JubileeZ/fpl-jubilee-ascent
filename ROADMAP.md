@@ -4,13 +4,13 @@ Active work and deferred decisions only. Shipped system truth → [current-state
 
 ## Active work
 
-- **Transfer Planner V2** — [research design and session handoff](docs/product/transfer-planner-v2.md) · [GitHub copy](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411#issuecomment-7981369322). One Wayfinder map per delivery phase. Preserve three Minutes Cascade responsibilities, external CSV support and deterministic evidence compilation. Chart each subsequent map after preceding delivery.
+- **Transfer Planner V2** — [Decision index and handoff](docs/product/transfer-planner-v2.md#wayfinder-decision-index). Five maps charted. Preserve three Minutes Cascade responsibilities, external CSVs and deterministic compilation.
   1. [Shadow discovery](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) — [replay](docs/research/transfer-planner-v2/discovery-replay.md). Pending blinded review. Preserve live CSV and solution.
-    Phase 1 decision order — [Role changes](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/412) → [Review coverage and cost](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/414) → [Live review criteria](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/413).
-  2. [Live review](docs/research/transfer-planner-v2/transfer-planner-v2.md#shared-refresh-and-data-storage) — 2A shared ingestion, 2B `live-football-data` sync, 2C calibration, audit and rollback. Coordinate A1–A2.
-  3. Role persistence — evaluate adaptive Layer 1 start probabilities against `0.70` decay.
-  4. Team XI — reconcile Layer 2 fixture selections, formation alternatives and competing players.
-  5. Rotation — evaluate conditional workload across league and cup fixtures, including missing data.
+    Decisions recorded on Phase 1 map. Shadow only.
+  2. [Live review](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) — [2A shared ingestion](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/427), 2B `live-football-data` sync, 2C calibration, audit and rollback. Coordinate A1–A2.
+  3. [Role persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424) — evaluate Layer 1 start probabilities against `0.70` decay.
+  4. [Team XI](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425) — reconcile Layer 2 fixture selections, formations and rivals.
+  5. [Rotation](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/426) — evaluate workload across league and cup fixtures, including missing data.
   [Five-phase research plan](docs/research/transfer-planner-v2/transfer-planner-v2.md) · [Evaluation canon](docs/research/EVAL-CANON.md) · [Candidate Ledger](docs/research/candidate-ledger/candidate-ledger.md).
 
 - **2026-27 shadow capture & next-gen candidate search vs `glm_def_l10_sup_k8`.** Dynamic live `collect` captures second-half `2026-27` shadow receipts and auto-rolls into `2027-28 GW1` strict `ADR 0070` confirmation ([ADR 0078](docs/adr/0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md), [ADR 0080](docs/adr/0080-champion-glm-def-l10-sup-k8.md)); Layer 1/2/3 candidate search targets `2027-28 GW1` finalist freezing.

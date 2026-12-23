@@ -1,18 +1,62 @@
 # Transfer Planner V2 — research design and handoff
 
-Planning proposal · 2026-12-23 · one Wayfinder map per delivery phase. Keep three Minutes Cascade responsibilities. Chart next map after preceding delivery. Map closure means design ready for implementation. Track delivery separately.
+Five maps charted. Keep three Minutes Cascade responsibilities. Map closure means design ready. Track delivery separately.
 
 ## Resume here
 
 Read [five-phase minutes research plan](../research/transfer-planner-v2/transfer-planner-v2.md) for methods, metrics, evidence boundaries and delivery checks.
 
-Open [Transfer Planner V2 — Phase 1: Shadow discovery and review transparency](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) with `$wayfinder`. Check current blockers and assignees. Claim first available decision before work. Resolve one decision with user per session. Record resolution on ticket and link from map. Keep design questions open until resolved.
+Open [Phase 2 live review](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) with `$wayfinder`. Start with [shared fetch timing](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/427). Check blockers and assignees, claim one available decision, resolve with user and link resolution from map. Phase 1 [shadow discovery](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) shipped opt-in. [Replay](../research/transfer-planner-v2/discovery-replay.md) supports blinded validation.
+
+Phase 1 decisions
 
 1. [Which role changes deserve review before points ranking?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/412)
 2. [How should the shadow shortlist balance coverage and review cost?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/414)
 3. [What evidence warrants moving discovery into live review?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/413)
 
-Each decision depends on preceding decision. Later maps and tickets pending prior delivery evidence.
+Check current ticket status on GitHub. Follow “Blocked by” links across maps. Design can proceed ahead of delivery. Keep incumbent whenever upstream alternative fails qualification.
+
+## Wayfinder decision index
+
+### [Transfer Planner V2 — Phase 2: Shared refresh, live review and audit](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423)
+
+| Decision | Prerequisites at charting |
+|---|---|
+| [2A.1 — When can the Site and planner share one official fetch?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/427) | None |
+| [2A.2 — What makes a snapshot safe for independent consumers?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/428) | [2A.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/427) |
+| [2B.1 — Which data belongs on the live branch and how long should it stay?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/429) | None |
+| [2B.2 — How should two devices sync, recover and handle conflicting updates?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/430) | [2A.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/428), [2B.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/429) |
+| [2C.1 — How should blinded review test whether discovery genuinely improves?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/431) | None |
+| [2C.2 — Which players and rivals earn an on-demand review?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/432) | None |
+| [2C.3 — Which evidence can change a player’s minutes or a rival’s?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/433) | [2C.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/432) |
+| [2C.4 — How should verified facts reconcile with external minutes and the compiler?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/434) | [2C.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/433) |
+| [2C.5 — What permits live rollout and how do we undo it?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/435) | [2B.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/430), [2C.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/431), [2C.4](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/434) |
+
+### [Transfer Planner V2 — Phase 3: Role persistence across Gameweeks](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424)
+
+| Decision | Prerequisites at charting |
+|---|---|
+| [3.1 — What distinguishes a lasting role change from temporary cover?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/436) | None |
+| [3.2 — What should persist across forecast horizons?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/437) | [3.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/436) |
+| [3.3 — What evidence qualifies persistence for the team forecast?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/438) | [3.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/437) |
+
+### [Transfer Planner V2 — Phase 4: Team XI and fixture-level minutes](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425)
+
+| Decision | Prerequisites at charting |
+|---|---|
+| [4.1 — What counts as a feasible XI for a club fixture?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/439) | None |
+| [4.2 — How do competing lineups produce coherent minutes?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/440) | [4.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/439) |
+| [4.3 — Which XI constraints win when evidence conflicts?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/441) | [4.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/439), [2C.4](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/434) |
+| [4.4 — When does joint selection improve on individual forecasts?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/442) | [4.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/440), [4.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/441), [3.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/438) |
+
+### [Transfer Planner V2 — Phase 5: Rotation and workload across competitions](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/426)
+
+| Decision | Prerequisites at charting |
+|---|---|
+| [5.1 — What workload history is trustworthy before a deadline?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/443) | None |
+| [5.2 — When may prior workload change selection expectations?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/444) | [5.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/443) |
+| [5.3 — How should unknown future minutes affect later fixtures?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/445) | [5.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/444), [4.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/440) |
+| [5.4 — When is rotation useful enough to retain?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/446) | [5.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/445), [4.4](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/442) |
 
 ## Why discovery comes first
 
