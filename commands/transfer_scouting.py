@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlparse
 
 import pandas as pd
@@ -16,6 +16,7 @@ import pandas as pd
 from features.builder import build_features, load_fit_history
 from features.contracts import assert_projection_contract
 from features.injury_triage import select_scouting_targets, synthesize_xmins_override
+from features.shadow_queue import DEFAULT_SHADOW_BUDGET, audit_sample, build_queue, prepare_discovery
 from models import get_model, resolve_model_or_champion
 from solver.planning import MAX_PLANNING_HORIZON, resolve_default_target_gw
 
@@ -61,20 +62,24 @@ def recent_roles(history: pd.DataFrame, baseline: pd.Series, gw: int) -> pd.Data
             last = recent.iloc[-1]
             if prior.empty or gw - int(last.gameweek_id) > 2 or pid not in baseline:
                 continue
-            starts = recent["starts"].gt(0)
-            recent_mins, prior_mins = recent["minutes"].mean(), prior["minutes"].mean()
-            base = float(baseline[pid])
-            if last["starts"] > 0 and recent_mins >= prior_mins + MINIMUM_GAP:
-                target = min(85.0, float(recent.loc[starts, "minutes"].median()))
+            starts = cast(pd.Series, recent["starts"]).gt(0)
+            recent_mins = cast(float, recent["minutes"].mean())
+            prior_mins = cast(float, prior["minutes"].mean())
+            base = float(cast(float, baseline[pid]))
+            if cast(int, last["starts"]) > 0 and recent_mins >= prior_mins + MINIMUM_GAP:
+                target = min(85.0, float(cast(float, recent.loc[starts, "minutes"].median())))
                 direction = "more_minutes"
-            elif not starts.any() and prior["starts"].gt(0).sum() >= 2 and prior_mins >= recent_mins + 20:
+            elif not starts.any() and cast(int, prior["starts"].gt(0).sum()) >= 2 and prior_mins >= recent_mins + 20:
                 target = max(5.0, float(recent_mins))
                 direction = "fewer_minutes"
             else:
                 continue
             signed_gap = target - base if direction == "more_minutes" else base - target
             if signed_gap >= MINIMUM_GAP:
-                rows.append((int(pid), direction, target, int(starts.sum()), float(recent_mins), float(prior_mins)))
+                rows.append((
+                    int(cast(int, pid)), direction, target, int(cast(int, starts.sum())),
+                    float(recent_mins), float(prior_mins),
+                ))
     return pd.DataFrame(rows, columns=["id", "signal", "target", "recent_starts", "recent_minutes", "prior_minutes"]).set_index("id")
 
 
@@ -83,13 +88,13 @@ def rank_market(
     excluded: set[int], gw: int,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     def summarize(frame: pd.DataFrame) -> pd.DataFrame:
-        return frame.assign(
+        return cast(pd.DataFrame, frame.assign(
             short=frame["projected_points"].where(frame["gameweek_id"].lt(gw + 3), 0),
             next_gw=frame["projected_points"].where(frame["gameweek_id"].eq(gw), 0),
             next_minutes=frame["projected_minutes"].where(frame["gameweek_id"].eq(gw), 0),
-        ).groupby("player_id")[["projected_points", "short", "next_gw", "next_minutes"]].sum()
+        ).groupby("player_id")[["projected_points", "short", "next_gw", "next_minutes"]].sum())
 
-    meta = players[~players["id"].isin(excluded) & ~players["status"].isin(("u", "n"))].set_index("id")
+    meta = players[~cast(pd.Series, players["id"]).isin(excluded) & ~players["status"].isin(("u", "n"))].set_index("id")
     market = meta.join(summarize(base), how="inner")
     market["band"] = market["now_cost"] // 15
     market["rank"] = market.groupby(["position_id", "band"])[["next_gw", "short", "projected_points"]].rank(
@@ -111,8 +116,8 @@ def review_queue(
     rows = []
     groups = QUOTAS.items() if position_quotas else [(None, 18)]
     for position, budget in groups:
-        pool = market[market["position_id"].eq(position)] if position is not None else market
-        points = list(pool.index[pool["projected_points"].gt(0)])
+        pool = cast(pd.DataFrame, market[market["position_id"].eq(position)]) if position is not None else market
+        points = list(cast(pd.Index, pool.index[pool["projected_points"].gt(0)]))
         # Sources may justify a review even if a player currently projects for zero points.
         evidence = [int(pid) for pid in pool.index if pid in events]
         if position_quotas:
@@ -139,9 +144,27 @@ def review_queue(
     return rows
 
 
+def role_scenario(
+    model: Any, features: pd.DataFrame, base: pd.DataFrame, roles: pd.DataFrame, gw: int, horizon: int,
+) -> pd.DataFrame:
+    """Apply the same two-week minutes perturbation to live and archived inputs."""
+    if roles.empty:
+        return base
+    mask = cast(pd.Series, features["player_id"]).isin(roles.index)
+    mask &= features["fixture_id"].ge(0) & features["gameweek_id"].lt(gw + 2)
+    adjusted = features.copy()
+    current = base.set_index(["player_id", "gameweek_id", "fixture_id"])["projected_minutes"]
+    scope = adjusted.loc[mask, ["player_id", "gameweek_id", "fixture_id"]]
+    original = current.reindex(pd.MultiIndex.from_frame(scope)).to_numpy()
+    target = scope["player_id"].map(roles["target"]).to_numpy()
+    weight = scope["gameweek_id"].map({gw: 1.0, gw + 1: 0.5}).to_numpy()
+    adjusted.loc[mask, "external_xmins"] = original + (target - original) * weight
+    return assert_projection_contract(model.predict(adjusted, horizon))
+
+
 def build_shortlists(
     processed: Path, gw: int, horizon: int, model_name: str, base_csv: Path | None,
-    event_file: Path | None, shadow: bool,
+    event_file: Path | None, shadow: bool, *, shadow_budget: int = DEFAULT_SHADOW_BUDGET,
 ) -> dict[str, Any]:
     players = pd.read_parquet(processed / "players.parquet").sort_values("id")
     picks = pd.read_parquet(processed / "user_picks.parquet")
@@ -149,8 +172,8 @@ def build_shortlists(
     if len(owned) != 15:
         raise ValueError("Expected 15 distinct current squad players")
     deadlines = pd.read_parquet(processed / "gameweeks.parquet").set_index("id")["deadline_time"]
-    deadline = pd.Timestamp(deadlines.loc[gw])
-    now = pd.Timestamp(datetime.now(UTC))
+    deadline = cast(pd.Timestamp, pd.Timestamp(deadlines.loc[gw]))
+    now = cast(pd.Timestamp, pd.Timestamp(datetime.now(UTC)))
     if deadline <= now:
         raise ValueError(f"GW{gw} deadline is locked")
     start = perf_counter()
@@ -167,28 +190,19 @@ def build_shortlists(
         history = load_fit_history(processed, gw)
         if history is None:
             raise ValueError("Missing completed player performance data")
-        history = history[history["gameweek_id"].lt(gw)]
+        history = cast(pd.DataFrame, history[history["gameweek_id"].lt(gw)])
         model = get_model(model_name)
         if hasattr(model, "fit"):
-            model.fit(history)
+            getattr(model, "fit")(history)
         base = assert_projection_contract(model.predict(features, horizon))
         next_fixtures = base[base["gameweek_id"].eq(gw) & base["fixture_id"].ge(0)]
-        baseline = next_fixtures.groupby("player_id")["projected_minutes"].mean()
+        baseline = cast(pd.Series, next_fixtures.groupby("player_id")["projected_minutes"].mean())
         available = set(players.loc[
             players["status"].eq("a") & players["chance_of_playing_next_round"].fillna(100).ge(100), "id",
         ])
-        roles = recent_roles(history[history["player_id"].isin(available - excluded)], baseline, gw)
-        upside = base
-        if not roles.empty:
-            mask = features["player_id"].isin(roles.index) & features["fixture_id"].ge(0) & features["gameweek_id"].lt(gw + 2)
-            adjusted = features.copy()
-            current = base.set_index(["player_id", "gameweek_id", "fixture_id"])["projected_minutes"]
-            scope = adjusted.loc[mask, ["player_id", "gameweek_id", "fixture_id"]]
-            original = current.reindex(pd.MultiIndex.from_frame(scope)).to_numpy()
-            target = scope["player_id"].map(roles["target"]).to_numpy()
-            weight = scope["gameweek_id"].map({gw: 1.0, gw + 1: 0.5}).to_numpy()
-            adjusted.loc[mask, "external_xmins"] = original + (target - original) * weight
-            upside = assert_projection_contract(model.predict(adjusted, horizon))
+        market_history = cast(pd.DataFrame, history[cast(pd.Series, history["player_id"]).isin(available - excluded)])
+        roles = recent_roles(market_history, baseline, gw)
+        upside = role_scenario(model, features, base, roles, gw, horizon)
     market, role = rank_market(players, base, upside, roles, excluded, gw)
     candidate = review_queue(market, role, events, position_quotas=True)
     report = {"target_gw": gw, "deadline_utc": deadline.isoformat(), "evaluated_at_utc": now.isoformat(),
@@ -199,9 +213,41 @@ def build_shortlists(
         comparator = review_queue(market, role, {}, position_quotas=False)
         candidate_ids = {p["player_id"] for p in candidate}
         comparator_ids = {p["player_id"] for p in comparator}
-        report["shadow"] = {"baseline": comparator, "overlap": sorted(candidate_ids & comparator_ids),
-                            "candidate_only": sorted(candidate_ids - comparator_ids),
-                            "baseline_only": sorted(comparator_ids - candidate_ids)}
+        fixtures = pd.read_parquet(processed / "fixtures.parquet")
+        sudden = recent_roles(history, baseline, gw)
+        discovery = prepare_discovery(
+            history, players, gw, fixtures,
+            {int(str(pid)): str(signal) for pid, signal in sudden["signal"].items()},
+        )
+        protected_reasons: dict[int, list[str]] = {}
+        categories = {
+            "squad_injury": triage["squad_flagged"],
+            "squad_rotation_risk": triage["squad_rotation_risk"],
+            "market_injury": [player for group in triage["market_flagged_by_tier"].values() for player in group],
+        }
+        for category, players_in_category in categories.items():
+            for player in players_in_category:
+                protected_reasons.setdefault(int(player["id"]), []).append(category)
+        for row in discovery:
+            pid = row["player_id"]
+            if pid in events:
+                row["supplied_event"] = True
+                row["reasons"].append("supplied_role_event")
+                row["supplied_event_minutes_impact"] = max(event.get("minutes_impact", 0) for event in events[pid])
+                row["evidence_at"] = max(
+                    pd.Timestamp(event["published_at"]) for event in events[pid]
+                ).isoformat()
+        v2 = build_queue(
+            discovery, market, role, set(protected_reasons), budget=shadow_budget + len(protected_reasons),
+            protected_reasons=protected_reasons,
+        )
+        union = candidate_ids | comparator_ids | set(v2["selected_ids"]) | set(protected_reasons)
+        report["shadow"] = {
+            "baseline": comparator, "overlap": sorted(candidate_ids & comparator_ids),
+            "candidate_only": sorted(candidate_ids - comparator_ids),
+            "baseline_only": sorted(comparator_ids - candidate_ids),
+            "v2": v2, "audit": audit_sample(market, union, gw),
+        }
     return report
 
 
@@ -214,14 +260,18 @@ def main() -> None:
     parser.add_argument("--base-csv", type=Path)
     parser.add_argument("--role-evidence", type=Path)
     parser.add_argument("--shadow", action="store_true")
+    parser.add_argument("--shadow-budget", type=int, default=DEFAULT_SHADOW_BUDGET,
+                        help="Extra review places beyond mandatory triage in --shadow only")
     args = parser.parse_args()
     processed = args.processed_dir or ROOT / "data" / "processed"
     gw = args.target_gw if args.target_gw is not None else resolve_default_target_gw(processed)
     if not 1 <= gw <= 38 or not 1 <= args.horizon <= MAX_PLANNING_HORIZON:
         parser.error("Invalid target Gameweek or planning horizon")
+    if args.shadow and args.shadow_budget < 0:
+        parser.error("Shadow review budget must be nonnegative")
     horizon = min(args.horizon, 39 - gw)
     result = build_shortlists(processed, gw, horizon, resolve_model_or_champion(args.model),
-                              args.base_csv, args.role_evidence, args.shadow)
+                              args.base_csv, args.role_evidence, args.shadow, shadow_budget=args.shadow_budget)
     print(json.dumps(result, indent=2, ensure_ascii=True, allow_nan=False))
 
 
