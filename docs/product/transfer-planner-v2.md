@@ -6,7 +6,7 @@ Five maps charted. Keep three Minutes Cascade responsibilities. Map closure mean
 
 Read [five-phase minutes research plan](../research/transfer-planner-v2/transfer-planner-v2.md) for methods, metrics, evidence boundaries and delivery checks.
 
-Open [Phase 2 live review](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) with `$wayfinder`. Start with [shared fetch timing](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/427). Check blockers and assignees, claim one available decision, resolve with user and link resolution from map. Phase 1 [shadow discovery](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) shipped opt-in. [Replay](../research/transfer-planner-v2/discovery-replay.md) supports blinded validation.
+Phase 2 [shared refresh, live review and audit](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) decisions `2A.1`–`2C.5` are **9/9 resolved** and core modules shipped (`features/live_snapshot.py`, `features/live_sync.py`, `features/live_review_audit.py`, `commands/sync_live_data.py`, `--queue-policy v2|legacy` default `v2`). Remaining Phase 2 follow-through: 2–4 live GW post-launch blinded audit and optional Actions workflow wiring. Next design maps: Phase 3 ([role persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424)), Phase 4 ([team XI](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425)), Phase 5 ([rotation](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/426)).
 
 Phase 1 decisions
 
