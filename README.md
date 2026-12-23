@@ -326,7 +326,7 @@ The command writes `data/reports/decision_regret.csv` by default.
 uv run python -m commands.export_dashboard
 ```
 
-Export writes `dashboard/dashboard_data.json` for Site snapshot packaging. Use `--model` or `--models` to select models, or `--horizon` and `--target_gw` to configure the export. The Site refresh workflow publishes projections and Dream Teams together. [Site refresh and publishing guide](docs/product/chatgpt-sites-dashboard.md)
+Export writes `dashboard/dashboard_data.json` for Site snapshot packaging. The gitignored file reflects the last local export and can be stale. Use `--model` or `--models` to select models, or `--horizon` and `--target_gw` to configure the export. The Site refresh workflow publishes projections and Dream Teams together. [Site refresh and publishing guide](docs/product/chatgpt-sites-dashboard.md)
 
 ### 9. Season Archiving
 
