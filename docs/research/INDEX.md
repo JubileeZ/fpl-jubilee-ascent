@@ -4,6 +4,8 @@
 
 ## Active Topics (`docs/research/`)
 
+- **Transfer Planner V2 minutes (2026-12-23, planning)** — [Five-phase research plan](transfer-planner-v2/transfer-planner-v2.md) · [Shadow discovery map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411)
+
 - **Goalkeeper Rare-Event & Save-Rate Shrinkage (`A2` `open` Bundle Pool; `A1` `inconclusive`; `0` `S-2` looks, `#397–#399`, 2026-12-21):** [Note](gk-rare-event-save-shrinkage/gk-rare-event-save-shrinkage.md) · [Summary CSV](gk-rare-event-save-shrinkage/s1_standalone_summary.csv) `sum_delta_blend50` · `points_mse_delta` · [Decision Diffs](gk-rare-event-save-shrinkage/s1_decision_diffs.csv)
 - **Broad Pool Shield dated injury continuity (2026-12-16)** — [Diagnostic](internal-minutes-baseline/continuity.md) · [Stage 1](internal-minutes-baseline/continuity_stage1.csv) · [Paired decisions](internal-minutes-baseline/continuity_paired.csv)
 
