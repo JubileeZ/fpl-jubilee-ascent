@@ -140,6 +140,26 @@ Compare current compiler with revised review inputs while freezing model, squad,
 
 **Phase 2 decisions and checks.** Specify backend, retention, access controls, write ownership, expiry by evidence type and deadline freshness thresholds. Test two devices consuming identical hashes, stale and corrupt inputs, failed publication, concurrent evidence writes and recovery from last known good snapshot. Verify no private fields enter shared artifacts. Compare official fetch count and elapsed time against separate refreshes. Keep fallback until parity and rollback demonstrated.
 
+#### Phase 2 milestones
+
+- **2A — Shared ingestion.** Initially check every two hours and reuse validated official inputs for up to six hours for Site and planner. Generate deterministic alerts after refresh. Keep independent consumer retries. Preserve [collector](../../../.github/workflows/validation-collector.yml) checks at minutes 17 and 47 each hour, existing deadline windows and independent validation sources. Never wait for Site refresh to capture evidence.
+- **2B — Cross-device sync.** Plan data-only `live-football-data` for latest official state and reusable public observations. Test storage growth, retention, stale manifests and recovery on second device. Retain `availability-snapshots` for historical availability as observed before deadlines. Retain `validation-evidence` for protected receipts, frozen slates, protocols and scorecards. Never backfill either history from latest planner state.
+- **2C — Live calibration.** Trigger targeted research on demand. Compare blinded reviews against production, including role losses and incomplete checks. Require dated evidence, reproducible overrides and rollback before switching defaults. No scheduled LLM calls.
+
+#### Champion adoption and season rollover
+
+Separate [Wayfinder map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/416). Planning direction only. Coordinate A1 and A2 with 2A and 2B. Preserve [annual quarantine](../../adr/0069-annual-rolling-validation-and-dual-tier-promotion.md) and [weekly selection and confirmation](../../adr/0070-weekly-planner-selection-and-champion-adoption.md).
+
+Missing GW1–10 evidence motivated [2026–27 exception](../../adr/0078-2026-27-transitional-provisional-promotion-and-continuous-capture.md). Keep exception closed from 2027–28 onward. Preserve Provisional Active serving for qualified finalists under existing guards. Require independent live confirmation for promotion. No tuning on active validation season.
+
+| Decision | Proposed direction and unresolved checks |
+|---|---|
+| [A1 Evidence coverage](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/417) | Audit capture windows, completeness, retention and gap alerts. Distinguish recoverable source gaps from missing pre-deadline evidence. |
+| [A2 Season selection](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/418) | Resolve season via [lifecycle](../../../config/season_lifecycle.json) and matching frozen slate. Replace [request defaults](../../../.github/workflows/champion-adoption-request.yml) tied to 2026–27. Reject stale requests. |
+| [A3 Checkpoint automation](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/419) | After settlement, automate eligible GW15, GW30 and GW38 replays and passing adoption PR requests. Define retries, deduplication, revalidation and rollback. Keep final human approval. |
+| [A4 GW38 carryover](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/420) | Decide expiry, re-registration, provisional fallback and admissible evidence reuse before season end. No extra unregistered looks. |
+| [A5 GW1 readiness](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/421) | Register native rules when official, freeze protocol hash before evaluation, rehearse rollover and verify capture, alerts and recovery before 2027–28 GW1. Keep collection available when promotion blocked. |
+
 ### 3. Role persistence
 
 **Question** Does persistence conditioned on role evidence improve future starts beyond global decay?
