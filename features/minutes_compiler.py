@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Mapping, cast
@@ -48,6 +48,7 @@ class CompiledMinutesResult:
     csv_text: str
     compiled_digest: str
     provenance: dict[tuple[int, int, int], str]
+    fixture_diagnostics: dict[tuple[int, int, int], dict[str, str]] = field(default_factory=dict)
 
 
 def convert_fixture_minutes_to_gw_totals(
@@ -319,6 +320,7 @@ def compile_deterministic_minutes(
     compiled: dict[tuple[int, int, int], float] = {}
     baseline_b_map: dict[tuple[int, int, int], float] = {}
     provenance: dict[tuple[int, int, int], str] = {}
+    fixture_diagnostics: dict[tuple[int, int, int], dict[str, str]] = {}
 
     protected_exclusion_keys: set[tuple[int, int, int]] = set()
     non_tenured_recovery_keys: set[tuple[int, int, int]] = set()
@@ -363,11 +365,16 @@ def compile_deterministic_minutes(
 
             # Determine Baseline B: external --base-csv > 0 else Layer 1 native Champion per-fixture minutes
             ext_val: float | None = None
+            ext_cell_state = "not_supplied"
             if base_csv_map:
-                if key in base_csv_map and float(base_csv_map[key]) > 0.0:
-                    ext_val = min(90.0, float(base_csv_map[key]))
-                elif (pid, gw) in base_csv_map and float(base_csv_map[(pid, gw)]) > 0.0:
-                    ext_val = min(90.0, float(base_csv_map[(pid, gw)]) / n_fix)
+                raw_entry = base_csv_map[key] if key in base_csv_map else (base_csv_map[(pid, gw)] / n_fix if (pid, gw) in base_csv_map else None)
+                if raw_entry is None:
+                    ext_cell_state = "missing_cell"
+                elif float(raw_entry) > 0.0:
+                    ext_val = min(90.0, float(raw_entry))
+                    ext_cell_state = "positive"
+                else:
+                    ext_cell_state = "explicit_zero"
             if ext_val is not None:
                 b_val = ext_val
             elif native_fixture_mins_map is not None and key in native_fixture_mins_map:
@@ -375,6 +382,13 @@ def compile_deterministic_minutes(
             else:
                 b_val = steady_s if has_tenure else min(25.0, fit_mins)
             baseline_b_map[key] = b_val
+            fixture_diagnostics[key] = {
+                "external_cell_state": ext_cell_state,
+                "fallback_reason": (
+                    "external_zero_fallback" if ext_cell_state == "explicit_zero"
+                    else ("missing_external_cell" if ext_cell_state == "missing_cell" else "none")
+                ),
+            }
 
             res = res_by_key.get(key)
             has_tier1_receipt = res is not None and not (
@@ -571,6 +585,15 @@ def compile_deterministic_minutes(
         blank_gw_keys=blank_gw_keys,
     )
 
+    for diag_key, diag in fixture_diagnostics.items():
+        prov = provenance.get(diag_key, "tier3_internal_fallback")
+        diag["source_tier"] = prov
+        if prov in {"tier0_protected_exclusion", "tier0_unreviewed_protected_exclusion"}:
+            diag["fallback_reason"] = "protected_exclusion_wins"
+        elif prov == "tier3_unresolved_fallback":
+            diag["fallback_reason"] = "unresolved_capped_at_baseline"
+        diag["conflict_flag"] = "true" if prov == "tier3_unresolved_fallback" else "false"
+
     csv_text = _build_canonical_csv(compiled)
     compiled_digest = hashlib.sha256(csv_text.encode("utf-8")).hexdigest()
     return CompiledMinutesResult(
@@ -579,6 +602,7 @@ def compile_deterministic_minutes(
         csv_text=csv_text,
         compiled_digest=compiled_digest,
         provenance=provenance,
+        fixture_diagnostics=fixture_diagnostics,
     )
 
 

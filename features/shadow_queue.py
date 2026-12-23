@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from math import isfinite
 from typing import Any
 
@@ -10,7 +11,10 @@ import pandas as pd
 from features.shadow_discovery import discover
 
 DEFAULT_SHADOW_BUDGET = 30
+DEFAULT_LIVE_BUDGET = 20
 PRIORITIES = ("protected", "role", "minutes_sensitivity", "value")
+PRIORITY_ROLE = 1
+PRIORITY_VALUE = 3
 NO_EVIDENCE_DATE = pd.Timestamp.max.tz_localize("UTC")
 
 
@@ -70,6 +74,10 @@ def build_queue(
     discovery: list[dict[str, Any]], market: pd.DataFrame, role: pd.DataFrame,
     protected: set[int], budget: int = DEFAULT_SHADOW_BUDGET, *,
     protected_reasons: dict[int, list[str]] | None = None,
+    discretionary_after_protected: bool = False,
+    pad_value: bool = True,
+    allow_p1_pair_overflow: bool = False,
+    public_observations: Mapping[int, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Rank eligible players and admit each connected group of rivals together."""
     if budget < 0:
@@ -147,7 +155,10 @@ def build_queue(
     visited: set[int] = set()
     # A deferred rival group must not release its mandatory places to other picks.
     reserved = protected.intersection(ordering)
-    extra_places = max(0, budget - len(reserved))
+    extra_places = max(0, budget) if discretionary_after_protected else max(0, budget - len(reserved))
+    hard_cap = len(reserved) + max(0, budget) if discretionary_after_protected else budget
+    p1_overflow_used = False
+    obs_map = public_observations or {}
     rank = 0
     for pid in sorted(ordering, key=ordering.__getitem__):
         if pid in visited:
@@ -161,15 +172,44 @@ def build_queue(
                 pending.append(rival)
         visited.update(group)
         members = [pid, *sorted(group - {pid})]
+        group_priority = ordering[pid][0]
+        if not pad_value and group_priority == PRIORITY_VALUE and all(rows[m].get("evidence_at") for m in members):
+            overflow.extend(members)
+            for member in members:
+                rows[member].update(
+                    priority=PRIORITIES[group_priority], rank=rank, group_player_ids=members,
+                    selected=False, exclusion_reason="fresh_value_not_padded",
+                )
+            continue
         extra_needed = len(group - reserved)
-        selected = extra_needed <= extra_places and len(selected_ids) + len(members) <= budget
-        if selected:
+        fits_budget = extra_needed <= extra_places and len(selected_ids) + len(members) <= hard_cap
+        soft_overflow = (
+            not fits_budget
+            and allow_p1_pair_overflow
+            and not p1_overflow_used
+            and group_priority == PRIORITY_ROLE
+            and extra_places == 1
+            and extra_needed == 2
+        )
+        selected = fits_budget or soft_overflow
+        if soft_overflow:
+            extra_places = 0
+            p1_overflow_used = True
+        elif selected:
             extra_places -= extra_needed
         (selected_ids if selected else overflow).extend(members)
         for member in members:
+            pub_obs = obs_map.get(member)
+            reused = bool(
+                selected
+                and pub_obs is not None
+                and pub_obs.get("status", "active") == "active"
+                and not pub_obs.get("conflict", False)
+            )
             rows[member].update(
-                priority=PRIORITIES[ordering[pid][0]], rank=rank, group_player_ids=members,
+                priority=PRIORITIES[group_priority], rank=rank, group_player_ids=members,
                 selected=selected, exclusion_reason=None if selected else "capacity",
+                search_status="reused_public_fact" if reused else ("pending_review" if selected else "not_reviewed"),
             )
 
     clubs: dict[int, list[int]] = {}
@@ -181,7 +221,19 @@ def build_queue(
     for pid in unresolved:
         for category in rows[pid]["protected_reasons"]:
             deferred.setdefault(category, []).append(pid)
+    reused_count = sum(1 for pid in selected_ids if rows[pid]["search_status"] == "reused_public_fact")
+    search_clubs = {
+        int(rows[pid]["club_id"])
+        for pid in selected_ids
+        if rows[pid]["search_status"] != "reused_public_fact" and pd.notna(rows[pid]["club_id"])
+    }
+    search_accounting = {
+        "queue_places": len(selected_ids),
+        "reused_public_facts": reused_count,
+        "estimated_club_searches": len(search_clubs),
+    }
     return {
         "budget": budget, "selected_ids": selected_ids, "rows": list(rows.values()), "clubs": clubs,
         "overflow": overflow, "unresolved_protected_ids": unresolved, "deferred_protected_by_category": deferred,
+        "search_accounting": search_accounting,
     }

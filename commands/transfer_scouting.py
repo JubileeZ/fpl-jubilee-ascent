@@ -16,7 +16,7 @@ import pandas as pd
 from features.builder import build_features, load_fit_history
 from features.contracts import assert_projection_contract
 from features.injury_triage import select_scouting_targets, synthesize_xmins_override
-from features.shadow_queue import DEFAULT_SHADOW_BUDGET, audit_sample, build_queue, prepare_discovery
+from features.shadow_queue import DEFAULT_LIVE_BUDGET, DEFAULT_SHADOW_BUDGET, audit_sample, build_queue, prepare_discovery
 from models import get_model, resolve_model_or_champion
 from solver.planning import MAX_PLANNING_HORIZON, resolve_default_target_gw
 
@@ -165,6 +165,7 @@ def role_scenario(
 def build_shortlists(
     processed: Path, gw: int, horizon: int, model_name: str, base_csv: Path | None,
     event_file: Path | None, shadow: bool, *, shadow_budget: int = DEFAULT_SHADOW_BUDGET,
+    queue_policy: str = "legacy", live_budget: int = DEFAULT_LIVE_BUDGET,
 ) -> dict[str, Any]:
     players = pd.read_parquet(processed / "players.parquet").sort_values("id")
     picks = pd.read_parquet(processed / "user_picks.parquet")
@@ -205,14 +206,12 @@ def build_shortlists(
         upside = role_scenario(model, features, base, roles, gw, horizon)
     market, role = rank_market(players, base, upside, roles, excluded, gw)
     candidate = review_queue(market, role, events, position_quotas=True)
-    report = {"target_gw": gw, "deadline_utc": deadline.isoformat(), "evaluated_at_utc": now.isoformat(),
+    report: dict[str, Any] = {"target_gw": gw, "deadline_utc": deadline.isoformat(), "evaluated_at_utc": now.isoformat(),
               "model": model_name, "horizon": horizon, "quotas": {POSITIONS[p]: n for p, n in QUOTAS.items()},
               "excluded_from_extra_review": len(excluded), "external_minutes": base_csv is not None,
+              "queue_policy": queue_policy,
               "queue_seconds": round(perf_counter() - start, 3), "candidate": candidate}
-    if shadow:
-        comparator = review_queue(market, role, {}, position_quotas=False)
-        candidate_ids = {p["player_id"] for p in candidate}
-        comparator_ids = {p["player_id"] for p in comparator}
+    if shadow or queue_policy == "v2":
         fixtures = pd.read_parquet(processed / "fixtures.parquet")
         sudden = recent_roles(history, baseline, gw)
         discovery = prepare_discovery(
@@ -237,17 +236,31 @@ def build_shortlists(
                 row["evidence_at"] = max(
                     pd.Timestamp(event["published_at"]) for event in events[pid]
                 ).isoformat()
-        v2 = build_queue(
-            discovery, market, role, set(protected_reasons), budget=shadow_budget + len(protected_reasons),
-            protected_reasons=protected_reasons,
-        )
-        union = candidate_ids | comparator_ids | set(v2["selected_ids"]) | set(protected_reasons)
-        report["shadow"] = {
-            "baseline": comparator, "overlap": sorted(candidate_ids & comparator_ids),
-            "candidate_only": sorted(candidate_ids - comparator_ids),
-            "baseline_only": sorted(comparator_ids - candidate_ids),
-            "v2": v2, "audit": audit_sample(market, union, gw),
-        }
+        if queue_policy == "v2":
+            v2_live = build_queue(
+                discovery, market, role, set(protected_reasons), budget=live_budget,
+                protected_reasons=protected_reasons,
+                discretionary_after_protected=True,
+                pad_value=False,
+                allow_p1_pair_overflow=True,
+            )
+            report["v2"] = v2_live
+            report["search_accounting"] = v2_live["search_accounting"]
+        if shadow:
+            comparator = review_queue(market, role, {}, position_quotas=False)
+            candidate_ids = {p["player_id"] for p in candidate}
+            comparator_ids = {p["player_id"] for p in comparator}
+            v2 = build_queue(
+                discovery, market, role, set(protected_reasons), budget=shadow_budget + len(protected_reasons),
+                protected_reasons=protected_reasons,
+            )
+            union = candidate_ids | comparator_ids | set(v2["selected_ids"]) | set(protected_reasons)
+            report["shadow"] = {
+                "baseline": comparator, "overlap": sorted(candidate_ids & comparator_ids),
+                "candidate_only": sorted(candidate_ids - comparator_ids),
+                "baseline_only": sorted(comparator_ids - candidate_ids),
+                "v2": v2, "audit": audit_sample(market, union, gw),
+            }
     return report
 
 
@@ -259,6 +272,10 @@ def main() -> None:
     parser.add_argument("--model")
     parser.add_argument("--base-csv", type=Path)
     parser.add_argument("--role-evidence", type=Path)
+    parser.add_argument("--queue-policy", choices=("v2", "legacy"), default="v2",
+                        help="Queue policy: adaptive trigger-driven v2 (default) or legacy rollback")
+    parser.add_argument("--live-budget", type=int, default=DEFAULT_LIVE_BUDGET,
+                        help="Discretionary ceiling after P0 for --queue-policy v2 (default: 20)")
     parser.add_argument("--shadow", action="store_true")
     parser.add_argument("--shadow-budget", type=int, default=DEFAULT_SHADOW_BUDGET,
                         help="Extra review places beyond mandatory triage in --shadow only")
@@ -267,11 +284,16 @@ def main() -> None:
     gw = args.target_gw if args.target_gw is not None else resolve_default_target_gw(processed)
     if not 1 <= gw <= 38 or not 1 <= args.horizon <= MAX_PLANNING_HORIZON:
         parser.error("Invalid target Gameweek or planning horizon")
+    if args.live_budget < 0:
+        parser.error("Live review budget must be nonnegative")
     if args.shadow and args.shadow_budget < 0:
         parser.error("Shadow review budget must be nonnegative")
     horizon = min(args.horizon, 39 - gw)
-    result = build_shortlists(processed, gw, horizon, resolve_model_or_champion(args.model),
-                              args.base_csv, args.role_evidence, args.shadow, shadow_budget=args.shadow_budget)
+    result = build_shortlists(
+        processed, gw, horizon, resolve_model_or_champion(args.model),
+        args.base_csv, args.role_evidence, args.shadow, shadow_budget=args.shadow_budget,
+        queue_policy=args.queue_policy, live_budget=args.live_budget,
+    )
     print(json.dumps(result, indent=2, ensure_ascii=True, allow_nan=False))
 
 
