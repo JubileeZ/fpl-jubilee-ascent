@@ -133,3 +133,42 @@ def test_shadow_adds_v2_without_changing_production_candidate(
     assert with_events["shadow"]["v2"]["selected_ids"] == [17]
     assert with_events["shadow"]["v2"]["rows"][1]["supplied_event_impact_proxy_xpts"] == 4.0
     assert {path: path.read_bytes() for path in tmp_path.glob("*.parquet")} == before
+
+
+def test_adaptive_live_queue_no_padding_pair_overflow_and_public_fact_reuse() -> None:
+    discovery = [
+        {"player_id": 1, "club_id": 1, "signal": "more_minutes", "counterpart_ids": [2]},
+        {"player_id": 2, "club_id": 1, "signal": None},
+        {"player_id": 3, "club_id": 2, "signal": None, "evidence_at": "2026-12-23T10:00:00Z"},
+        {"player_id": 4, "club_id": 3, "signal": None},
+    ]
+    market = pd.DataFrame({
+        "projected_points": {1: 0, 2: 0, 3: 50, 4: 40},
+        "next_minutes": {1: 10, 2: 80, 3: 90, 4: 90},
+        "next_gw": {1: 0, 2: 2, 3: 7, 4: 6},
+    })
+    # Protected player 4 is outside discretionary budget=1; P1 pair (1, 2) gets +1 atomic soft overflow;
+    # P3 player 3 has fresh evidence so is NOT padded into the live queue.
+    result = build_queue(
+        discovery,
+        market,
+        pd.DataFrame(),
+        {4},
+        budget=1,
+        discretionary_after_protected=True,
+        pad_value=False,
+        allow_p1_pair_overflow=True,
+        public_observations={1: {"status": "active", "conflict": False}, 2: {"status": "active", "conflict": False}},
+    )
+    assert result["selected_ids"] == [4, 1, 2]
+    assert result["unresolved_protected_ids"] == []
+    assert 3 in result["overflow"]
+    rows = {row["player_id"]: row for row in result["rows"]}
+    assert rows[1]["search_status"] == "reused_public_fact"
+    assert rows[2]["search_status"] == "reused_public_fact"
+    assert result["search_accounting"] == {
+        "queue_places": 3,
+        "reused_public_facts": 2,
+        "estimated_club_searches": 1,
+    }
+
