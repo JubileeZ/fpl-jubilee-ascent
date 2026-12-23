@@ -4,6 +4,8 @@ venv/
 ENV/
 .env
 
+# Legacy Streamlit credentials
+.streamlit/secrets.toml
 
 # Python caching
 __pycache__/
@@ -25,20 +27,19 @@ __pycache__/
 # Frontend builds & dependencies
 node_modules/
 dist/
-dashboard/node_modules/
-dashboard/dist/
 
 # FPL transient data
 data/raw/
 data/processed/
 data/reports/
 data/session_token.json
-data/*.csv
-data/*.json
 data/planner/
 data/external/
-.streamlit/secrets.toml
-dashboard/*.json
+
+# Generated local projections and reports
+data/*.csv
+data/*.json
+dashboard/dashboard_data.json
 
 # But do NOT ignore archived seasons
 !data/archive/
