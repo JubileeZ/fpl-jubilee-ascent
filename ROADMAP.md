@@ -7,7 +7,7 @@ Active work and deferred decisions only. Shipped system truth → [current-state
 - **Transfer Planner V2** — [research design and session handoff](docs/product/transfer-planner-v2.md) · [GitHub copy](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411#issuecomment-7981369322). One Wayfinder map per delivery phase. Preserve three Minutes Cascade responsibilities, external CSV support and deterministic evidence compilation. Chart each subsequent map after preceding delivery.
   1. [Shadow discovery](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) — [replay](docs/research/transfer-planner-v2/discovery-replay.md). Pending blinded review. Preserve live CSV and solution.
     Phase 1 decision order — [Role changes](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/412) → [Review coverage and cost](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/414) → [Live review criteria](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/413).
-  2. [Shared refresh and data storage](docs/research/transfer-planner-v2/transfer-planner-v2.md#shared-refresh-and-data-storage) — one official fetch on `main`, independent Site and planner jobs, cross-device public evidence. Live review, audit and rollback.
+  2. [Live review](docs/research/transfer-planner-v2/transfer-planner-v2.md#shared-refresh-and-data-storage) — 2A shared ingestion, 2B `live-football-data` sync, 2C calibration, audit and rollback. Coordinate A1–A2.
   3. Role persistence — evaluate adaptive Layer 1 start probabilities against `0.70` decay.
   4. Team XI — reconcile Layer 2 fixture selections, formation alternatives and competing players.
   5. Rotation — evaluate conditional workload across league and cup fixtures, including missing data.
@@ -18,7 +18,7 @@ Active work and deferred decisions only. Shipped system truth → [current-state
 
 ## Deferred work
 
-- **Checkpoint automation & 2027-28 rollover.** Decide collector → replay → adoption-request chaining; resolve GW38 finalist carryover; register 2027-28 native rules and protocol hash when official rules land. [ADR 0069](docs/adr/0069-annual-rolling-validation-and-dual-tier-promotion.md) · [Operator workflow](docs/testing/operator-workflow.md)
+- [Champion adoption and season rollover](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/416) — A1 evidence gaps, A2 season and slate, A3 checkpoint PRs, A4 GW38 carryover, A5 GW1 readiness. [Plan](docs/research/transfer-planner-v2/transfer-planner-v2.md#champion-adoption-and-season-rollover). Human approval.
 
 ## Implementation Phases
 
