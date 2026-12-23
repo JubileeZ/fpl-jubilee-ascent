@@ -1,8 +1,8 @@
 # Dashboard Planner Integration
 
-> Historical record of retired local dashboard. [Current Site and publishing guide](chatgpt-sites-dashboard.md) · [Local Transfer Planner CLI](../../README.md#weekly-loop)
+> Historical record of retired local dashboard. [Current Site and publishing guide](../../product/chatgpt-sites-dashboard.md) · [Local Transfer Planner CLI](../../../README.md#weekly-loop)
 
-Status: implemented, 2026-10-09; Q1–Q12 + shared understanding agreed. One native Streamlit product. Existing planner behavior: [spec](streamlit-transfer-planner.md). Visual direction: [DESIGN.md](../../DESIGN.md).
+Status: implemented, 2026-10-09; Q1–Q12 + shared understanding agreed. One native Streamlit product. Existing planner behavior: [spec](streamlit-transfer-planner.md). Visual direction: [DESIGN.md](../../../DESIGN.md).
 
 User workflow: [dashboard usage guide](dashboard-usage.md). Current layout: [responsive spec](dashboard-responsive-layout.md). Integration findings below describe pre-integration dashboard; delivery verification records original integration checkpoint.
 
