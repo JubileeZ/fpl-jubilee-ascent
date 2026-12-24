@@ -2,13 +2,13 @@
   "active_exclusions": [],
   "bundle_hash": null,
   "checkpoint_action": null,
-  "checkpoint_gw": 16,
+  "checkpoint_gw": 17,
   "confirmed_champion": "bundle_310_all3",
   "cumulative_net_points": {},
   "evaluator_code_hash": "6f43164d9d6d2985bed75fcb850e3e31381aa1be89e985491c43acdeca854f69",
   "first_blocked_gw": 1,
   "gap_status": "transient_gap",
-  "generated_at": "2026-12-24T08:50:24.634867+00:00",
+  "generated_at": "2026-12-24T16:29:22.428905+00:00",
   "model_runtime_bindings": {
     "bundle_310_all3": {
       "class_qualname": "Bundle310All3Model",
@@ -34,7 +34,7 @@
     "missing_gw:1"
   ],
   "schema_version": 1,
-  "scorecard_hash": "70a7da0d30bd047d16d6128109903f62952d40d50638b54466628dace3ee39f8",
+  "scorecard_hash": "f5b0648a31d89649c4e729a77cf2f7c8e66e0a85dc5c519fcc6855713f5a49c9",
   "season": "2026-27",
   "serving_model_closure_hash": "dcad047b7b0cbd450b3e293c5c608db54a687ba55feca0f74df1233ef33956d4",
   "settled_through_gw": 0,
