@@ -36,11 +36,15 @@ def _playwright_browser_roots() -> list[Path]:
     pw_path = (os.getenv("PLAYWRIGHT_BROWSERS_PATH") or "").strip()
     if pw_path and pw_path != "0":
         candidates.append(Path(pw_path))
-    home = Path.home()
-    candidates.extend([
-        home / ".cache" / "ms-playwright",
-        home / "Library" / "Caches" / "ms-playwright",
-    ])
+    try:
+        home = Path.home()
+    except RuntimeError:
+        home = None
+    if home is not None:
+        candidates.extend([
+            home / ".cache" / "ms-playwright",
+            home / "Library" / "Caches" / "ms-playwright",
+        ])
     local_app_data = (os.getenv("LOCALAPPDATA") or "").strip()
     if local_app_data:
         candidates.append(Path(local_app_data) / "ms-playwright")

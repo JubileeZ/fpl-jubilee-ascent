@@ -13,6 +13,8 @@ Standards, commands, and verification protocols for FPL-Jubilee-Ascent.
 
 `uv run pytest` defaults to machine-adaptive `pytest-xdist` (`-n auto --dist worksteal`; pass `-n 0` for serial debugging). For a shorter local run, use `uv run pytest -m 'not slow'`. Use `uv run pytest` for full coverage, including the GW15 replay and snapshot integration tests. To diagnose a slow run, add `--durations=20`.
 
+Managed Windows: if system temp restricted, set `TEMP`/`TMP` + `--basetemp` to writable workspace-local dir; run local-Git tests outside agent sandboxes.
+
 ---
 
 ## Commit, Push, and Merge
