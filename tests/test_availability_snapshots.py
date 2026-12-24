@@ -258,7 +258,9 @@ def _write_snapshot_pkg(
     return pkg
 
 
-def test_sync_availability_history_cache_git_local_and_fallback(tmp_path: Path) -> None:
+def test_sync_availability_history_cache_git_local_and_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Fixture repositories use explicit local config. Ignore inherited numbered overrides.
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
     empty_proc = tmp_path / "empty_proc"
     empty_proc.mkdir()
     assert (
@@ -273,7 +275,8 @@ def test_sync_availability_history_cache_git_local_and_fallback(tmp_path: Path) 
     )
 
     bare_repo = tmp_path / "origin.git"
-    subprocess.run(["git", "init", "--bare", str(bare_repo)], check=True, capture_output=True)
+    init = subprocess.run(["git", "init", "--bare", str(bare_repo)], capture_output=True, text=True, errors="replace")
+    assert init.returncode == 0, f"git init --bare exited {init.returncode}: {init.stderr.strip()}"
     seed_repo = tmp_path / "seed_repo"
     subprocess.run(["git", "init", str(seed_repo)], check=True, capture_output=True)
     subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=seed_repo, check=True)
