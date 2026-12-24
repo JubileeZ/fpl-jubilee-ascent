@@ -102,3 +102,56 @@ def test_unfinished_request_cannot_reuse_summary_budget(tmp_path: Path) -> None:
     (output / "attempts.jsonl").write_text(journal)
     with pytest.raises(RuntimeError, match="journal"):
         PILOT["Fetcher"](output, resume=True)
+
+
+def test_download_cap_and_timeout_work_without_sigalrm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sig_mod = PILOT["signal"]
+    monkeypatch.delattr(sig_mod, "SIGALRM", raising=False)
+    monkeypatch.delattr(sig_mod, "setitimer", raising=False)
+
+    fetcher = PILOT["Fetcher"](tmp_path / "cap_run")
+    fetcher.bytes = PILOT["MAX_BYTES"] - 3
+
+    class CapResponse:
+        def __enter__(self) -> CapResponse:
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            pass
+
+        def read(self, size: int) -> bytes:
+            assert size == 3
+            return b"abc"
+
+    class CapOpener:
+        def open(self, *args: Any, **kwargs: Any) -> CapResponse:
+            return CapResponse()
+
+    fetcher.opener = CapOpener()
+    assert fetcher.fetch("cap", "https://raw.githubusercontent.com/Randdalf/fplcache/a/file") is None
+    assert fetcher.bytes == PILOT["MAX_BYTES"]
+    assert (fetcher.output / "01-cap.partial").read_bytes() == b"abc"
+
+    slow_fetcher = PILOT["Fetcher"](tmp_path / "timeout_run")
+    slow_fetcher.started = 0.0
+    ticks = iter([0.0, 0.0, 1.0, 31.0])
+    monkeypatch.setattr(PILOT["time"], "monotonic", lambda: next(ticks))
+
+    class SlowResponse:
+        def __enter__(self) -> SlowResponse:
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            pass
+
+        def read(self, size: int) -> bytes:
+            return b"x"
+
+    class SlowOpener:
+        def open(self, *args: Any, **kwargs: Any) -> SlowResponse:
+            return SlowResponse()
+
+    slow_fetcher.opener = SlowOpener()
+    assert slow_fetcher.fetch("slow", "https://raw.githubusercontent.com/Randdalf/fplcache/a/file") is None
+    assert slow_fetcher.records[-1]["status"] == "unavailable"
+    assert "TimeoutError" in slow_fetcher.records[-1]["error"]

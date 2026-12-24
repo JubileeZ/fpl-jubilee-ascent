@@ -7,3 +7,10 @@
 # Retained reports and receipts bind the exact bytes used by the replay verification.
 /docs/research/non-minutes-legacy-retest/evidence/** -text diff whitespace=cr-at-eol
 /docs/research/non-minutes-legacy-retest/prototypes/**/prototypes.py text eol=lf
+
+# Preregistered sparse certification hashes bind evaluator source bytes across operating systems.
+/backtesting/evaluation_protocol.py text eol=lf
+/backtesting/evidence_statistics.py text eol=lf
+/backtesting/projection_guards.py text eol=lf
+/backtesting/promotion_evidence.py text eol=lf
+/backtesting/sparse_certification.py text eol=lf

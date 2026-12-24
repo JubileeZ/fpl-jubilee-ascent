@@ -100,10 +100,18 @@ def test_main_rerun_skips_done_variants(tmp_path: Path, monkeypatch) -> None:
     assert _variants(out) == ["a", "b"]
 
 
-def test_confirm_allowed_for_new_model(tmp_path: Path) -> None:
+def test_confirm_allowed_for_new_model() -> None:
     smoke = _smoke()
-    issues = smoke.confirm_violations(["zz_never_confirmed"], None, tmp_path / "fresh" / "candidate_gate.csv", True, "2024-25", prior_gates=[])
+    out = Path("docs/research/zz_never_confirmed/candidate_gate.csv")
+    issues = smoke.confirm_violations(["zz_never_confirmed"], None, out, True, "2024-25", prior_gates=[])
     assert issues == []
+
+
+def test_confirm_blocked_for_tmp_output_path() -> None:
+    smoke = _smoke()
+    out = Path(".tmp/zz_never_confirmed/candidate_gate.csv")
+    issues = smoke.confirm_violations(["zz_never_confirmed"], None, out, True, "2024-25", prior_gates=[])
+    assert any(".tmp" in issue for issue in issues)
 
 
 def test_count_grid_positives_reports_lane_positives_without_blocking_pass(

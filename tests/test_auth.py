@@ -281,3 +281,66 @@ async def test_launch_chromium_reraises_non_missing_browser_error(tmp_path) -> N
         with pytest.raises(RuntimeError, match="Unexpected sandbox failure"):
             await _launch_chromium(pw)
     assert pw.chromium.calls == [{"headless": True}]
+
+
+@pytest.mark.asyncio
+async def test_launch_chromium_fallback_tolerates_missing_home_directory(tmp_path: Path) -> None:
+    from clients.fpl_auth import _launch_chromium
+
+    env_chrome = tmp_path / "env-chrome"
+    which_chrome = tmp_path / "which-chrome"
+    pw_shell = tmp_path / "pw" / "chromium_headless_shell-1255" / "chrome-headless-shell-linux64" / "chrome-headless-shell"
+    local_shell = (
+        tmp_path / "local" / "ms-playwright" / "chromium_headless_shell-1200"
+        / "chrome-headless-shell-win64" / "chrome-headless-shell.exe"
+    )
+    for p in (env_chrome, which_chrome, pw_shell, local_shell):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("", encoding="utf-8")
+
+    class FakeChromium:
+        def __init__(self, succeed_on: str | None) -> None:
+            self.calls: list[dict[str, object]] = []
+            self.succeed_on = succeed_on
+
+        async def launch(self, **kwargs: object) -> str:
+            self.calls.append(kwargs)
+            if "executable_path" not in kwargs and "channel" not in kwargs:
+                raise RuntimeError("BrowserType.launch: Executable doesn't exist\nPlease run playwright install")
+            target = kwargs.get("executable_path") or kwargs.get("channel")
+            if target == self.succeed_on:
+                return f"browser:{target}"
+            raise RuntimeError(f"failed:{target}")
+
+    class FakePlaywright:
+        def __init__(self, succeed_on: str | None) -> None:
+            self.chromium = FakeChromium(succeed_on=succeed_on)
+
+    env = {
+        "CHROME_EXECUTABLE": str(env_chrome),
+        "PLAYWRIGHT_BROWSERS_PATH": str(tmp_path / "pw"),
+        "LOCALAPPDATA": str(tmp_path / "local"),
+    }
+    with patch("clients.fpl_auth.Path.home", side_effect=RuntimeError("Could not determine home directory.")), \
+         patch(
+             "clients.fpl_auth.shutil.which",
+             side_effect=lambda name: str(which_chrome) if name == "google-chrome" else None,
+         ), \
+         patch.dict("os.environ", env, clear=True):
+        pw_env = FakePlaywright(succeed_on=str(env_chrome))
+        assert await _launch_chromium(pw_env) == f"browser:{env_chrome}"
+        assert pw_env.chromium.calls == [{"headless": True}, {"headless": True, "executable_path": str(env_chrome)}]
+
+        pw_local_case = FakePlaywright(succeed_on=str(local_shell))
+        assert await _launch_chromium(pw_local_case) == f"browser:{local_shell}"
+        assert pw_local_case.chromium.calls == [
+            {"headless": True},
+            {"headless": True, "executable_path": str(env_chrome)},
+            {"headless": True, "executable_path": str(which_chrome)},
+            {"headless": True, "executable_path": str(pw_shell)},
+            {"headless": True, "executable_path": str(local_shell)},
+        ]
+
+        pw_chan = FakePlaywright(succeed_on="chrome")
+        assert await _launch_chromium(pw_chan) == "browser:chrome"
+        assert pw_chan.chromium.calls[-1] == {"headless": True, "channel": "chrome"}
