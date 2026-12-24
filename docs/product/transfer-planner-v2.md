@@ -1,12 +1,12 @@
 # Transfer Planner V2 — research design and handoff
 
-Five maps charted. Keep three Minutes Cascade responsibilities. Map closure means design ready. Track delivery separately.
+Keep three Minutes Cascade responsibilities. Map closure means design ready. Track delivery separately.
 
 ## Resume here
 
-Read [five-phase minutes research plan](../research/transfer-planner-v2/transfer-planner-v2.md) for methods, metrics, evidence boundaries and delivery checks.
+Read [minutes research plan](../research/transfer-planner-v2/transfer-planner-v2.md) for methods, metrics, evidence boundaries and delivery checks.
 
-Phase 2 [shared refresh, live review and audit](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) decisions `2A.1`–`2C.5` are **9/9 resolved** and core modules shipped (`features/live_snapshot.py`, `features/live_sync.py`, `features/live_review_audit.py`, `commands/sync_live_data.py`, `--queue-policy v2|legacy` default `v2`). Remaining Phase 2 follow-through: 2–4 live GW post-launch blinded audit and optional Actions workflow wiring. Next design maps: Phase 3 ([role persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424)), Phase 4 ([team XI](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425)), Phase 5 ([rotation](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/426)).
+Phase 2 [shared refresh, live review and audit](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) decisions `2A.1`–`2C.5` are **9/9 resolved** and core modules shipped (`features/live_snapshot.py`, `features/live_sync.py`, `features/live_review_audit.py`, `commands/sync_live_data.py`, `--queue-policy v2|legacy` default `v2`). Remaining Phase 2 follow-through: 2–4 live GW post-launch blinded audit and optional Actions workflow wiring. Next design map — Phase 4 [team XI](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425).
 
 Phase 1 decisions
 
@@ -32,15 +32,7 @@ Check current ticket status on GitHub. Follow “Blocked by” links across maps
 | [2C.4 — How should verified facts reconcile with external minutes and the compiler?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/434) | [2C.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/433) |
 | [2C.5 — What permits live rollout and how do we undo it?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/435) | [2B.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/430), [2C.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/431), [2C.4](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/434) |
 
-### [Transfer Planner V2 — Phase 3: Role persistence across Gameweeks](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424)
-
-| Decision | Prerequisites at charting |
-|---|---|
-| [3.1 — What distinguishes a lasting role change from temporary cover?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/436) | None |
-| [3.2 — What should persist across forecast horizons?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/437) | [3.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/436) |
-| [3.3 — What evidence qualifies persistence for the team forecast?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/438) | [3.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/437) |
-
-Phase 3 resolutions: [classification](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/436#issuecomment-8025962983), [persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/437#issuecomment-8026303334), [qualification](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/438#issuecomment-8026621446). [Implementation handoff and evidence status](../research/transfer-planner-v2/role-persistence.md). Phase 4 uses incumbent fixture forecasts pending Phase 3 qualification and adoption.
+Phase 3 closed. Phase 4 uses Champion fixture projections. [Decision](../archive/transfer-planner-v2-phase3/statistical-replay.md).
 
 ### [Transfer Planner V2 — Phase 4: Team XI and fixture-level minutes](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425)
 
@@ -50,15 +42,6 @@ Phase 3 resolutions: [classification](https://github.com/JubileeZ/fpl-jubilee-as
 | [4.2 — How do competing lineups produce coherent minutes?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/440) | [4.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/439) |
 | [4.3 — Which XI constraints win when evidence conflicts?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/441) | [4.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/439), [2C.4](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/434) |
 | [4.4 — When does joint selection improve on individual forecasts?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/442) | [4.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/440), [4.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/441), [3.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/438) |
-
-### [Transfer Planner V2 — Phase 5: Rotation and workload across competitions](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/426)
-
-| Decision | Prerequisites at charting |
-|---|---|
-| [5.1 — What workload history is trustworthy before a deadline?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/443) | None |
-| [5.2 — When may prior workload change selection expectations?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/444) | [5.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/443) |
-| [5.3 — How should unknown future minutes affect later fixtures?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/445) | [5.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/444), [4.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/440) |
-| [5.4 — When is rotation useful enough to retain?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/446) | [5.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/445), [4.4](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/442) |
 
 ## Why discovery comes first
 
@@ -76,21 +59,15 @@ Compare production and proposed queues on identical inputs. Research union once 
 
 ### 2. Live review and audit
 
+Standalone Phase 5 retired. Historical cup and European workload coverage insufficient for reliable evaluation. Apply [rotation evidence rules](../../.agents/skills/transfer-planner/minutes-review.md#rotation-evidence) during bounded review and post-solve audit. LLM verifies dated claims per player and fixture. Python resolves evidence and adjusts minutes.
+
 Planner hydrates fresh shared Official tables into run directory with local squad files. V2 `candidate` drives review. Protected checks survive discretionary limits. Local audit keeps separate immutable revisions per scouting report. Live blinded audit and shared branch publication verification pending.
 
 Integrate qualified queue with squad and injury obligations. Deduplicate paired reviews. Record dated facts only. Reconcile affected fixtures through Deterministic Minutes Compiler. Explain external CSV coverage, zeros, fallback and protected exclusions. Require deterministic replay, explicit unresolved cases, append-only audit, at most one changed-CSV rerun and rollback to prior queue. Preserve Site isolation.
 
-### 3. Role persistence
-
-Compare Layer 1 learned start adjustment against current weight `0.70^h` at Gameweek offset h. Weight applies to learned-minus-baseline difference. Opening forecast unchanged by decay alone. Assess persistent gains and losses separately from temporary cover. Check start, cameo, DNP, duration and 60-minute probabilities by horizon. Retain benchmark unless qualified.
-
 ### 4. Team XI
 
 Evaluate Layer 2 fixture-level reconciliation across plausible formations and competing players. Preserve availability guards, external input precedence and uncertainty. Check eleven expected starters, one goalkeeper and feasible substitutions per club fixture. Show likely XI for inspection. Retain participation distributions for scoring.
-
-### 5. Rotation
-
-Assess prior minutes, rest, alternative players and manager selection across league and cup fixtures. Require timestamped coverage and fallback for missing non-league data. Propagate possible future workloads without using realized future lineups. Respect locked blanket congestion penalty. Review solver risk separately after calibration.
 
 ## Evidence boundaries
 

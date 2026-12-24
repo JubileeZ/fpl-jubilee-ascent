@@ -4,7 +4,7 @@
 **Data stamp** Design baseline `97371805`, 2026-12-23. [Development replay](discovery-replay.md) covers 2025–26.
 **Season** Multi-season
 **Status** Phase 1 [shadow replay](discovery-replay.md). [Live review criteria agreed](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/413#issuecomment-7983626234). Phase 2 shared refresh design agreed in principle, implementation pending.
-**Purpose** Determine whether better discovery, team selection and workload estimates improve Transfer Plans.
+**Purpose** Determine whether better discovery, team selection and rotation evidence improve Transfer Plans.
 **Scope** Participation forecasts, review selection, evidence reconciliation and decision value.
 **Related** [Roadmap](../../../ROADMAP.md) · [Operational handoff](../../product/transfer-planner-v2.md) · [Phase 1 map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411)
 **Artifacts** No runs yet. Keep future aggregate evaluation companions beside this note. Keep player evidence, private squads and live reports local.
@@ -23,7 +23,7 @@
 | Responsibility | Current input and output | Proposed extension | Evidence needed |
 |---|---|---|---|
 | Layer 1 · Player participation | Player history → chances of starting, coming on or missing out, conditional durations, 60-minute probabilities and scoring rates | Let credible gains and losses persist for different lengths of time | Better calibration by horizon and decision value with scoring assumptions fixed |
-| Layer 2 · Minutes baseline | External minutes when supplied, otherwise internal availability, recovery and goalkeeper adjustments with native fallback | Test team selection per fixture, then conditional workload | Feasible lineups, better forecasts and safe fallback when inputs conflict |
+| Layer 2 · Minutes baseline | External minutes when supplied, otherwise internal availability, recovery and goalkeeper adjustments with native fallback | Test team selection per fixture | Feasible lineups, better forecasts and safe fallback when inputs conflict |
 | Layer 3 · Evidence | Bounded review → dated facts → deterministic fixture overrides | Discover uncertainty before ranking and revisit affected competitors together | Verified changes, reproducible outcomes and manageable search cost |
 
 The solver consumes final projections. Keep its objective and risk treatment fixed for these comparisons. Review any double counting of minutes risk separately after participation forecasts qualify.
@@ -37,7 +37,7 @@ Production market limits are four goalkeepers, ten defenders, ten midfielders an
 
 ### Proposed weekly sequence after validation
 
-The [current skill](../../../.agents/skills/transfer-planner/SKILL.md) has six steps. The following eight steps describe a possible end state across all five deliveries. Phase 1 runs discovery alongside the existing path. It cannot write production inputs.
+The [current skill](../../../.agents/skills/transfer-planner/SKILL.md) has six steps. The following eight steps describe a possible end state across active phases. Phase 1 runs discovery alongside the existing path. It cannot write production inputs.
 
 ```mermaid
 flowchart TD
@@ -54,7 +54,7 @@ flowchart TD
 |---|---|---|
 | 1. Sync | Python | Deadline, squad, schedule, availability, source timestamps, optional CSV and run settings |
 | 2. Forecast players | Layer 1 | Participation distribution and expected points before overrides |
-| 3. Resolve minutes | Layer 2 | Source per player and fixture, conflicts and fallback reasons. Use team and workload forecasts only after qualification |
+| 3. Resolve minutes | Layer 2 | Source per player and fixture, conflicts and fallback reasons. Use team forecasts only after qualification |
 | 4. Discover | Python | Role signals, counterpart candidates, uncertainty, transfer sensitivity and queue decisions |
 | 5. Verify | Reviewer | Dated claims from approved sources, affected fixtures, unresolved searches and contradictions. No numerical minutes guesses |
 | 6. Compile | Layer 3 | Protected exclusions, evidence precedence, affected competitors, revised distributions and points where supported |
@@ -67,7 +67,7 @@ Preserve existing invocation, horizon, chip controls and external CSV option. Ke
 
 Keep three responsibilities. Layer 1 predicts participation and scoring. Layer 2 supplies external or internal minutes and may later reconcile team selections. Layer 3 applies verified evidence deterministically. Separate review eligibility, numerical forecasts and solver selection. A missed review alone cannot establish forecast error or lost transfer value.
 
-[Phase 1 · Discovery](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) · [Phase 2 · Live review](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) · [Phase 3 · Persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424) · [Phase 4 · Team XI](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425) · [Phase 5 · Rotation](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/426)
+[Phase 1 · Discovery](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) · [Phase 2 · Live review](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) · [Phase 3 · Persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424) · [Phase 4 · Team XI](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425)
 
 [Decision index](../../product/transfer-planner-v2.md#wayfinder-decision-index). Maps charted upfront. Resolve design questions before delivery. Retain prior baseline if proposed change fails. No automatic promotion.
 
@@ -112,6 +112,8 @@ Earlier illustrative split below retained only for comparison. Test adaptive rev
 Record multiple reasons per player and count each review once. Test redistribution of unused places. Report squad, flagged players and required counterparts separately, including overlap and total searches. Thirty market candidates do not imply thirty searches. Compare verified misses at equal cost before choosing a split. A formation change or disagreement between forecasts can identify several rivals for one club-level check.
 
 ### 2. Live review and audit
+
+[Rotation evidence](../../../.agents/skills/transfer-planner/minutes-review.md#rotation-evidence) belongs to Phase 2. Audit dated player-specific claims and deterministic compilation. Preserve blanket congestion penalty lock. No standalone workload model.
 
 **Question** Which verified facts warrant changing minutes for player and counterpart?
 
@@ -162,17 +164,7 @@ Missing GW1–10 evidence motivated [2026–27 exception](../../adr/0078-2026-27
 | [A4 GW38 carryover](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/420) | Decide expiry, re-registration, provisional fallback and admissible evidence reuse before season end. No extra unregistered looks. |
 | [A5 GW1 readiness](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/421) | Register native rules when official, freeze protocol hash before evaluation, rehearse rollover and verify capture, alerts and recovery before 2027–28 GW1. Keep collection available when promotion blocked. |
 
-### 3. Role persistence
-
-**Question** Does persistence conditioned on role evidence improve future starts beyond global decay?
-
-Benchmark `p_start(h) = p_base(h) + 0.70^h × (p_learned(h) − p_base(h))` after existing mass adjustment. Offset h counts Gameweeks. Decay alone leaves opening forecast unchanged. Compare persistence of promotions and demotions separately from incumbent absences. Define cohorts only from information available at forecast time. Freeze durations and scoring rates for first comparison.
-
-Report opening, offsets 1–2, 3–5 and 6–9 separately. Check start, substitute and DNP probabilities sum to one. Track `xMins = p_start × E[minutes|start] + p_sub × E[minutes|sub]` and analogous total probability of reaching 60 minutes. Avoid applying availability twice.
-
-**Exit** Record historical verdict and horizon errors. Retain current model absent qualification and adoption. Hand off fixed player probabilities to team evaluation.
-
-**Synthetic horizon example.** Hold baseline at 50% and learned estimate at 85%. The adjustment starts at 35 percentage points. After two Gameweeks the estimate is 50% + 35% × 0.49 = 67.15%. A change in decay can alter the attractiveness of a multiweek transfer while leaving the opening start probability untouched. Check whether a returning rival explains the decline before treating it as forecast error.
+[Phase 3 closed](../../archive/transfer-planner-v2-phase3/statistical-replay.md). Retain Champion decay 0.70.
 
 ### 4. Team XI per fixture
 
@@ -180,7 +172,7 @@ Report opening, offsets 1–2, 3–5 and 6–9 separately. Check start, substitu
 
 Compare unchanged player forecasts with feasible competing lineups per club fixture. Allow multiple tactical roles per player, unique players per lineup, eleven starters and one goalkeeper. Model substitutions consistently. Document short squads, dismissals and missing role data. Preserve external input authority and flag incompatible constraints. Keep uncertainty for scoring even when displaying a most likely XI. Distinguish from prior roster-share shrinkage.
 
-**Exit** Check probability mass, lineup feasibility, fixture isolation and paired forecast and decision value. Retain independent fallback for unsupported fixtures. Hand off unresolved rotation errors.
+**Exit** Check probability mass, lineup feasibility, fixture isolation and paired forecast and decision value. Retain independent fallback for unsupported fixtures.
 
 #### Team selection and evidence reconciliation
 
@@ -189,16 +181,6 @@ Use one forecast per club and actual fixture. Twenty clubs playing once each wee
 For each formation, map tactical roles to plausible starters and alternatives. A winger can cover either flank but cannot occupy both simultaneously. Weight feasible lineups and sum weights of lineups containing each player to recover starting probabilities. For a single shared role, hypothetical weights of 0.70, 0.20 and 0.10 sum to one. If the first choice is unavailable, reassess remaining formations and alternatives before redistributing starts. A team may switch shape instead of promoting a direct backup.
 
 On verified news, identify affected player, fixture and competitors. Apply eligibility and recovery constraints, reconsider feasible lineups, rebuild substitution and duration probabilities and recompute points. Check other clubs and unrelated fixtures remain unchanged except where explicitly linked by later workload. If evidence conflicts with protected exclusions or external inputs, expose the conflict and follow documented precedence. Keep a most likely XI for inspection alongside probabilities for scoring.
-
-### 5. Workload and rotation
-
-**Question** Does conditional workload improve selection estimates beyond team competition alone?
-
-Audit timestamped league, cup and European minutes coverage before specifying a candidate. Separate missing appearances from confirmed rest. Use known prior workload, rest intervals, depth and managerial selection history. For later fixtures propagate plausible earlier selection and duration scenarios using only pre-deadline information. Never substitute realized future workloads. Exclude locked uniform congestion adjustment.
-
-**Exit** Compare against same team model without workload by rest and source coverage. Report fallback frequency, uncertainty and decision value. Require missing-data fallback and historical qualification. Assess potential overlap with solver risk penalties separately, holding solver fixed throughout minutes experiments.
-
-**Synthetic workload example.** Before Saturday, suppose a player has a 60% chance of a heavy Saturday workload and 40% chance of light use. Suppose Tuesday start probabilities are 45% after heavy use and 80% after light use. Tuesday marginal start probability is `0.60 × 0.45 + 0.40 × 0.80 = 59%`. These numbers illustrate conditional forecasting only. Test whether manager history, tactical importance, recovery restrictions and available replacements add information beyond rest alone. If cup appearances are missing, report unknown workload and retain the validated fallback.
 
 ## Forecast interpretation and proposed reporting
 
@@ -210,7 +192,7 @@ For each material decision, retain an explanation with the following fields. The
 |---|---|
 | Role change | Previous selection pattern, competing players, evidence dates, temporary or sustained interpretation, uncertainty and missing facts |
 | Queue | Signal, rank, inclusion or exclusion reason, search status and effect of the capacity limit |
-| Fixture | Opponent, kickoff, baseline minutes, source, selection and workload scenarios if available, evidence correction, final minutes, start and 60-minute probabilities |
+| Fixture | Opponent, kickoff, baseline minutes, source, selection scenarios if available, evidence correction, final minutes, start and 60-minute probabilities |
 | Transfer | Expected points under baseline and alternative, changed opening move if any, principal downside and late-news sensitivity |
 | Optional team appendix | Likely XI by fixture, alternatives and reasons for changes through the horizon |
 
