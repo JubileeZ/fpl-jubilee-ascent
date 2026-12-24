@@ -2,10 +2,8 @@
 
 import hashlib
 import json
-import os
 import platform
 import sys
-import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,6 +12,7 @@ from typing import Any
 import pandas as pd
 
 from backtesting.data_admission import AdmittedInput, assess_origins, verify_input
+from backtesting.directory_publication import publish_staged_directory
 from backtesting.forecast_adapter import predict_issue
 from backtesting.forecast_export import strict_solver_table, validate_components
 from backtesting.forecast_inputs import validate_storage_path, verify_training_bundle
@@ -39,21 +38,7 @@ def _publish_forecast_directory(stage: Path, destination: Path) -> bool:
     root = validate_storage_path(destination.parent)
     if stage.resolve().parent != root or not stage.name.startswith(".stage-") or len(destination.name) != 64:
         raise ValueError("Invalid forecast publication paths")
-    delays = (0.0, 0.02, 0.05, 0.1, 0.2)
-    for index, delay in enumerate(delays):
-        if delay:
-            time.sleep(delay)
-        try:
-            os.rename(stage, destination)
-            return True
-        except FileExistsError:
-            return False
-        except PermissionError as error:
-            if destination.exists():
-                return False
-            if getattr(error, "winerror", None) not in {5, 32, 33} or index == len(delays) - 1:
-                raise
-    raise RuntimeError("Forecast publication retry exhausted")
+    return publish_staged_directory(stage, destination)
 
 
 def forecast_material(capability: AdmittedInput, request: dict[str, Any], catalog: dict[str, bytes], training_authority: str, model_name: str | None = None) -> dict[str, Any]:
