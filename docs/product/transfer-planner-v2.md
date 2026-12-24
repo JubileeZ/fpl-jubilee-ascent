@@ -1,12 +1,12 @@
 # Transfer Planner V2 — research design and handoff
 
-Keep three Minutes Cascade responsibilities. Map closure means design ready. Track delivery separately.
+Keep three Minutes Cascade responsibilities. All five maps closed. Phase 1 shadow replay complete. Phase 2 shipped. Phase 3 removed. Standalone Phases 4 and 5 retired.
 
 ## Resume here
 
 Read [minutes research plan](../research/transfer-planner-v2/transfer-planner-v2.md) for methods, metrics, evidence boundaries and delivery checks.
 
-Phase 2 [shared refresh, live review and audit](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) decisions `2A.1`–`2C.5` are **9/9 resolved** and core modules shipped (`features/live_snapshot.py`, `features/live_sync.py`, `features/live_review_audit.py`, `commands/sync_live_data.py`, `--queue-policy v2|legacy` default `v2`). Remaining Phase 2 follow-through: 2–4 live GW post-launch blinded audit and optional Actions workflow wiring. Next design map — Phase 4 [team XI](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425).
+Phase 2 [shared refresh, live review and audit](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) decisions `2A.1`–`2C.5` are **9/9 resolved** and core modules shipped (`features/live_snapshot.py`, `features/live_sync.py`, `features/live_review_audit.py`, `commands/sync_live_data.py`, `--queue-policy v2|legacy` default `v2`). Deferred Phase 2 options: 2–4 live GW post-launch blinded audit and optional Actions workflow wiring.
 
 Phase 1 decisions
 
@@ -14,7 +14,7 @@ Phase 1 decisions
 2. [How should the shadow shortlist balance coverage and review cost?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/414)
 3. [What evidence warrants moving discovery into live review?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/413)
 
-Check current ticket status on GitHub. Follow “Blocked by” links across maps. Design can proceed ahead of delivery. Keep incumbent whenever upstream alternative fails qualification.
+Preserve incumbent whenever upstream alternative fails qualification.
 
 ## Wayfinder decision index
 
@@ -32,16 +32,7 @@ Check current ticket status on GitHub. Follow “Blocked by” links across maps
 | [2C.4 — How should verified facts reconcile with external minutes and the compiler?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/434) | [2C.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/433) |
 | [2C.5 — What permits live rollout and how do we undo it?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/435) | [2B.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/430), [2C.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/431), [2C.4](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/434) |
 
-Phase 3 closed. Phase 4 uses Champion fixture projections. [Decision](../archive/transfer-planner-v2-phase3/statistical-replay.md).
-
-### [Transfer Planner V2 — Phase 4: Team XI and fixture-level minutes](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425)
-
-| Decision | Prerequisites at charting |
-|---|---|
-| [4.1 — What counts as a feasible XI for a club fixture?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/439) | None |
-| [4.2 — How do competing lineups produce coherent minutes?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/440) | [4.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/439) |
-| [4.3 — Which XI constraints win when evidence conflicts?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/441) | [4.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/439), [2C.4](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/434) |
-| [4.4 — When does joint selection improve on individual forecasts?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/442) | [4.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/440), [4.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/441), [3.3](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/438) |
+Phase 3 closed. Retain Champion fixture projections. [Decision](../archive/transfer-planner-v2-phase3/statistical-replay.md).
 
 ## Why discovery comes first
 
@@ -59,15 +50,13 @@ Compare production and proposed queues on identical inputs. Research union once 
 
 ### 2. Live review and audit
 
+Standalone [Phase 4](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425) retired. Limited causal replay coverage and missing tactical roles prevent evaluation of joint selection. Use [paired selection review](../../.agents/skills/transfer-planner/minutes-review.md#team-selection) before and after solve. Preserve independent forecasts, external inputs and deterministic evidence rules.
+
 Standalone Phase 5 retired. Historical cup and European workload coverage insufficient for reliable evaluation. Apply [rotation evidence rules](../../.agents/skills/transfer-planner/minutes-review.md#rotation-evidence) during bounded review and post-solve audit. LLM verifies dated claims per player and fixture. Python resolves evidence and adjusts minutes.
 
 Planner hydrates fresh shared Official tables into run directory with local squad files. V2 `candidate` drives review. Protected checks survive discretionary limits. Local audit keeps separate immutable revisions per scouting report. Live blinded audit and shared branch publication verification pending.
 
 Integrate qualified queue with squad and injury obligations. Deduplicate paired reviews. Record dated facts only. Reconcile affected fixtures through Deterministic Minutes Compiler. Explain external CSV coverage, zeros, fallback and protected exclusions. Require deterministic replay, explicit unresolved cases, append-only audit, at most one changed-CSV rerun and rollback to prior queue. Preserve Site isolation.
-
-### 4. Team XI
-
-Evaluate Layer 2 fixture-level reconciliation across plausible formations and competing players. Preserve availability guards, external input precedence and uncertainty. Check eleven expected starters, one goalkeeper and feasible substitutions per club fixture. Show likely XI for inspection. Retain participation distributions for scoring.
 
 ## Evidence boundaries
 
