@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 from datetime import UTC, datetime
 import json
 from pathlib import Path
@@ -13,9 +14,14 @@ from urllib.parse import urlparse
 
 import pandas as pd
 
+from backtesting.season_rules import load_season_lifecycle
+from commands.sync_live_data import hydrate_planner_inputs
+from features.availability_evidence import load_source_registry
 from features.builder import build_features, load_fit_history
 from features.contracts import assert_projection_contract
 from features.injury_triage import select_scouting_targets, synthesize_xmins_override
+from features.live_review_audit import admit_shared_observations_for_receipt
+from features.live_sync import HydrationDigest, HydrationResult, MergedObservations, PendingObservationOutbox
 from features.shadow_queue import DEFAULT_LIVE_BUDGET, DEFAULT_SHADOW_BUDGET, audit_sample, build_queue, prepare_discovery
 from models import get_model, resolve_model_or_champion
 from solver.planning import MAX_PLANNING_HORIZON, resolve_default_target_gw
@@ -166,6 +172,9 @@ def build_shortlists(
     processed: Path, gw: int, horizon: int, model_name: str, base_csv: Path | None,
     event_file: Path | None, shadow: bool, *, shadow_budget: int = DEFAULT_SHADOW_BUDGET,
     queue_policy: str = "legacy", live_budget: int = DEFAULT_LIVE_BUDGET,
+    material_player_ids: frozenset[int] = frozenset(),
+    hydration: HydrationResult | None = None,
+    audit: bool = False,
 ) -> dict[str, Any]:
     players = pd.read_parquet(processed / "players.parquet").sort_values("id")
     picks = pd.read_parquet(processed / "user_picks.parquet")
@@ -227,6 +236,8 @@ def build_shortlists(
         for category, players_in_category in categories.items():
             for player in players_in_category:
                 protected_reasons.setdefault(int(player["id"]), []).append(category)
+        for player_id in material_player_ids:
+            protected_reasons.setdefault(player_id, []).append("material_transfer_decision")
         for row in discovery:
             pid = row["player_id"]
             if pid in events:
@@ -237,15 +248,68 @@ def build_shortlists(
                     pd.Timestamp(event["published_at"]) for event in events[pid]
                 ).isoformat()
         if queue_policy == "v2":
+            public_observations: dict[int, dict[str, Any]] = {}
+            if hydration is not None:
+                registry = load_source_registry()
+                player_identity = players.set_index("id").to_dict(orient="index")
+                clubs = pd.read_parquet(processed / "clubs.parquet").set_index("id")["short_name"].to_dict()
+                target_fixtures = fixtures.loc[fixtures["gameweek_id"].eq(gw)].set_index("id").to_dict(orient="index")
+                club_fixture_counts = pd.concat([
+                    fixtures.loc[fixtures["gameweek_id"].eq(gw), "home_club_id"],
+                    fixtures.loc[fixtures["gameweek_id"].eq(gw), "away_club_id"],
+                ]).value_counts().to_dict()
+                eligible = []
+                for fact in hydration.observations.active:
+                    identity = player_identity.get(fact["player_id"])
+                    source = registry.sources.get(fact["source_name"])
+                    scope = fact["fixture_scope"]
+                    fixture = target_fixtures.get(scope.get("fixture_id"))
+                    club = fact["club_id"]
+                    if (identity is not None and source is not None and source.tier in {1, 2}
+                            and identity.get("code") == fact["player_code"]
+                            and identity["club_id"] == club and scope.get("gw") == gw
+                            and (source.club_scope == "all" or str(clubs.get(club, "")).upper() in source.club_scope)
+                            and club_fixture_counts.get(club) == 1
+                            and fixture is not None and club in {fixture["home_club_id"], fixture["away_club_id"]}):
+                        eligible.append(fact)
+                admission = admit_shared_observations_for_receipt(
+                    eligible, registry=registry, evaluated_at=now, deadline_at=deadline,
+                )
+                for fact in admission.admitted:
+                    pid = int(fact["player_id"])
+                    previous = public_observations.get(pid)
+                    if previous is None or pd.Timestamp(fact["published_at"]) > pd.Timestamp(previous["published_at"]):
+                        public_observations[pid] = fact
+                report["hydration_digest"] = asdict(hydration.digest)
+                report["hydration_warnings"] = hydration.warnings
             v2_live = build_queue(
                 discovery, market, role, set(protected_reasons), budget=live_budget,
                 protected_reasons=protected_reasons,
                 discretionary_after_protected=True,
                 pad_value=False,
                 allow_p1_pair_overflow=True,
+                public_observations=public_observations,
             )
             report["v2"] = v2_live
+            rows_by_id = {row["player_id"]: row for row in v2_live["rows"]}
+            report["candidate"] = [rows_by_id[player_id] for player_id in v2_live["selected_ids"]]
+            for row in report["candidate"]:
+                if row["search_status"] == "reused_public_fact":
+                    row["public_observation"] = public_observations[row["player_id"]]
             report["search_accounting"] = v2_live["search_accounting"]
+            if audit:
+                legacy_ids = {row["player_id"] for row in candidate} | set(protected_reasons)
+                v2_ids = set(v2_live["selected_ids"])
+                sample = audit_sample(market, legacy_ids | v2_ids, gw)
+                outside_weights = {row["player_id"]: 1 / row["probability"] for row in sample["outside"]}
+                report["blinded_audit"] = {
+                    "blind_ids": sample["blind_ids"],
+                    "scoring_key": [
+                        {"player_id": pid, "gw": gw, "in_v2": pid in v2_ids, "in_legacy": pid in legacy_ids,
+                         "weight": outside_weights.get(pid, 1.0)}
+                        for pid in sorted(sample["blind_ids"])
+                    ],
+                }
         if shadow:
             comparator = review_queue(market, role, {}, position_quotas=False)
             candidate_ids = {p["player_id"] for p in candidate}
@@ -276,6 +340,10 @@ def main() -> None:
                         help="Queue policy: adaptive trigger-driven v2 (default) or legacy rollback")
     parser.add_argument("--live-budget", type=int, default=DEFAULT_LIVE_BUDGET,
                         help="Discretionary ceiling after P0 for --queue-policy v2 (default: 20)")
+    parser.add_argument("--material-player-id", type=int, action="append", default=[],
+                        help="Protect this player for a material transfer decision (repeatable)")
+    parser.add_argument("--shared-root", type=Path, help="Use a staged shared-data checkout")
+    parser.add_argument("--audit", action="store_true", help="Generate blinded V2 versus legacy audit inputs")
     parser.add_argument("--shadow", action="store_true")
     parser.add_argument("--shadow-budget", type=int, default=DEFAULT_SHADOW_BUDGET,
                         help="Extra review places beyond mandatory triage in --shadow only")
@@ -288,11 +356,28 @@ def main() -> None:
         parser.error("Live review budget must be nonnegative")
     if args.shadow and args.shadow_budget < 0:
         parser.error("Shadow review budget must be nonnegative")
+    if args.audit and args.queue_policy != "v2":
+        parser.error("Blinded audit requires the V2 queue")
     horizon = min(args.horizon, 39 - gw)
+    hydration = None
+    hydration_path = processed / "planner_hydration.json"
+    if args.queue_policy == "v2" and hydration_path.is_file() and args.shared_root is None:
+        staged = json.loads(hydration_path.read_text(encoding="utf-8"))
+        hydration = HydrationResult(HydrationDigest(**staged["digest"]), staged["manifest"],
+                                    MergedObservations(**staged["observations"]), staged["warnings"])
+    elif args.queue_policy == "v2" and (args.processed_dir is None or args.shared_root is not None):
+        hydration = hydrate_planner_inputs(
+            now=datetime.now(UTC), cache_root=ROOT / ".tmp" / "live_cache",
+            outbox=PendingObservationOutbox(ROOT / "data" / "planner" / "pending_observations"),
+            season=load_season_lifecycle().season_for_role("active_validation"), remote_root=args.shared_root,
+        )
     result = build_shortlists(
         processed, gw, horizon, resolve_model_or_champion(args.model),
         args.base_csv, args.role_evidence, args.shadow, shadow_budget=args.shadow_budget,
         queue_policy=args.queue_policy, live_budget=args.live_budget,
+        material_player_ids=frozenset(args.material_player_id),
+        hydration=hydration,
+        audit=args.audit,
     )
     print(json.dumps(result, indent=2, ensure_ascii=True, allow_nan=False))
 

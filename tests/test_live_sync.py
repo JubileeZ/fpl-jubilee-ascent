@@ -162,6 +162,44 @@ def test_observation_expiry_withdrawal_transfer_and_conflict_merge(tmp_path: Pat
     assert by_id["i1"]["status"] == "active"
 
 
+def test_outbox_clear_cannot_escape_its_directory(tmp_path: Path) -> None:
+    neighboring_file = tmp_path / "neighbor.json"
+    neighboring_file.write_text("{}", encoding="utf-8")
+    outbox = PendingObservationOutbox(tmp_path / "outbox")
+    outbox.outbox_dir.mkdir()
+    with pytest.raises(ValueError, match="Invalid observation_id"):
+        outbox.clear("../neighbor")
+    assert neighboring_file.exists()
+
+
+def test_bad_expiry_does_not_remove_valid_fact() -> None:
+    now = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
+    valid = _make_obs("valid")
+    invalid = {**_make_obs("invalid"), "expires_at": "invalid", "supersedes_id": "valid"}
+    merged = merge_observations([valid, invalid], now_utc=now)
+    assert [row["observation_id"] for row in merged.active] == ["valid"]
+    assert merged.audit[0]["effective_status"] == "invalid_expiry"
+
+
+def test_hydrate_cli_stages_official_tables_with_local_squad(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from commands import sync_live_data
+
+    remote = tmp_path / "remote"
+    _publish_fixture_snapshot(remote, tmp_path, datetime.now(UTC) - timedelta(minutes=5))
+    local = tmp_path / "data" / "processed"
+    local.mkdir(parents=True)
+    (local / "user_picks.parquet").write_bytes(b"local squad")
+    monkeypatch.setattr(sync_live_data, "ROOT", tmp_path)
+    planner = tmp_path / "planner"
+    assert sync_live_data.main([
+        "hydrate", "--remote-root", str(remote), "--cache-root", str(tmp_path / "cache"),
+        "--season", "2026-27", "--planner-dir", str(planner),
+    ]) == 0
+    assert (planner / "user_picks.parquet").read_bytes() == b"local squad"
+    assert (planner / "players.parquet").is_file()
+    assert (planner / "planner_hydration.json").is_file()
+
+
 def test_two_device_hydration_parity_recovery_and_outbox(tmp_path: Path) -> None:
     now = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
     remote = tmp_path / "remote"

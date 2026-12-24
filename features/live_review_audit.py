@@ -9,10 +9,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Literal
-from urllib.parse import urlsplit
-
-from features.availability_evidence import SourceRegistry
+from features.availability_evidence import SourceRegistry, observation_source_error, requires_recent_observation
 from features.live_snapshot import atomic_write_json, ensure_utc
 
 _FRESH_72H = timedelta(hours=72)
@@ -74,7 +73,12 @@ def admit_shared_observations_for_receipt(
             excluded_ids.append(obs_id)
             continue
         expires_raw = raw.get("expires_at")
-        if expires_raw and ensure_utc(str(expires_raw)) <= eval_dt:
+        try:
+            expired = bool(expires_raw and ensure_utc(str(expires_raw)) <= eval_dt)
+        except ValueError:
+            quarantined_ids.append(obs_id)
+            continue
+        if expired:
             excluded_ids.append(obs_id)
             continue
         if raw.get("conflict", False):
@@ -85,24 +89,21 @@ def admit_shared_observations_for_receipt(
         if entry is None:
             quarantined_ids.append(obs_id)
             continue
-        eval_date = eval_dt.date()
-        if eval_date < entry.valid_from or (entry.valid_to is not None and eval_date > entry.valid_to):
-            quarantined_ids.append(obs_id)
-            continue
-        source_url = str(raw.get("source_url", ""))
-        parsed = urlsplit(source_url)
-        host = (parsed.hostname or "").lower()
-        allowed_hosts = {h.lower() for h in entry.allowed_hosts}
-        if parsed.scheme != "https" or not allowed_hosts or host not in allowed_hosts:
-            quarantined_ids.append(obs_id)
-            continue
         pub_raw = raw.get("published_at")
         if not pub_raw:
             quarantined_ids.append(obs_id)
             continue
-        pub_dt = ensure_utc(str(pub_raw))
-        stated_dt = ensure_utc(str(raw["stated_at"])) if raw.get("stated_at") else pub_dt
-        if pub_dt > eval_dt or stated_dt > pub_dt or (eval_dt - stated_dt) > _FRESH_72H:
+        try:
+            pub_dt = ensure_utc(str(pub_raw))
+            stated_dt = ensure_utc(str(raw["stated_at"])) if raw.get("stated_at") else pub_dt
+        except ValueError:
+            quarantined_ids.append(obs_id)
+            continue
+        claim = raw.get("claim")
+        # Broad shared facts without a receipt claim use the conservative freshness window.
+        stale = (claim is None or requires_recent_observation(str(claim))) and eval_dt - stated_dt > _FRESH_72H
+        if (pub_dt > eval_dt or stated_dt > pub_dt or stale
+                or observation_source_error(entry, str(raw.get("source_url", "")), stated_dt)):
             quarantined_ids.append(obs_id)
             continue
         origin_id = str(raw.get("origin_id") or "")
@@ -218,17 +219,42 @@ def score_blinded_audit(
 class SessionAuditStore:
     """Append-only local Gameweek session audit with max-1 changed-CSV rerun and rev0 rollback."""
 
-    def __init__(self, audit_root: Path, gw: int) -> None:
+    def __init__(self, audit_root: Path, gw: int, *, session_id: str | None = None) -> None:
         self.gw_dir = audit_root / f"gw{gw}"
+        if session_id is not None:
+            if len(session_id) != 64 or any(char not in "0123456789abcdef" for char in session_id):
+                raise ValueError("Invalid audit session ID")
+            self.gw_dir /= session_id
         self.rev0_dir = self.gw_dir / "rev0"
         self.rev1_dir = self.gw_dir / "rev1"
         self.audit_path = self.gw_dir / "session_audit.json"
 
     def _read(self) -> dict[str, Any]:
-        return json.loads(self.audit_path.read_text(encoding="utf-8"))
+        if self.audit_path.is_file():
+            state = json.loads(self.audit_path.read_text(encoding="utf-8"))
+            if state["rev1"] is not None or not self.rev1_dir.is_dir():
+                return state
+        revision = self.rev1_dir if self.rev1_dir.is_dir() else self.rev0_dir
+        state = json.loads((revision / "audit_record.json").read_text(encoding="utf-8"))
+        self._write(state)
+        return state
 
     def _write(self, payload: Mapping[str, Any]) -> None:
         atomic_write_json(self.audit_path, payload)
+
+    def _publish_revision(
+        self, destination: Path, receipt_bytes: bytes, csv_bytes: bytes,
+        json_artifacts: Mapping[str, Mapping[str, Any]],
+    ) -> None:
+        self.gw_dir.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=self.gw_dir, prefix=".audit-") as directory:
+            staging = Path(directory) / "revision"
+            staging.mkdir()
+            (staging / "receipt.json").write_bytes(receipt_bytes)
+            (staging / "xmins_override.csv").write_bytes(csv_bytes)
+            for name, payload in json_artifacts.items():
+                atomic_write_json(staging / name, payload)
+            staging.rename(destination)
 
     def record_rev0(
         self,
@@ -240,13 +266,16 @@ class SessionAuditStore:
         override_csv_text: str,
         solve_payload: Mapping[str, Any],
         fallback_reason: str | None = None,
+        blinded_audit: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         if self.rev0_dir.exists():
+            if not self.audit_path.is_file():
+                self._read()
             raise FileExistsError(f"Revision-0 audit directory is append-only and already exists: {self.rev0_dir}")
-        self.rev0_dir.mkdir(parents=True, exist_ok=True)
-        (self.rev0_dir / "receipt.json").write_bytes(receipt_bytes)
-        (self.rev0_dir / "xmins_override.csv").write_text(override_csv_text, encoding="utf-8")
-        atomic_write_json(self.rev0_dir / "solve.json", solve_payload)
+        artifacts = {"solve.json": solve_payload}
+        if blinded_audit is not None:
+            artifacts["blinded_review.json"] = {"blind_ids": blinded_audit["blind_ids"]}
+            artifacts["scoring_key.json"] = {"scoring_key": blinded_audit["scoring_key"]}
         record: dict[str, Any] = {
             "queue_policy": queue_policy,
             "hydration_digest": dict(hydration_digest),
@@ -260,6 +289,8 @@ class SessionAuditStore:
             },
             "rev1": None,
         }
+        artifacts["audit_record.json"] = record
+        self._publish_revision(self.rev0_dir, receipt_bytes, override_csv_text.encode("utf-8"), artifacts)
         self._write(record)
         return record
 
@@ -275,11 +306,9 @@ class SessionAuditStore:
             raise FileExistsError("Revision-1 is append-only and already recorded (max 1 rerun permitted)")
         csv_sha = hashlib.sha256(override_csv_text.encode("utf-8")).hexdigest()
         changed = csv_sha != state["rev0"]["override_csv_sha256"]
-        self.rev1_dir.mkdir(parents=True, exist_ok=True)
-        (self.rev1_dir / "receipt.json").write_bytes(receipt_bytes)
-        (self.rev1_dir / "xmins_override.csv").write_text(override_csv_text, encoding="utf-8")
+        artifacts = {}
         if changed and solve_payload is not None:
-            atomic_write_json(self.rev1_dir / "solve.json", solve_payload)
+            artifacts["solve.json"] = solve_payload
             state["reruns_executed"] = 1
         rev1_info = {
             "parent_sha": state["rev0"]["receipt_sha256"],
@@ -288,6 +317,8 @@ class SessionAuditStore:
             "rerun_allowed": changed,
         }
         state["rev1"] = rev1_info
+        artifacts["audit_record.json"] = state
+        self._publish_revision(self.rev1_dir, receipt_bytes, override_csv_text.encode("utf-8"), artifacts)
         self._write(state)
         return rev1_info
 
@@ -302,6 +333,6 @@ class SessionAuditStore:
         """Restore preserved revision-0 artifacts without touching the Site or shared branches."""
         return {
             "receipt_bytes": (self.rev0_dir / "receipt.json").read_bytes(),
-            "override_csv": (self.rev0_dir / "xmins_override.csv").read_text(encoding="utf-8"),
+            "override_csv": (self.rev0_dir / "xmins_override.csv").read_bytes().decode("utf-8"),
             "solve": json.loads((self.rev0_dir / "solve.json").read_text(encoding="utf-8")),
         }
