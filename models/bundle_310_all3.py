@@ -20,10 +20,16 @@ from models.def_xg_shrink_challenger import (
     DefXgShrinkChallengerModel,
     shrunk_xg_rates,
 )
-from models.learned_start_challenger import learned_start_probabilities, target_start_probabilities
+from models.learned_start_challenger import (
+    ROLE_PERSISTENCE_BENCHMARK,
+    FixtureRoleDecay,
+    RolePersistenceConfig,
+    blend_states,
+    learned_start_probabilities,
+    target_start_probabilities,
+)
 from models.participation_state_hybrid import _validate_oracle_state_columns
 
-_BUNDLE_START_DECAY = 0.70
 _TAU_THREAT = 15.0
 _K_OOP = 800.0
 _GAMMA_OOP = 0.20
@@ -44,8 +50,10 @@ class Bundle310All3Model(Bundle292MinutesGoalsModel):
     Preserves `p_start` invariance, `Oracle` pass-through, and zero terminal leakage across `predict(...)`.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, role_persistence: RolePersistenceConfig | None = None) -> None:
         super().__init__()
+        self.role_persistence = role_persistence
+        self._role_targets: dict[tuple[int, int], tuple[float, FixtureRoleDecay]] = {}
         self._threat_hist: pd.DataFrame = pd.DataFrame(columns=list(_THREAT_HIST_COLS))
         self._pos_by_pid: dict[int, int] = {}
         self._apply_cameo_eb: bool = False
@@ -176,6 +184,21 @@ class Bundle310All3Model(Bundle292MinutesGoalsModel):
                     self._pos_nonstart_prior[pos] = float(w_cameo[pos_mask].sum() / denom)
 
     def _state_probabilities(self, row: pd.Series) -> tuple[float, float, float]:
+        benchmark = self._champion_state_probabilities(row)
+        fixture = row.get("fixture_id")
+        if self._role_targets and fixture is not None and pd.notna(fixture):
+            key = (int(cast(int, row["player_id"])), int(fixture))
+            role_target = self._role_targets.get(key)
+            if role_target is not None:
+                target, detail = role_target
+                if detail.applied_decay != ROLE_PERSISTENCE_BENCHMARK and not math.isclose(
+                    target, benchmark[1], rel_tol=0.0, abs_tol=1e-15
+                ):
+                    # Apply the signed change after cameo estimation to preserve DNP-first redistribution.
+                    return blend_states(*benchmark, target)
+        return benchmark
+
+    def _champion_state_probabilities(self, row: pd.Series) -> tuple[float, float, float]:
         p_dnp_c, p_start_c, p_sub_c = super()._state_probabilities(row)
         if not self._apply_cameo_eb:
             return p_dnp_c, p_start_c, p_sub_c
@@ -262,15 +285,17 @@ class Bundle310All3Model(Bundle292MinutesGoalsModel):
 
         use_custom_start = not _validate_oracle_state_columns(features_df)
         issue = resolve_asof_target_gw(features_df, self._raw_history)
-        if use_custom_start:
-            self._custom_p_target = target_start_probabilities(
-                features_df,
-                learned_start_probabilities(self._raw_history, features_df),
-                target_gw=issue,
-                decay=_BUNDLE_START_DECAY,
-            )
-
         try:
+            if use_custom_start:
+                self._custom_p_target = target_start_probabilities(
+                    features_df,
+                    learned_start_probabilities(self._raw_history, features_df),
+                    target_gw=issue,
+                    decay=ROLE_PERSISTENCE_BENCHMARK,
+                    role_persistence=self.role_persistence,
+                    role_targets=self._role_targets,
+                )
+
             self._fit_fixture_xg(features_df, issue)
             self._fit_nonstart_stats(features_df, issue)
             roster = features_df[["player_id", "position_id"]].drop_duplicates("player_id")
@@ -280,9 +305,15 @@ class Bundle310All3Model(Bundle292MinutesGoalsModel):
             }
             scaled_features = self._scale_oop_def_xg(features_df, issue)
             # Bypass DefXgShrinkChallengerModel.predict so DEF xG is not shrunk a second time.
-            return super(DefXgShrinkChallengerModel, self).predict(scaled_features, horizon)
+            prediction = super(DefXgShrinkChallengerModel, self).predict(scaled_features, horizon)
+            if self.role_persistence is not None:
+                prediction.attrs["role_persistence_details"] = {
+                    key: detail for key, (_, detail) in self._role_targets.items()
+                }
+            return prediction
         finally:
             self._custom_p_target = {}
+            self._role_targets = {}
             self._apply_cameo_eb = False
             self._nonstart_stats = {}
             self._pos_nonstart_prior = dict(_COLD_POS_PRIOR)
