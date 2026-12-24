@@ -40,6 +40,8 @@ Check current ticket status on GitHub. Follow “Blocked by” links across maps
 | [3.2 — What should persist across forecast horizons?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/437) | [3.1](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/436) |
 | [3.3 — What evidence qualifies persistence for the team forecast?](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/438) | [3.2](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/437) |
 
+Phase 3 resolutions: [classification](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/436#issuecomment-8025962983), [persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/437#issuecomment-8026303334), [qualification](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/438#issuecomment-8026621446). [Implementation handoff and evidence status](../research/transfer-planner-v2/role-persistence.md). Phase 4 uses incumbent fixture forecasts pending Phase 3 qualification and adoption.
+
 ### [Transfer Planner V2 — Phase 4: Team XI and fixture-level minutes](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425)
 
 | Decision | Prerequisites at charting |
