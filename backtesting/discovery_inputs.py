@@ -28,6 +28,25 @@ MIRRORS = ROOT / "data" / "reports" / "empirical_mirrors"
 MANIFEST = ROOT / "config" / "dev_mirror_2025_26_manifest.json"
 
 
+def replay_input_manifest() -> dict[str, Any]:
+    """Identify the archived inputs and recorded source cutoffs for this replay."""
+    inputs = [MANIFEST, ROOT / "config/model_selection.json", ROOT / "uv.lock",
+              *sorted(PROCESSED.glob("*.parquet"))]
+    origins = _origins(MANIFEST)
+    return {
+        "season": SEASON,
+        "model": resolve_model_or_champion(),
+        "input_sha256": {path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+                         for path in inputs},
+        "deadlines": [
+            {"gw": gw, "deadline_utc": origin["deadline_utc"],
+             "source_cutoff_utc": origin["bootstrap"]["capture_upper_utc"],
+             "bootstrap_sha256": origin["bootstrap"]["blob_sha256"], "horizon": min(10, 39 - gw)}
+            for gw, origin in sorted(origins.items()) if 1 <= gw <= 38
+        ],
+    }
+
+
 def protected_market(players: pd.DataFrame) -> set[int]:
     """Return the flagged players already reviewed by the live market triage."""
     scratch = ROOT / ".tmp" / "agent"

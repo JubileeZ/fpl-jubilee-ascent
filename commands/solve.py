@@ -1,5 +1,6 @@
 import argparse
 from datetime import UTC, datetime
+import hashlib
 import json
 import logging
 import sys
@@ -15,6 +16,7 @@ load_env()
 configure_utf8_stdio()
 
 from features.builder import resolve_operational_processed_dir
+from features.live_snapshot import atomic_write_json
 from models import get_active_transfer_plan_model_name
 from models.planner_selection import (
     StaleCheckoutError,
@@ -884,6 +886,8 @@ def main() -> None:
         help="Force re-solve even if input digest matches cache",
     )
     parser.add_argument("--target_gw", type=int, help="Target Gameweek to start optimization from")
+    parser.add_argument("--processed-dir", type=Path, help="Run-scoped planner input directory")
+    parser.add_argument("--audit-proof", type=Path, help="Record solved CSV and solution hashes for the planner audit")
     parser.add_argument(
         "--xmins_override",
         "--xmins-override",
@@ -998,7 +1002,7 @@ def main() -> None:
         options["hit_cost"] = args.hit_cost
     options["gap"] = args.gap if args.gap is not None else 0.0
 
-    processed_dir = resolve_operational_processed_dir(PROJECT_ROOT)
+    processed_dir = args.processed_dir or resolve_operational_processed_dir(PROJECT_ROOT)
 
     # Load target gameweek from processed parquet
     if args.target_gw is not None:
@@ -1025,6 +1029,11 @@ def main() -> None:
     is_rerun = bool(args.rerun or args.pin_reviewed_model)
     solution_filename = "solution_expected_fpl.json" if args.expected_fpl_scoring else "solution.json"
     solution_path = PROJECT_ROOT / "data" / solution_filename
+    override_digest = None
+    if args.audit_proof is not None:
+        if args.xmins_override is None:
+            parser.error("--audit-proof requires --xmins-override")
+        override_digest = hashlib.sha256(Path(args.xmins_override).read_bytes()).hexdigest()
     prior_sol_path = solution_path if is_rerun else None
     try:
         preflight = resolve_weekly_planner_model(
@@ -1187,6 +1196,14 @@ def main() -> None:
                 print(top_plan["summary"])
                 print("=" * 50 + "\n")
             _print_plan_audit(top_plan)
+
+    if args.audit_proof is not None:
+        if hashlib.sha256(Path(args.xmins_override).read_bytes()).hexdigest() != override_digest:
+            parser.error("Override CSV changed during the solve")
+        atomic_write_json(args.audit_proof, {
+            "target_gw": target_gw, "override_csv_sha256": override_digest,
+            "solution_sha256": hashlib.sha256(solution_path.read_bytes()).hexdigest(),
+        })
 
 
 if __name__ == "__main__":

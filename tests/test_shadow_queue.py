@@ -16,9 +16,10 @@ def test_protected_pair_cannot_lose_reserved_place_to_value_pick() -> None:
     ]
     market = pd.DataFrame({"projected_points": {2: 1, 3: 40}})
     result = build_queue(players, market, pd.DataFrame(), {1}, budget=1)
-    assert result["unresolved_protected_ids"] == [1]
-    assert result["selected_ids"] == []
-    assert result["overflow"] == [1, 2, 3]
+    assert result["unresolved_protected_ids"] == []
+    assert result["selected_ids"] == [1]
+    assert result["overflow"] == [2, 3]
+    assert result["rows"][0]["paired_review_deferred"] is True
 
 
 def test_protected_checks_and_zero_points_role_pair_fit_before_value() -> None:
@@ -67,9 +68,9 @@ def test_queue_exposes_minutes_proxy_and_all_deferred_protected_categories() -> 
         discovery, market, pd.DataFrame(), {3, 4}, budget=1,
         protected_reasons={3: ["squad_injury"], 4: ["squad_injury", "squad_rotation_risk"]},
     )
-    assert result["selected_ids"] == [3]
-    assert result["overflow"] == [4, 2, 1]
-    assert result["deferred_protected_by_category"] == {"squad_injury": [4], "squad_rotation_risk": [4]}
+    assert result["selected_ids"] == [3, 4]
+    assert result["overflow"] == [2, 1]
+    assert result["deferred_protected_by_category"] == {}
     rows = {row["player_id"]: row for row in result["rows"]}
     assert rows[2]["priority"] == "minutes_sensitivity"
     assert rows[2]["minutes_sensitivity_proxy_xpts"] == 1.0
@@ -132,6 +133,12 @@ def test_shadow_adds_v2_without_changing_production_candidate(
     with_events = transfer_scouting.build_shortlists(tmp_path, 11, 2, "test", None, event_file, True, shadow_budget=1)
     assert with_events["shadow"]["v2"]["selected_ids"] == [17]
     assert with_events["shadow"]["v2"]["rows"][1]["supplied_event_impact_proxy_xpts"] == 4.0
+    live = transfer_scouting.build_shortlists(
+        tmp_path, 11, 2, "test", None, event_file, False, queue_policy="v2", live_budget=0,
+        material_player_ids=frozenset({17}),
+    )
+    assert [row["player_id"] for row in live["candidate"]] == [17]
+    assert live["candidate"][0]["protected_reasons"] == ["material_transfer_decision"]
     assert {path: path.read_bytes() for path in tmp_path.glob("*.parquet")} == before
 
 
@@ -171,4 +178,3 @@ def test_adaptive_live_queue_no_padding_pair_overflow_and_public_fact_reuse() ->
         "reused_public_facts": 2,
         "estimated_club_searches": 1,
     }
-

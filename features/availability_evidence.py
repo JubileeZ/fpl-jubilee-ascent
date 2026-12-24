@@ -772,6 +772,26 @@ def _is_fresh_72h(obs: Mapping[str, Any], eval_dt: datetime) -> bool:
     return 0.0 <= delta <= 72.0 * 3600.0
 
 
+def observation_source_error(source: SourceEntry, url: str, effective_at: datetime) -> str | None:
+    """Check the source URL and its registry validity on the stated London date."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "invalid_format"
+    if not url or any(ch.isspace() for ch in url) or not parts.hostname:
+        return "invalid_format"
+    if parts.scheme.lower() != "https" or parts.hostname.lower() not in source.allowed_hosts:
+        return "invalid_source"
+    london_date = effective_at.astimezone(LONDON_TZ).date()
+    if london_date < source.valid_from or (source.valid_to is not None and london_date > source.valid_to):
+        return "invalid_source"
+    return None
+
+
+def requires_recent_observation(claim: str) -> bool:
+    return claim not in VALID_CLAIMS or claim in _SHORT_LIVED_72H_CLAIMS
+
+
 def _extract_rejection_attribution(raw: Any, known_player_ids: set[int]) -> tuple[int | None, str, list[int]]:
     if not isinstance(raw, dict):
         return None, "unbound", []
@@ -1119,20 +1139,9 @@ def admit_observations(
         if source is None:
             _reject(raw, "invalid_source")
             continue
-        try:
-            url_parts = urlsplit(str(obs["source_url"]))
-        except ValueError:
-            _reject(raw, "invalid_format")
-            continue
-        if not obs["source_url"] or any(ch.isspace() for ch in str(obs["source_url"])) or not url_parts.hostname:
-            _reject(raw, "invalid_format")
-            continue
-        if url_parts.scheme.lower() != "https" or url_parts.hostname.lower() not in source.allowed_hosts:
-            _reject(raw, "invalid_source")
-            continue
-        eff_london_date = eff_dt.astimezone(LONDON_TZ).date()
-        if eff_london_date < source.valid_from or (source.valid_to is not None and eff_london_date > source.valid_to):
-            _reject(raw, "invalid_source")
+        source_error = observation_source_error(source, str(obs["source_url"]), eff_dt)
+        if source_error is not None:
+            _reject(raw, source_error)
             continue
         c_code = club_short.get(cid, "")
         if source.club_scope != "all" and c_code not in source.club_scope:

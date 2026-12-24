@@ -241,7 +241,7 @@ def _emit_compiler_output(
 ) -> None:
     """Write compiled fixture CSV and print structured JSON or CLI summary."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(compiled.csv_text, encoding="utf-8")
+    out_path.write_bytes(compiled.csv_text.encode("utf-8"))
     csv_changed = previous_compiled_digest != compiled.compiled_digest
     hard_dnp_count = sum(len(res["hard_dnp_exception"]) for res in receipt["resolutions"])
 
@@ -326,6 +326,7 @@ def _compute_native_mins_map(proc: Path, target_gw: int, horizon: int) -> dict[t
 def main() -> None:
     parser = argparse.ArgumentParser(description="FPL Injury & Availability Triage")
     parser.add_argument("--target_gw", type=int, default=None, help="Target gameweek")
+    parser.add_argument("--processed-dir", type=Path, help="Run-scoped planner input directory")
     parser.add_argument(
         "--horizon",
         type=int,
@@ -388,7 +389,7 @@ def main() -> None:
     parser.add_argument("--json", action="store_true", help="Output summary in JSON format")
     args = parser.parse_args()
 
-    proc = resolve_operational_processed_dir(Path("."))
+    proc = args.processed_dir or resolve_operational_processed_dir(Path("."))
 
     if args.audit_solution:
         from features.injury_triage import audit_solution_players
