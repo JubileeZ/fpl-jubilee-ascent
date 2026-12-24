@@ -74,6 +74,8 @@ Compare production and proposed queues on identical inputs. Research union once 
 
 ### 2. Live review and audit
 
+Planner hydrates fresh shared Official tables into run directory with local squad files. V2 `candidate` drives review. Protected checks survive discretionary limits. Local audit keeps separate immutable revisions per scouting report. Live blinded audit and shared branch publication verification pending.
+
 Integrate qualified queue with squad and injury obligations. Deduplicate paired reviews. Record dated facts only. Reconcile affected fixtures through Deterministic Minutes Compiler. Explain external CSV coverage, zeros, fallback and protected exclusions. Require deterministic replay, explicit unresolved cases, append-only audit, at most one changed-CSV rerun and rollback to prior queue. Preserve Site isolation.
 
 ### 3. Role persistence

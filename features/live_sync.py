@@ -24,6 +24,12 @@ from features.live_snapshot import (
 )
 
 _SAFE_OBS_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+def _observation_path(root: Path, observation_id: str) -> Path:
+    if not _SAFE_OBS_ID_RE.fullmatch(observation_id):
+        raise ValueError(f"Invalid observation_id: {observation_id!r}")
+    return root / f"{observation_id}.json"
 _SEASON_DIR_RE = re.compile(r"^\d{4}-\d{2}$")
 
 COMPACTION_SOFT_LIMIT_BYTES = 100 * 1024 * 1024
@@ -211,11 +217,9 @@ def write_observation_file(observations_root: Path, obs: Mapping[str, Any]) -> P
     validated = validate_public_observation(obs)
     season = str(validated["fixture_scope"]["season"])
     obs_id = str(validated["observation_id"])
-    if not _SAFE_OBS_ID_RE.match(obs_id):
-        raise ValueError(f"Invalid observation_id: {obs_id!r}")
     if not _SEASON_DIR_RE.match(season):
         raise ValueError(f"Invalid season directory: {season!r}")
-    target = observations_root / season / f"{obs_id}.json"
+    target = _observation_path(observations_root / season, obs_id)
     if target.exists():
         raise FileExistsError(f"Observation file already exists and is immutable: {target}")
     atomic_write_json(target, validated)
@@ -264,8 +268,13 @@ def merge_observations(
             continue
         by_id[obs_id] = row_copy
 
+    expiry: dict[str, datetime] = {}
     superseded_ids: set[str] = set()
-    for row in by_id.values():
+    for obs_id, row in by_id.items():
+        try:
+            expiry[obs_id] = ensure_utc(str(row["expires_at"]))
+        except (KeyError, ValueError):
+            continue
         target = row.get("supersedes_id")
         if target:
             superseded_ids.add(str(target))
@@ -275,13 +284,15 @@ def merge_observations(
     for obs_id in sorted(by_id):
         row = dict(by_id[obs_id])
         row["conflict"] = False
-        if obs_id in superseded_ids and row.get("status") == "active":
+        if obs_id not in expiry:
+            row["effective_status"] = "invalid_expiry"
+        elif obs_id in superseded_ids and row.get("status") == "active":
             row["effective_status"] = "superseded"
         elif row.get("status") == "withdrawn":
             row["effective_status"] = "withdrawn"
         elif row.get("status") == "superseded":
             row["effective_status"] = "superseded"
-        elif ensure_utc(row["expires_at"]) <= now:
+        elif expiry[obs_id] <= now:
             row["effective_status"] = "expired"
         else:
             row["effective_status"] = "active"
@@ -327,9 +338,7 @@ class PendingObservationOutbox:
     def enqueue(self, obs: Mapping[str, Any]) -> Path:
         validated = validate_public_observation(obs)
         obs_id = str(validated["observation_id"])
-        if not _SAFE_OBS_ID_RE.match(obs_id):
-            raise ValueError(f"Invalid observation_id: {obs_id!r}")
-        path = self.outbox_dir / f"{obs_id}.json"
+        path = _observation_path(self.outbox_dir, obs_id)
         atomic_write_json(path, validated)
         return path
 
@@ -339,7 +348,7 @@ class PendingObservationOutbox:
         return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(self.outbox_dir.glob("*.json"))]
 
     def clear(self, observation_id: str) -> None:
-        target = self.outbox_dir / f"{observation_id}.json"
+        target = _observation_path(self.outbox_dir, observation_id)
         if target.is_file():
             target.unlink()
 
@@ -396,7 +405,7 @@ def hydrate_device_inputs(
     now = ensure_utc(now_utc)
     warnings: list[str] = []
     pending = pending_outbox.load() if pending_outbox is not None else []
-    obs_rows: list[dict[str, Any]] = list(pending)
+    obs_rows = [obs for obs in pending if obs["fixture_scope"]["season"] == active_season]
     planner_prep_id: str | None = None
 
     manifest: dict[str, Any] | None = None
@@ -431,7 +440,8 @@ def hydrate_device_inputs(
                 if idx > 0:
                     warnings.append(f"Recovered using prior retained snapshot {cid}")
                 break
-        obs_rows.extend(_load_observations_dir(remote_root, active_season))
+        obs_rows.extend(obs for obs in _load_observations_dir(remote_root, active_season)
+                        if obs["fixture_scope"]["season"] == active_season)
         prep_pointer = remote_root / "planner_prep" / "latest_planner_prep.json"
         if prep_pointer.is_file():
             planner_prep_id = str(json.loads(prep_pointer.read_text(encoding="utf-8")).get("planner_prep_id") or "")
@@ -448,7 +458,7 @@ def hydrate_device_inputs(
             now_utc=now,
             next_deadline_utc=next_dl,
         )
-        if not fresh.is_fresh:
+        if not fresh.is_fresh or (next_dl is not None and now >= next_dl):
             if online:
                 hydration_status = "local_fallback"
                 warnings.append(f"Remote snapshot {snapshot_id} is stale; using local_fallback")

@@ -110,6 +110,9 @@ def _archive_root(processed_dir: Path) -> Path | None:
     sibling = processed_dir.parent / "archive"
     if sibling.exists():
         return sibling
+    if (processed_dir / "planner_hydration.json").is_file():
+        archive = Path(__file__).resolve().parents[1] / "data" / "archive"
+        return archive if archive.exists() else None
     if _evaluation_season_name(processed_dir) is not None:
         nested = processed_dir.parent.parent
         return nested if nested.exists() else None

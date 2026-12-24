@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any, cast
 
@@ -10,6 +11,12 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 TOPIC = ROOT / "docs/research/transfer-planner-v2"
+REPLAY_GAMEWEEKS = range(1, 39)
+REPLAY_LAGS = (4, 0)
+SHADOW_BUDGETS = (18, 30)
+BLOCK_SEED = 413
+BLOCK_DRAWS = 2000
+BLOCK_LENGTH = 5
 
 
 def role_outcomes(history: pd.DataFrame, gw: int, lag: int = 0) -> dict[int, str]:
@@ -58,7 +65,7 @@ def compare(gw: int, frames: tuple[pd.DataFrame, ...]) -> dict[str, set[int]]:
         name: {row["player_id"] for row in review_queue(market, role, {}, position_quotas=quota)}
         for name, quota in (("production", True), ("legacy", False))
     }
-    for budget in (18, 30):
+    for budget in SHADOW_BUDGETS:
         limit = budget + len(protected)
         result = build_queue(discovery, market, role, protected, limit)
         if result["unresolved_protected_ids"]:
@@ -103,9 +110,10 @@ def summarize(frame: pd.DataFrame) -> pd.DataFrame:
         hits = group.pivot(index="gw", columns="policy", values="hits")
         base = group[group.policy == "production"].set_index("gw").loc[hits.index]
         total = (base.gains + base.losses).to_numpy()
-        rng = np.random.default_rng(413)
-        starts = rng.integers(0, len(total) - 4, (2000, (len(total) + 4) // 5))
-        idx = (starts[:, :, None] + np.arange(5)).reshape(2000, -1)[:, :len(total)]
+        rng = np.random.default_rng(BLOCK_SEED)
+        blocks = (len(total) + BLOCK_LENGTH - 1) // BLOCK_LENGTH
+        starts = rng.integers(0, len(total) - BLOCK_LENGTH + 1, (BLOCK_DRAWS, blocks))
+        idx = (starts[:, :, None] + np.arange(BLOCK_LENGTH)).reshape(BLOCK_DRAWS, -1)[:, :len(total)]
         denom = total[idx].sum(axis=1)
         if not total.sum() or hits.isna().any().any():
             raise ValueError("Missing paired deadlines or observable changes")
@@ -147,8 +155,20 @@ def write_results(frame: pd.DataFrame, topic: Path = TOPIC) -> None:
 
 
 def main() -> None:
-    from backtesting.discovery_inputs import inputs
+    from backtesting.discovery_inputs import inputs, replay_input_manifest
+    from features import shadow_discovery, shadow_queue
+    from features.live_snapshot import atomic_write_json
 
+    provenance = replay_input_manifest()
+    policy_paths = (Path(__file__), Path(shadow_queue.__file__), Path(shadow_discovery.__file__),
+                    ROOT / "backtesting/discovery_inputs.py", ROOT / "commands/transfer_scouting.py")
+    provenance["policy_sha256"] = {
+        path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in policy_paths
+    }
+    provenance["settings"] = {
+        "gameweeks": list(REPLAY_GAMEWEEKS), "lags": REPLAY_LAGS, "shadow_budgets": SHADOW_BUDGETS,
+        "bootstrap_seed": BLOCK_SEED, "bootstrap_draws": BLOCK_DRAWS, "block_length": BLOCK_LENGTH,
+    }
     history = pd.read_parquet(ROOT / "data/archive/2025-26/processed/player_performances.parquet")
     required = ["player_id", "fixture_id", "gameweek_id", "kickoff_time", "minutes"]
     if (history.duplicated(["player_id", "fixture_id"]).any()
@@ -158,15 +178,18 @@ def main() -> None:
             or history[required].isna().to_numpy().any()):
         raise ValueError("Unexpected performance records")
     rows = []
-    for gw in range(1, 39):
+    for gw in REPLAY_GAMEWEEKS:
         frames = inputs(gw)
         queues = compare(gw, frames)
         protected = queues.pop("protected")
-        for lag in (4, 0):
+        for lag in REPLAY_LAGS:
             for row in score(gw, set(frames[3].index) - protected, queues, role_outcomes(history, gw, lag), lag):
                 rows.append({**row, "protected": len(protected)})
         print(f"GW{gw} complete", flush=True)
+    if provenance["input_sha256"] != replay_input_manifest()["input_sha256"]:
+        raise ValueError("Discovery replay inputs changed during the run")
     write_results(pd.DataFrame(rows))
+    atomic_write_json(TOPIC / "discovery_manifest.json", provenance)
 
 
 if __name__ == "__main__":

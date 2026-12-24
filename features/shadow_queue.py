@@ -156,7 +156,6 @@ def build_queue(
     # A deferred rival group must not release its mandatory places to other picks.
     reserved = protected.intersection(ordering)
     extra_places = max(0, budget) if discretionary_after_protected else max(0, budget - len(reserved))
-    hard_cap = len(reserved) + max(0, budget) if discretionary_after_protected else budget
     p1_overflow_used = False
     obs_map = public_observations or {}
     rank = 0
@@ -173,16 +172,16 @@ def build_queue(
         visited.update(group)
         members = [pid, *sorted(group - {pid})]
         group_priority = ordering[pid][0]
-        if not pad_value and group_priority == PRIORITY_VALUE and all(rows[m].get("evidence_at") for m in members):
+        if not pad_value and group_priority == PRIORITY_VALUE:
             overflow.extend(members)
             for member in members:
                 rows[member].update(
                     priority=PRIORITIES[group_priority], rank=rank, group_player_ids=members,
-                    selected=False, exclusion_reason="fresh_value_not_padded",
+                    selected=False, exclusion_reason="value_not_padded",
                 )
             continue
         extra_needed = len(group - reserved)
-        fits_budget = extra_needed <= extra_places and len(selected_ids) + len(members) <= hard_cap
+        fits_budget = extra_needed <= extra_places
         soft_overflow = (
             not fits_budget
             and allow_p1_pair_overflow
@@ -197,19 +196,21 @@ def build_queue(
             p1_overflow_used = True
         elif selected:
             extra_places -= extra_needed
-        (selected_ids if selected else overflow).extend(members)
         for member in members:
+            member_selected = selected or member in reserved
+            (selected_ids if member_selected else overflow).append(member)
             pub_obs = obs_map.get(member)
             reused = bool(
-                selected
+                member_selected and selected
                 and pub_obs is not None
                 and pub_obs.get("status", "active") == "active"
                 and not pub_obs.get("conflict", False)
             )
             rows[member].update(
                 priority=PRIORITIES[group_priority], rank=rank, group_player_ids=members,
-                selected=selected, exclusion_reason=None if selected else "capacity",
-                search_status="reused_public_fact" if reused else ("pending_review" if selected else "not_reviewed"),
+                selected=member_selected, exclusion_reason=None if member_selected else "capacity",
+                search_status="reused_public_fact" if reused else ("pending_review" if member_selected else "not_reviewed"),
+                paired_review_deferred=member_selected and not selected,
             )
 
     clubs: dict[int, list[int]] = {}
