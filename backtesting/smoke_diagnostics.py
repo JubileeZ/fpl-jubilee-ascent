@@ -6,7 +6,6 @@ import csv
 import hashlib
 from importlib.metadata import version
 import json
-import os
 from pathlib import Path
 import platform
 import tempfile
@@ -15,6 +14,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from backtesting.directory_publication import publish_staged_directory
 from backtesting.metrics import formation_xi_regret_by_gameweek
 from backtesting.promotion import OracleEventGateVerdict, compute_playable_pool_metrics, evaluate_oracle_event_gate
 from backtesting.walkforward import WalkforwardResult
@@ -163,12 +163,10 @@ class DiagnosticStore:
             manifest_hash = hashlib.sha256(payload).hexdigest()
             (stage_dir / "manifest.json").write_bytes(payload)
             destination = self.evidence_root / manifest_hash
-            if destination.exists():
+            if destination.exists() or not publish_staged_directory(stage_dir, destination):
                 for path in stage_dir.iterdir():
                     if not (destination / path.name).is_file() or file_digest(path) != file_digest(destination / path.name):
                         raise ValueError("Existing diagnostic evidence was modified")
-            else:
-                os.rename(stage_dir, destination)
             normalized["evidence_path"] = str((destination / "manifest.json").relative_to(self.output.parent))
             normalized["evidence_sha256"] = manifest_hash
             self.output.parent.mkdir(parents=True, exist_ok=True)
