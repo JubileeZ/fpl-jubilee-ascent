@@ -113,10 +113,29 @@ def test_source_and_seed_bytes_change_identity(tmp_path: Path) -> None:
     assert changed_source != changed_seed
 
 
-def test_partial_attempt_is_not_resumable(tmp_path: Path) -> None:
+@pytest.mark.parametrize("transient_windows_lock", [False, True])
+def test_partial_attempt_is_not_resumable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transient_windows_lock: bool,
+) -> None:
+    from backtesting import directory_publication
+
     store = DiagnosticStore(tmp_path / "smoke.csv")
     identity = {"initial_tier": "3", "gw_range": "1-2"}
+    original = directory_publication.os.rename
+    injected_lock = False
+
+    def rename(source: Path, destination: Path) -> None:
+        nonlocal injected_lock
+        if transient_windows_lock and not injected_lock:
+            injected_lock = True
+            error = PermissionError("synthetic Windows directory lock")
+            setattr(error, "winerror", 5)
+            raise error
+        original(source, destination)
+
+    monkeypatch.setattr(directory_publication.os, "rename", rename)
     row = store.record(identity, {"stage": "integrated", "terminal": True, "execution_status": "partial", "reasons": "worker stopped"})
+    assert injected_lock is transient_windows_lock
     assert row["scientific_verdict"] == "invalid"
     assert row["combined_delta"] == ""
     assert store.completed({"toy": identity}) == set()
