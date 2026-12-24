@@ -33,6 +33,14 @@ Validate every source against [planner_source_registry.json](../../../config/pla
 - **Fixture scope:** `scope: "named"` + explicit `fixture_ids` when fixtures named (DGW fixtures resolve independently); `scope: "next"` + single upcoming Club Fixture `fixture_id` for unnamed immediate match doubts/tests; `scope: "continuing"` + `fixture_ids: []` only for continuing conditions, `return_timeline`, `suspended`/`ineligible`, or sustained `role_lost`.
 - **Zero prose guesswork:** Map paraphrased claims accurately (`"could be involved"` -> `availability_possible`; `"will miss Saturday"` -> `fixture_ruled_out`; `"expected back in 2–3 weeks"` -> `return_timeline` with `interval`; never substitute midpoints or invent numeric minutes). Split compound quotes into one factual claim per observation with verbatim `excerpt`.
 
+### Rotation evidence
+
+For shortlisted players, use short rest, midweek cup or European appearances, and recent benchings as search leads only. Missing coverage means unknown. Never infer rest, reduced minutes or a replacement starter from schedule alone.
+
+- Verify original dated manager statement or first-hand report against registry, tier, timing and scope rules above. Check player, competition and target fixture. Do not carry cup selection into league fixtures or extend one claim across both legs of a Double Gameweek.
+- Explicit risk of being rested for named fixture → `rotation_risk` (selection). Explicit limit on playing time → `workload_restricted` (availability). Record both only for separate supported claims. Generic “we may rotate” supports neither.
+- Without qualifying evidence, record actual search outcome and omit unsupported claims. Preserve conflicting observations for Python reconciliation. Never assign minutes, stack a congestion penalty or edit CSV. Python applies existing fallback and protection rules.
+
 ## 3. Observations Payload Format (`.tmp/agent/observations_gw{gw}.json`)
 
 Read [availability-evidence.schema.json](../../../docs/adr/0082/availability-evidence.schema.json) for closed enums before writing `.tmp/agent/observations_gw{gw}.json`:
