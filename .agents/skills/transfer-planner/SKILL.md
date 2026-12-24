@@ -52,6 +52,7 @@ Run from the repository root. Before falling back to an Entry ID or manual squad
 
 ### Step 3 — Bounded Review, Receipt Emission & Deterministic Compilation
 Read [minutes-review.md](minutes-review.md) before starting review.
+Apply [rotation evidence rules](minutes-review.md#rotation-evidence) here and in Step 5. LLM verifies player-specific claims. Python resolves conflicts and computes minutes.
 1. Generate bounded deterministic shortlist:
    - `uv run python -m commands.injury_triage --target_gw <gw> --horizon <h> [--base-csv <path>] --json`
    - `uv run python -m commands.transfer_scouting --target-gw <gw> --horizon <h> [--base-csv <path>] [--material-player-id <id>] [--audit]` (omit `--model` so scouting uses Confirmed Champion). Save stdout to `.tmp/agent/scouting_gw{gw}.json`. Repeat `--material-player-id` for players central to the requested transfer decision. During post-launch blinded evaluation, include `--audit` and give the reviewer only `blind_ids` and identities.
@@ -86,6 +87,7 @@ Omit `--rerun` on initial solve.
 - **Done when:** `data/solution.json` exists for `GW{gw}..GW{end}` with exit code `0`.
 
 ### Step 5 — Additive, CSV-Hash-Gated Post-Solve Audit (Max 1 Rerun)
+Include [rotation evidence rules](minutes-review.md#rotation-evidence) in Solution Curve Verifier instructions. Preserve original fixture scope.
 1. Extract manifest: `uv run python -m commands.injury_triage --audit-solution data/solution.json --output data/planner/xmins_override.csv --json`.
 2. Dispatch `self` subagent (`Role: Solution Curve Verifier`) to web-verify `transfers_in`, `free_hit_picks`, `held_flagged`, `held_rotation_risk`, and notable `transfers_out` using approved `config/planner_source_registry.json` sources, returning closed-enum JSON only (**never raw minute arrays**):
    ```json

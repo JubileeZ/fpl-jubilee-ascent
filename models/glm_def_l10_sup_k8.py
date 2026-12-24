@@ -11,7 +11,6 @@ from scipy import optimize
 
 from models.base import resolve_asof_target_gw
 from models.bundle_310_all3 import Bundle310All3Model
-from models.learned_start_challenger import RolePersistenceConfig
 from models.multi_feature_assist_challenger import _poisson_ridge
 from models.participation_state_hybrid import _validate_oracle_state_columns
 
@@ -165,8 +164,8 @@ class GlmDefL10SupK8Model(Bundle310All3Model):
     l2_club: float = 15.0
     support_k: float = 8.0
 
-    def __init__(self, *, role_persistence: RolePersistenceConfig | None = None) -> None:
-        super().__init__(role_persistence=role_persistence)
+    def __init__(self) -> None:
+        super().__init__()
         self.ridge_lam = float(type(self).ridge_lam)
         self.l2_club = float(type(self).l2_club)
         self.support_k = float(type(self).support_k)
