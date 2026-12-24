@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+import hashlib
+import json
 from pathlib import Path
 
 from features.availability_evidence import SourceEntry, SourceRegistry
@@ -113,6 +115,7 @@ def test_blinded_audit_verdict_reverts_on_role_loss_regression_or_protected_drop
     assert regressed.unresolved_weight == 4.0
     assert regressed.verdict == "revert"
 
+
     # Protected drop also triggers immediate revert
     protected_drop = score_blinded_audit(
         [{"player_id": 1, "gw": 18, "label": "discoverable_gain"}],
@@ -184,7 +187,11 @@ def test_session_audit_append_only_rev1_max_one_rerun_and_rollback(tmp_path: Pat
         solve_payload={"first_action": "sell_10"},
     )
     assert changed_rev["rerun_allowed"] is True
+    store2.audit_path.unlink()
     assert store2.mark_evidence_expired_post_solve() is True
+    rebuilt = json.loads(store2.audit_path.read_bytes())
+    assert rebuilt["rev1"] == changed_rev
+    assert rebuilt["reruns_executed"] == 1
 
     # Rollback restores rev0 cleanly without overwriting it
     restored = store2.rollback_to_rev0()
@@ -258,3 +265,29 @@ def test_compiler_fixture_diagnostics_records_external_zero_and_exclusion() -> N
     diag_excl = result.fixture_diagnostics[(11, 18, 180)]
     assert diag_excl["external_cell_state"] == "positive"
     assert diag_excl["fallback_reason"] == "protected_exclusion_wins"
+
+
+def test_audit_cli_restores_original_csv_bytes(tmp_path: Path) -> None:
+    from commands.sync_live_data import main
+
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"target_gw": 18, "queue_policy": "v2"}), encoding="utf-8")
+    receipt = tmp_path / "receipt.json"
+    receipt.write_text(json.dumps({"target_gw": 18, "revision": 0}), encoding="utf-8")
+    solution = tmp_path / "solution.json"
+    solution.write_text("{}", encoding="utf-8")
+    csv = tmp_path / "minutes.csv"
+    original = b"ID,xMins\r\n1,90\r\n"
+    csv.write_bytes(original)
+    proof = tmp_path / "proof.json"
+    proof.write_text(json.dumps({"target_gw": 18, "override_csv_sha256": hashlib.sha256(original).hexdigest(),
+                                 "solution_sha256": hashlib.sha256(solution.read_bytes()).hexdigest()}), encoding="utf-8")
+    root = tmp_path / "audit"
+    assert main(["record-audit", "--scouting-report", str(report), "--receipt", str(receipt),
+                 "--override-csv", str(csv), "--solution", str(solution), "--solve-proof", str(proof),
+                 "--audit-root", str(root)]) == 0
+    restored = tmp_path / "restored"
+    session_id = hashlib.sha256(report.read_bytes()).hexdigest()
+    assert main(["restore-rev0", "--gw", "18", "--session-id", session_id,
+                 "--output-dir", str(restored), "--audit-root", str(root)]) == 0
+    assert (restored / "xmins_override.csv").read_bytes() == original

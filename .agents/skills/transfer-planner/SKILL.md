@@ -42,6 +42,7 @@ Run from the repository root. Before falling back to an Entry ID or manual squad
 - Apply the [Codex Cloud browser preflight](squad-fallback.md#codex-cloud-browser-preflight) when applicable, then run `uv run python -m commands.refresh_data [--entry-id <id>]` with the resulting environment. Verify fresh authenticated squad picks before solving. If squad sync fails, report the specific failure with secret values omitted.
 - If auth fails (or user passed Entry ID or 15-player squad directly in prompt), follow [squad-fallback.md](squad-fallback.md).
 - Inspect `gameweeks.parquet`, `user_picks.parquet`, `user_state.parquet`, `user_chips.parquet`, and `resolve_weekly_planner_model()`.
+- Run `uv run python -m commands.sync_live_data hydrate --planner-dir .tmp/agent/planner-inputs` with a new run directory. When `processed_dir` is returned, pass that directory via `--processed-dir` to all scouting, triage, and solve commands in Steps 3–5. When it is absent, proceed with refreshed local inputs and retain the hydration warning.
 - **Done when:** `target_gw`, User Squad, and model preflight loaded and zero Conflict & Stop Gates trigger.
 
 ### Step 2 — Minutes Layering (Layers 1 & 2)
@@ -53,8 +54,9 @@ Run from the repository root. Before falling back to an Entry ID or manual squad
 Read [minutes-review.md](minutes-review.md) before starting review.
 1. Generate bounded deterministic shortlist:
    - `uv run python -m commands.injury_triage --target_gw <gw> --horizon <h> [--base-csv <path>] --json`
-   - `uv run python -m commands.transfer_scouting --target-gw <gw> --horizon <h> [--base-csv <path>]` (omit `--model` so scouting uses Confirmed Champion).
+   - `uv run python -m commands.transfer_scouting --target-gw <gw> --horizon <h> [--base-csv <path>] [--material-player-id <id>] [--audit]` (omit `--model` so scouting uses Confirmed Champion). Save stdout to `.tmp/agent/scouting_gw{gw}.json`. Repeat `--material-player-id` for players central to the requested transfer decision. During post-launch blinded evaluation, include `--audit` and give the reviewer only `blind_ids` and identities.
 2. Research **only** bounded shortlist (`squad_flagged`, `squad_rotation_risk`, `market_flagged_by_tier`, and `transfer_scouting` `candidate` players, plus `required_counterpart` clubmates on paired role shifts) using approved sources in `config/planner_source_registry.json`.
+   - Reuse eligible `public_observation` leads covering the exact question and fixture. Translate verified facts into the same closed-enum receipt format. Search for missing facts. Keep paired changes unresolved when `paired_review_deferred` is set, subject to Tier 1 lineup / single-slot GKP rules.
 3. Write `.tmp/agent/observations_gw{gw}.json` containing `review_list` (per-player `search` state) and closed-enum `observations` per [minutes-review.md](minutes-review.md) — **record factual claims and dates only; output zero numeric minute estimates or override CSV edits**.
 4. Assemble `data/planner/evidence_gw{gw}.json` and compile fixture-grained `data/planner/xmins_override.csv` exclusively via `Deterministic Minutes Compiler`:
    ```bash
@@ -74,11 +76,13 @@ Run:
 uv run python -m commands.solve \
   --target_gw <gw> --horizon <h> --gap <gap> --arm <arm> \
   --xmins-override data/planner/xmins_override.csv \
+  --audit-proof .tmp/agent/solve_proof_gw{gw}.json \
   [--champion | --model <eligible_model>] \
   [--use-wc <gw>] [--use-fh <gw>] [--use-bb <gw>] [--use-tc <gw>] \
   [--scenarios] --force
 ```
 Omit `--rerun` on initial solve.
+- After a successful solve with a receipt, run `uv run python -m commands.sync_live_data record-audit --scouting-report .tmp/agent/scouting_gw{gw}.json --receipt data/planner/evidence_gw{gw}.json --override-csv data/planner/xmins_override.csv --solution data/solution.json --solve-proof .tmp/agent/solve_proof_gw{gw}.json` to preserve revision zero locally.
 - **Done when:** `data/solution.json` exists for `GW{gw}..GW{end}` with exit code `0`.
 
 ### Step 5 — Additive, CSV-Hash-Gated Post-Solve Audit (Max 1 Rerun)
@@ -107,6 +111,7 @@ Omit `--rerun` on initial solve.
        --json
      ```
    - **CSV-hash gate:** Run **one** final `commands.solve` passing `--rerun --force` (preserving `meta.reviewed_base_model`) **only** when compiler JSON reports `"csv_changed": true`. When `"csv_changed": false`, skip rerun and retain `data/solution.json`.
+   - Record revision one with the same `record-audit` command and updated receipt. Include `--solution` and updated `--solve-proof` only after a changed-CSV rerun succeeds. Save returned `session_id`. Use `commands.sync_live_data restore-rev0 --gw <gw> --session-id <id> --output-dir <new-local-dir>` to retrieve preserved revision-zero artifacts.
 - **Done when:** Subagent verdict is `PASS`, revision-1 compilation yields `"csv_changed": false`, or 1 revision-1 rerun completed.
 
 ### Step 6 — Deliver Report & Cleanup

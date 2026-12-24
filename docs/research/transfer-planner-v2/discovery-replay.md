@@ -32,7 +32,7 @@ Bootstrap same contiguous deadline blocks for numerator and denominator, discard
 
 Live shadow reports include a shuffled list for blinded review. Add up to twelve extra checks from outside all queues. Sample club × position × next-minutes strata uniformly without replacement, then one player uniformly per selected stratum. Hold scoring key separately. Inclusion probability equals sampled fraction of strata divided by members in that stratum. Weight adjudicated outside cases by inverse probability, count union cases once. Keep incomplete evidence unknown and report sensitivity. Historical outcome comparison instead scores all observable rows including every shared miss.
 
-Use [agreed live review criteria](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/413#issuecomment-7983626234). Require credible discovery improvement, unchanged production outputs, protected coverage and no increase in material incomplete reviews. Cost diagnostic only. Without dated independent verification retain production.
+Replay writes `discovery_manifest.json` with input and policy hashes, per-Gameweek cutoffs, and settings. Use [agreed live review criteria](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/413#issuecomment-7983626234). Require credible discovery improvement, unchanged production outputs, protected coverage and no increase in material incomplete reviews. Cost diagnostic only. Without dated independent verification retain production.
 
 ## Interpretation
 
