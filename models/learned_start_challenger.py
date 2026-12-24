@@ -14,6 +14,10 @@ Subclass of ``multi_feature_assist_challenger`` with two changes (``docs/researc
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from types import MappingProxyType
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pandas as pd
@@ -21,6 +25,12 @@ import pandas as pd
 from models.base import resolve_asof_target_gw
 from models.face_value_challenger import FaceValueChallengerModel
 from models.multi_feature_assist_challenger import MultiFeatureAssistChallengerModel
+
+if TYPE_CHECKING:
+    from features.role_persistence import RoleAssessment, RoleCohort
+
+ROLE_PERSISTENCE_BENCHMARK = 0.70
+ROLE_PERSISTENCE_RATES = (ROLE_PERSISTENCE_BENCHMARK, 0.80, 0.90, 0.95)
 
 _BONUS_TEMPERATURE = 6.0
 _MIN_WEIGHT = 1e-6
@@ -160,13 +170,84 @@ def preserve_mass(p_new: np.ndarray, target: float, cap: float = _CAP) -> np.nda
     return out
 
 
+@dataclass(frozen=True)
+class RolePersistenceConfig:
+    rate: float
+    assessments: Mapping[int, RoleAssessment]
+
+    def __post_init__(self) -> None:
+        if self.rate not in ROLE_PERSISTENCE_RATES:
+            raise ValueError(f"role persistence rate must be one of {ROLE_PERSISTENCE_RATES}")
+        if any(pid != assessment.player_id for pid, assessment in self.assessments.items()):
+            raise ValueError("role assessments must be keyed by player ID")
+        object.__setattr__(self, "assessments", MappingProxyType(dict(self.assessments)))
+
+
+@dataclass(frozen=True)
+class FixtureRoleDecay:
+    role_classification: RoleCohort
+    evidence_status: str
+    fallback_reason: str | None
+    applied_decay: float = ROLE_PERSISTENCE_BENCHMARK
+    reviewed: bool = False
+    role_episode_id: str | None = None
+
+
+def role_decay(
+    config: RolePersistenceConfig,
+    *,
+    player_id: int,
+    club_id: int,
+    gameweek: int,
+    adjustment: float | None,
+    minutes_override: bool,
+) -> FixtureRoleDecay:
+    assessment = config.assessments.get(player_id)
+    if assessment is None:
+        return FixtureRoleDecay("unresolved", "unreviewed", "missing_role_assessment")
+    if assessment.club_id != club_id:
+        return FixtureRoleDecay("unresolved", "unreviewed", "role_assessment_club_mismatch")
+    cohort, reason = assessment.cohort, assessment.reason
+    status = "reviewed" if assessment.reviewed else "unreviewed"
+    if assessment.admitted_phase2_evidence:
+        status = "admissible"
+    detail = FixtureRoleDecay(
+        cohort, status, reason, reviewed=assessment.reviewed, role_episode_id=assessment.role_episode_id
+    )
+    if cohort == "temporary_cover":
+        boundary = assessment.support_return_gameweek
+        if boundary is None:
+            return replace(detail, fallback_reason="uncertain_incumbent_return")
+        if gameweek >= boundary:
+            return replace(detail, role_classification="disputed", fallback_reason="incumbent_return_boundary")
+    if adjustment is None:
+        return replace(detail, fallback_reason="learned_start_unavailable")
+    if minutes_override:
+        return replace(detail, fallback_reason="minutes_override")
+    if cohort in ("confirmed_promotion", "temporary_cover") and adjustment > 0:
+        return replace(detail, fallback_reason=None, applied_decay=config.rate)
+    if cohort == "confirmed_demotion" and adjustment < 0:
+        return replace(detail, fallback_reason=None, applied_decay=config.rate)
+    if cohort in ("confirmed_promotion", "confirmed_demotion", "temporary_cover"):
+        return replace(detail, fallback_reason="learned_adjustment_sign_mismatch")
+    return detail
+
+
 def target_start_probabilities(
     features_df: pd.DataFrame,
     p_learn: dict[int, float],
     target_gw: int | None = None,
     decay: float = _HORIZON_START_DECAY,
+    *,
+    role_persistence: RolePersistenceConfig | None = None,
+    role_targets: dict[tuple[int, int], tuple[float, FixtureRoleDecay]] | None = None,
 ) -> dict[tuple[int, int], float]:
-    """(player_id, fixture_id) -> learned start probability, rescaled per GW to Champion start mass and decayed across horizon."""
+    """Return benchmark fixture targets after per-GW mass scaling and decay.
+
+    When explicitly requested, populate role targets from the same pre-decay mass.
+    Preserve benchmark values so the caller can compute the full Champion state
+    before applying the experimental starting-probability change.
+    """
     if not p_learn or features_df.empty:
         return {}
     rows = features_df[features_df["player_id"].isin(p_learn) & pd.to_numeric(features_df["fixture_id"]).ge(0)]
@@ -180,7 +261,19 @@ def target_start_probabilities(
     base_gw = target_gw if target_gw is not None else int(pd.to_numeric(frame["gameweek_id"]).min())
     h = (pd.to_numeric(frame["gameweek_id"]) - base_gw).clip(lower=0).to_numpy(float)
     w = decay ** h
-    frame["p_new"] = frame["p_champ"] + w * (frame["p_new"] - frame["p_champ"])
+    adjustment = frame["p_new"] - frame["p_champ"]
+    if role_persistence is not None and role_targets is not None:
+        for (_, row), horizon, delta, base in zip(rows.iterrows(), h, adjustment, frame["p_champ"], strict=True):
+            pid = int(cast(int, row["player_id"]))
+            fixture_id = int(cast(int, row["fixture_id"]))
+            detail = role_decay(
+                role_persistence, player_id=pid, club_id=int(cast(int, row["club_id"])),
+                gameweek=int(cast(int, row["gameweek_id"])),
+                adjustment=float(delta),
+                minutes_override=bool(pd.notna(row.get("external_xmins")) or pd.notna(row.get("xmins_cap"))),
+            )
+            role_targets[pid, fixture_id] = (float(base + detail.applied_decay ** horizon * delta), detail)
+    frame["p_new"] = frame["p_champ"] + w * adjustment
     return {(int(pid), int(fid)): float(p) for pid, fid, p in zip(frame["player_id"], frame["fixture_id"], frame["p_new"])}
 
 

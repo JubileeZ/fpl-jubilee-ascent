@@ -8,7 +8,7 @@ Active work and deferred decisions only. Shipped system truth → [current-state
   1. [Shadow discovery](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411) — [replay](docs/research/transfer-planner-v2/discovery-replay.md). Pending blinded review. Preserve live CSV and solution.
     Decisions recorded on Phase 1 map. Shadow only.
   2. [Live review](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/423) — 9/9 decisions resolved (`2A.1`–`2C.5`); core modules & tests shipped (`features/live_snapshot.py`, `features/live_sync.py`, `features/live_review_audit.py`, `commands/sync_live_data.py`, `--queue-policy v2|legacy` default `v2`). Post-launch 2–4 live GW blinded audit + workflow wiring remain opt-in.
-  3. [Role persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424) — evaluate Layer 1 start probabilities against `0.70` decay.
+  3. [Role persistence](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/424) — [Development evidence and qualification](docs/research/transfer-planner-v2/role-persistence.md) pending admissible coverage.
   4. [Team XI](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/425) — reconcile Layer 2 fixture selections, formations and rivals.
   5. [Rotation](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/426) — evaluate workload across league and cup fixtures, including missing data.
   [Five-phase research plan](docs/research/transfer-planner-v2/transfer-planner-v2.md) · [Evaluation canon](docs/research/EVAL-CANON.md) · [Candidate Ledger](docs/research/candidate-ledger/candidate-ledger.md).
