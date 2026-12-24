@@ -33,6 +33,16 @@ Validate every source against [planner_source_registry.json](../../../config/pla
 - **Fixture scope:** `scope: "named"` + explicit `fixture_ids` when fixtures named (DGW fixtures resolve independently); `scope: "next"` + single upcoming Club Fixture `fixture_id` for unnamed immediate match doubts/tests; `scope: "continuing"` + `fixture_ids: []` only for continuing conditions, `return_timeline`, `suspended`/`ineligible`, or sustained `role_lost`.
 - **Zero prose guesswork:** Map paraphrased claims accurately (`"could be involved"` -> `availability_possible`; `"will miss Saturday"` -> `fixture_ruled_out`; `"expected back in 2–3 weeks"` -> `return_timeline` with `interval`; never substitute midpoints or invent numeric minutes). Split compound quotes into one factual claim per observation with verbatim `excerpt`.
 
+### Team selection
+
+For each shortlisted player with a contested place, check the incumbent and direct challengers as required counterparts. Apply source, timing and fixture rules above in both review passes.
+
+- Check whether recent starts covered an absence, whether the incumbent is available again and whether a reported shape change lets both play. A return to training, shared FPL position or one benching alone establishes no displacement.
+- Verify each player separately. A dated Tier 1 or 2 expectation supports `start_expected` with `certainty: "expected"` for the relevant fixture. Reserve `start_confirmed` and `bench_confirmed` for explicit Tier 1 evidence. Apply sustained `role_lost` requirements above. Never infer the second fixture of a double from the first.
+- If a manager confirms a full-back is fit again, record supported availability alone. Do not promote the returnee or demote the deputy without selection evidence.
+- Keep incomplete pairs unresolved. One-sided rival changes allowed only for official lineups or mutually exclusive single-slot goalkeeper competition. Preserve conflicting claims for Python. Never force eleven starters, assign a formation or redistribute minutes manually.
+- Explain material contests in the final report with fixture, competing players, dated sources, unresolved questions and compiler outcome. Keep narrative out of observation JSON.
+
 ### Rotation evidence
 
 For shortlisted players, use short rest, midweek cup or European appearances, and recent benchings as search leads only. Missing coverage means unknown. Never infer rest, reduced minutes or a replacement starter from schedule alone.
