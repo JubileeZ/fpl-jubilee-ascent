@@ -560,7 +560,7 @@ def test_dashboard_dataset_includes_fixtures_availability_and_champion_trust(tmp
     assert "transfer_plan" not in dataset
 
 
-def test_build_my_data_from_parent_state():
+def test_build_my_data_from_parent_state(tmp_path: Path) -> None:
     from commands.solve import build_my_data_from_parent_state
 
     parent_state = {
@@ -577,8 +577,12 @@ def test_build_my_data_from_parent_state():
         },
     }
 
-    processed_dir = Path(__file__).resolve().parents[1] / "data" / "processed"
-    my_data = build_my_data_from_parent_state(parent_state, processed_dir)
+    slot_ids = list(parent_state["lineup"]["slots"].values())
+    positions = [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 1, 2, 3, 4]
+    pd.DataFrame({"id": slot_ids, "position_id": positions, "now_cost": [50] * len(slot_ids)}).to_parquet(
+        tmp_path / "players.parquet", index=False
+    )
+    my_data = build_my_data_from_parent_state(parent_state, tmp_path)
 
     assert my_data["transfers"]["bank"] == 15
     assert my_data["transfers"]["limit"] == 3

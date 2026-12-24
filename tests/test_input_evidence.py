@@ -104,7 +104,12 @@ def test_nested_receipt_symlink_cannot_escape_storage(tmp_path: Path) -> None:
     protected = tmp_path / "archive"
     protected.mkdir()
     storage.mkdir()
-    (storage / "raw").symlink_to(protected, target_is_directory=True)
+    try:
+        (storage / "raw").symlink_to(protected, target_is_directory=True)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows symlink privilege unavailable (WinError 1314)")
+        raise
     with pytest.raises(ValueError, match="storage"):
         retain_receipt(storage, season="test", gw=2, endpoint="fixtures",
                        deadline=datetime.now(timezone.utc), payload=b"must not reach archive")

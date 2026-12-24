@@ -94,13 +94,21 @@ class Fetcher:
                               "retrieval_utc": datetime.now(timezone.utc).isoformat()}
         self.log({**row, "event": "start"})
         payload = bytearray()
-        previous = signal.signal(signal.SIGALRM, timeout_handler)
-        signal.setitimer(signal.ITIMER_REAL, min(30, remaining))
+        request_timeout = min(30, remaining)
+        request_deadline = time.monotonic() + request_timeout
+        has_sigalrm = hasattr(signal, "SIGALRM") and hasattr(signal, "setitimer")
+        previous = signal.signal(signal.SIGALRM, timeout_handler) if has_sigalrm else None
+        if has_sigalrm:
+            signal.setitimer(signal.ITIMER_REAL, request_timeout)
         try:
             request = Request(url, headers={"User-Agent": "readiness-source-pilot"})
-            with self.opener.open(request, timeout=min(30, remaining)) as response:
+            with self.opener.open(request, timeout=request_timeout) as response:
                 while True:
+                    if time.monotonic() > request_deadline:
+                        raise TimeoutError("public request wall-clock limit")
                     chunk = response.read(min(65536, MAX_BYTES - self.bytes))
+                    if time.monotonic() > request_deadline:
+                        raise TimeoutError("public request wall-clock limit")
                     if not chunk:
                         break
                     payload.extend(chunk)
@@ -119,8 +127,9 @@ class Fetcher:
             row.update(status="unavailable", bytes=len(payload), error=f"{type(exc).__name__}: {exc}")
             return None
         finally:
-            signal.setitimer(signal.ITIMER_REAL, 0)
-            signal.signal(signal.SIGALRM, previous)
+            if has_sigalrm:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, previous)
             self.records.append(row)
             self.log({**row, "event": "finish"})
 

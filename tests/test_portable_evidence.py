@@ -80,18 +80,26 @@ def test_blob_store_read_write_verify_and_confinement(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Corrupt"):
         store.write_bytes(payload)
 
-    # Reject path traversal, symlinks, and invalid digests
+    for bad_ref in ("not-a-digest", "../outside.txt", "/tmp/x", "blobs/" + "a" * 63):
+        with pytest.raises(ValueError):
+            store.read_bytes(bad_ref)
+
+
+def test_blob_store_rejects_symlink_escape(tmp_path: Path) -> None:
+    store = BlobStore(tmp_path)
     outside = tmp_path / "outside.txt"
     outside.write_bytes(b"secret")
     link_digest = hashlib.sha256(b"secret").hexdigest()
     symlink_blob = tmp_path / "blobs" / link_digest
-    symlink_blob.symlink_to(outside)
+    symlink_blob.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        symlink_blob.symlink_to(outside)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows symlink privilege unavailable (WinError 1314)")
+        raise
     with pytest.raises(ValueError, match="Symlink|symlink|confined"):
         store.read_bytes(link_digest)
-
-    for bad_ref in ("not-a-digest", "../outside.txt", "/tmp/x", "blobs/" + "a" * 63):
-        with pytest.raises(ValueError):
-            store.read_bytes(bad_ref)
 
 
 def _make_minimal_closure_repo(root: Path) -> None:
