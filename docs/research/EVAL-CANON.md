@@ -2,6 +2,25 @@
 
 Agents starting any model, Candidate, or Champion work read this first. Topic notes hold evidence; this canon defines which metric governs each job.
 
+## Data feasibility gate
+
+Mandatory for every forecasting experiment. Before candidate code, define hypothesis, intended decision, development window, eligible population, forecast horizons, required inputs and outcomes, comparison metrics and minimum support. Check [Candidate Ledger](candidate-ledger/candidate-ledger.md) locks first. Use development data only for feasibility.
+
+| Gate | Evidence required to pass |
+|---|---|
+| 1. Data availability | Open actual historical inputs and outcomes. Verify accessible files, schemas, identities and join keys. Inventory usable deadlines with all required sources together. |
+| 2. Data quality | Measure eligible, matched, missing, duplicate, inconsistent and excluded rows by deadline and relevant cohort. Reconcile counts and document exclusions. |
+| 3. Historical causality | Verify each input available by forecast issuance using dated sources, publication times and as-of joins. Separate settled targets from inputs. Exclude hindsight reconstructions and unsupported origins. |
+| 4. Baseline replay | Reproduce current Champion on eligible origins with pinned model, settings and inputs. Check forecast parity against reference outputs or independent standard replay using predeclared tolerances. |
+| 5. Experimental feasibility | Compare usable paired observations, distinct players, independent events and Gameweek coverage against predeclared support and precision requirements. Account for repeated forecasts and overlapping horizons. |
+| 6. Prototype | Run smallest isolated candidate on matched development inputs. Show intended forecast changes above numerical tolerance, changed-row counts and preserved invariants. Stop inert variants. |
+| 7. Full implementation | Proceed only after documented Gates 1–6 pass. Freeze comparison rules, variants, safeguards and stopping criteria before scoring. Verify implementation reproduces prototype behavior. |
+| 8. Qualification | Apply applicable forecast accuracy, paired decision value, rolling, projection, historical filter and confirmation requirements below. Record verdict in research note and evaluation in ledger. Adoption requires separate explicit approval. |
+
+Record each gate in topic note or linked companion with status (`PASS`, `FAIL`, `BLOCKED`, `PENDING`), dated input identities, reproduction command, measured result, threshold and evidence path. Cite shared evidence across variants only where assumptions and inputs match. Recheck affected gates when scope, data or baseline changes.
+
+Stop at first failed, blocked or unevidenced prerequisite. Report missing evidence and recovery action. Permit data audits, collection, repair and baseline replay to clear blockers. Require Gates 1–5 before prototype. Synthetic tests, design approval and file presence alone cannot establish feasibility. Keep Active Validation sealed and preserve Historical Filter looks.
+
 ## Leakage & Annual Rolling Firewall
 
 `ADR 0046`, `0047`, `0064`, `0066`, `0069`, `0071`, `0074`, `0076` · [Season Lifecycle](../../config/season_lifecycle.json):
