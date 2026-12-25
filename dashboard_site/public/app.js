@@ -1,6 +1,7 @@
 import {
   bulletBarHtml,
   chipAdoptionChartSvg,
+  clubXgHistoryChartSvg,
   componentStackHtml,
   deltaComboChartSvg,
   fdrTier,
@@ -84,6 +85,11 @@ const uiState = {
   matchupMode: "overall",
   fdrSort: null,
   lastMatchupHasXg: null,
+  selectedClubId: null,
+  clubVenueFilter: "all",
+  clubShareMetric: "xgi",
+  clubShareWindow: "season",
+  clubShareShowAll: false,
 };
 
 function message(target, error) {
@@ -821,7 +827,7 @@ async function clubFixture(root) {
         <div>
           <h2 style="margin-bottom:2px">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"}</h2>
           <p class="muted" style="margin:0;font-size:.82rem">${hasXg
-            ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). DGW totals sum Net xGD &amp; Exp xG and average Exp xGA per match; colors use per-match average.`
+            ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). Click any club to inspect past Gameweeks &amp; attacking share below.`
             : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."}</p>
         </div>
       </div>
@@ -832,11 +838,15 @@ async function clubFixture(root) {
         <div class="legend-row" id="matchup-legend" style="margin:0"></div>
       </div>
       <div id="fdr-matrix-wrap"></div>
-    </section>`;
+    </section>
+    <section class="card club-details-panel" id="club-details"></section>`;
 
   mountSnapshotAge(root, meta);
   const wrap = el("#fdr-matrix-wrap", root);
   const legendEl = el("#matchup-legend", root);
+  const detailsEl = el("#club-details", root);
+  const playersById = new Map(players.map((p) => [p.id, p]));
+  let lastSorted = clubRows;
 
   const gwMetricValue = (cell, mode, forColor = false) => {
     if (!cell || !cell.count) return null;
@@ -850,6 +860,156 @@ async function clubFixture(root) {
     const metaInfo = MATCHUP_MODE_META[mode] ?? MATCHUP_MODE_META.overall;
     return metaInfo.matchText(match);
   };
+
+  const SHARE_META = {
+    xgi: { label: "xGI", valKey: "xgi", shareKey: "xgi_share" },
+    xg: { label: "xG", valKey: "xg", shareKey: "xg_share" },
+    xa: { label: "xA", valKey: "xa", shareKey: "xa_share" },
+  };
+
+  function getSelectedClub() {
+    if (!lastSorted.length) return null;
+    const match = lastSorted.find((c) => String(c.club_id) === String(uiState.selectedClubId));
+    if (match) return match;
+    uiState.selectedClubId = lastSorted[0].club_id;
+    return lastSorted[0];
+  }
+
+  function renderClubDetails(animate = false) {
+    const club = getSelectedClub();
+    if (!club) {
+      detailsEl.innerHTML = empty("No club data available.");
+      return;
+    }
+    const clubOptions = [...clubRows]
+      .sort((a, b) => String(a.club_full).localeCompare(String(b.club_full)))
+      .map((c) => option(String(c.club_id), c.club_full, String(c.club_id) === String(club.club_id)))
+      .join("");
+    const past = Array.isArray(club.past_fixtures) ? club.past_fixtures : [];
+    const wins = past.filter((f) => f.result === "W").length;
+    const draws = past.filter((f) => f.result === "D").length;
+    const losses = past.filter((f) => f.result === "L").length;
+    const gf = past.reduce((acc, f) => acc + (Number.isFinite(f.goals_for) ? f.goals_for : 0), 0);
+    const ga = past.reduce((acc, f) => acc + (Number.isFinite(f.goals_against) ? f.goals_against : 0), 0);
+    const totXg = past.reduce((acc, f) => acc + (Number.isFinite(f.xg) ? f.xg : 0), 0);
+    const totXga = past.reduce((acc, f) => acc + (Number.isFinite(f.xga) ? f.xga : 0), 0);
+
+    const recordPills = past.length
+      ? `<div class="club-record-pills">
+          <span class="record-pill"><b>${past.length}</b> P</span>
+          <span class="record-pill"><b>${wins}-${draws}-${losses}</b> W-D-L</span>
+          <span class="record-pill"><b>${gf}:${ga}</b> GF:GA</span>
+          <span class="record-pill"><b>${number(totXg, 1)} / ${number(totXga, 1)}</b> xG/xGA</span>
+        </div>`
+      : "";
+
+    const headHtml = `<div class="club-details-head">
+      <div class="club-details-title">
+        <h2 style="margin:0">Club Details</h2>
+        <select id="club-detail-select" aria-label="Select club for details">${clubOptions}</select>
+      </div>
+      ${recordPills}
+    </div>`;
+
+    if (!past.length) {
+      detailsEl.innerHTML = `${headHtml}<p class="muted">No completed Gameweeks yet this season — past club performance and attacking shares appear after GW1.</p>`;
+    } else {
+      const venue = uiState.clubVenueFilter;
+      const filteredPast = past.filter((f) => venue === "all" || (venue === "home" ? f.is_home : !f.is_home));
+      const pastTableRows = [...filteredPast].reverse().map((f) => {
+        const score = f.goals_for != null && f.goals_against != null ? `${f.goals_for}–${f.goals_against}` : "—";
+        const res = f.result ? `<span class="result-pill res-${escape(f.result)}">${escape(f.result)}</span>` : "—";
+        return [
+          `GW${f.gw}`,
+          escape(f.label),
+          score,
+          res,
+          number(f.xg, 2),
+          number(f.xga, 2),
+          signed(f.net_xgd, 2),
+        ];
+      });
+
+      const shareMetric = SHARE_META[uiState.clubShareMetric] ? uiState.clubShareMetric : "xgi";
+      const shareWindow = uiState.clubShareWindow === "last_6" ? "last_6" : "season";
+      const sm = SHARE_META[shareMetric];
+      const windowData = club.attacking_share?.[shareWindow] ?? { club_xg: 0, club_xa: 0, club_xgi: 0, fixtures_count: 0, players: [] };
+      const rankedPlayers = [...(windowData.players ?? [])].sort((a, b) =>
+        (b[sm.valKey] - a[sm.valKey]) || (b.xgi - a.xgi) || (b.minutes - a.minutes));
+      const visiblePlayers = uiState.clubShareShowAll ? rankedPlayers : rankedPlayers.slice(0, 8);
+      const shareRows = visiblePlayers.map((entry) => {
+        const p = playersById.get(entry.player_id);
+        const name = p?.name ?? `#${entry.player_id}`;
+        const picked = uiState.selectedIds.includes(entry.player_id);
+        const horizon = p ? totals(p, weeks) : { xp: null, minutes: null };
+        const sharePct = Math.max(0, Math.min(100, Number(entry[sm.shareKey]) || 0));
+        const nameHtml = p
+          ? `<button type="button" class="link" data-player="${p.id}">${escape(name)}</button>${availFlag(p)}<button type="button" class="table-select-btn${picked ? " is-selected" : ""}" data-toggle-pick="${p.id}" aria-label="${picked ? "Remove" : "Compare"} ${escape(name)}">${picked ? "✓" : "+"}</button>`
+          : escape(name);
+        return [
+          nameHtml,
+          p ? posPill(p.pos) : "—",
+          p && Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "—",
+          `<div class="share-bar-cell"><div class="share-bar-track"><div class="share-bar-fill" style="width:${sharePct.toFixed(1)}%"></div></div><span class="share-bar-val">${number(entry[sm.shareKey], 1)}%</span></div>`,
+          number(entry.xgi, 2),
+          number(entry.xg, 2),
+          number(entry.xa, 2),
+          `${entry.goals} / ${entry.assists}`,
+          number(horizon.minutes, 1),
+          number(horizon.xp, 1),
+        ];
+      });
+      const toggleBtn = rankedPlayers.length > 8
+        ? `<button type="button" id="share-show-all">${uiState.clubShareShowAll ? "Show top 8" : `Show all (${rankedPlayers.length})`}</button>`
+        : "";
+
+      detailsEl.innerHTML = `${headHtml}
+        <div class="club-subsection">
+          <div class="club-subsection-head">
+            <div>
+              <h3>Past Gameweek Performance</h3>
+              <div class="club-chart-legend"><span><i style="background:#60e5b2"></i>xG For</span><span><i style="background:#ff8078"></i>xGA Against</span></div>
+            </div>
+            <div class="seg" role="group" aria-label="Venue filter">
+              ${[["all", "All"], ["home", "Home"], ["away", "Away"]].map(([v, lbl]) => `<button type="button" data-cvenue="${v}" aria-pressed="${venue === v}">${lbl}</button>`).join("")}
+            </div>
+          </div>
+          ${clubXgHistoryChartSvg(filteredPast)}
+          <div class="past-results-wrap">${table(["GW", "Opponent", "Score", "Res", "xG", "xGA", "Net xGD"], pastTableRows)}</div>
+        </div>
+        <div class="club-subsection">
+          <div class="club-subsection-head">
+            <div>
+              <h3>Club Attacking Share</h3>
+              <p class="muted" style="margin:2px 0 0;font-size:.8rem">Club total: <b>${number(windowData.club_xgi, 2)}</b> xGI (${number(windowData.club_xg, 2)} xG · ${number(windowData.club_xa, 2)} xA) across ${windowData.fixtures_count} matches · % uses true club total</p>
+            </div>
+            <div class="share-controls">
+              <div class="seg" role="group" aria-label="Attacking share metric">
+                ${Object.entries(SHARE_META).map(([k, info]) => `<button type="button" data-cmetric="${k}" aria-pressed="${shareMetric === k}">${escape(info.label)}</button>`).join("")}
+              </div>
+              <div class="seg" role="group" aria-label="Attacking share window">
+                <button type="button" data-cwindow="season" aria-pressed="${shareWindow === "season"}">Season</button>
+                <button type="button" data-cwindow="last_6" aria-pressed="${shareWindow === "last_6"}">Last 6</button>
+              </div>
+            </div>
+          </div>
+          ${shareRows.length ? table(["Player", "Pos", "Price", `${sm.label} Share`, "xGI", "xG", "xA", "G / A", "xMins / GW", "Horizon xP"], shareRows) : empty("No attacking contributions recorded in this window.")}
+          <div class="share-footer"><small class="muted">Actual G / A shown for reality check beside expected metrics. Click a player name for Player Explorer → Details &amp; Compare.</small>${toggleBtn}</div>
+        </div>`;
+    }
+
+    if (animate) {
+      detailsEl.classList.remove("is-animating");
+      void detailsEl.offsetWidth;
+      detailsEl.classList.add("is-animating");
+    }
+  }
+
+  function highlightActiveRow() {
+    wrap.querySelectorAll("tbody tr[data-club-id]").forEach((tr) => {
+      tr.classList.toggle("club-row-active", String(tr.dataset.clubId) === String(uiState.selectedClubId));
+    });
+  }
 
   function draw() {
     const mode = hasXg ? uiState.matchupMode : "fdr";
@@ -871,6 +1031,8 @@ async function clubFixture(root) {
       }
       return hasXg ? r.summary?.total_net_xgd : r.summary?.avg_fdr;
     });
+    lastSorted = sorted;
+    getSelectedClub();
 
     const icon = (k) => key === k ? (dir < 0 ? " ↓" : " ↑") : "";
     const thBtn = (k, label, cls = "") => `<th scope="col" class="${cls}${key === k ? " sorted-col" : ""}"><button type="button" class="sort-btn${key === k ? " is-sorted" : ""}" data-fsort="${k}">${escape(label)}${icon(k)}</button></th>`;
@@ -923,8 +1085,9 @@ async function clubFixture(root) {
         </div></td>`;
       }).join("");
 
-      return `<tr>
-        <td class="sticky-col"><strong>${escape(r.club_full)}</strong>${matchBadge}<br><small class="muted">${escape(r.club)}</small>${baseLine}</td>
+      const activeCls = String(r.club_id) === String(uiState.selectedClubId) ? " club-row-active" : "";
+      return `<tr data-club-id="${escape(r.club_id)}" class="${activeCls.trim()}">
+        <td class="sticky-col"><button type="button" class="club-pick-btn" data-club-pick="${escape(r.club_id)}">${escape(r.club_full)}</button>${matchBadge}<br><small class="muted">${escape(r.club)}</small>${baseLine}</td>
         ${summaryCells}
         ${cells}
       </tr>`;
@@ -938,6 +1101,18 @@ async function clubFixture(root) {
       <thead><tr>${thBtn("club", "Club", "sticky-col")}${summaryHeaders}${weeks.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
       <tbody>${body}</tbody>
     </table></div>`;
+    renderClubDetails(false);
+  }
+
+  function selectClub(clubId, scroll = false) {
+    uiState.selectedClubId = clubId;
+    uiState.clubShareShowAll = false;
+    highlightActiveRow();
+    renderClubDetails(true);
+    if (scroll) {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      detailsEl.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    }
   }
 
   root.querySelectorAll("[data-mmode]").forEach((btn) => {
@@ -952,16 +1127,73 @@ async function clubFixture(root) {
   });
 
   wrap.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-fsort]");
-    if (!btn) return;
-    const next = btn.dataset.fsort;
-    const modeMeta = MATCHUP_MODE_META[uiState.matchupMode] ?? MATCHUP_MODE_META.overall;
-    const defaultDir = (next === "net_xgd" || next === "exp_xg" || (next.startsWith("gw:") && hasXg))
-      ? (next.startsWith("gw:") ? modeMeta.sortDir : -1)
-      : 1;
-    uiState.fdrSort = uiState.fdrSort.key === next ? { key: next, dir: -uiState.fdrSort.dir } : { key: next, dir: defaultDir };
-    draw();
+    const sortBtnEl = event.target.closest("[data-fsort]");
+    if (sortBtnEl) {
+      const next = sortBtnEl.dataset.fsort;
+      const modeMeta = MATCHUP_MODE_META[uiState.matchupMode] ?? MATCHUP_MODE_META.overall;
+      const defaultDir = (next === "net_xgd" || next === "exp_xg" || (next.startsWith("gw:") && hasXg))
+        ? (next.startsWith("gw:") ? modeMeta.sortDir : -1)
+        : 1;
+      uiState.fdrSort = uiState.fdrSort.key === next ? { key: next, dir: -uiState.fdrSort.dir } : { key: next, dir: defaultDir };
+      draw();
+      return;
+    }
+    const pickBtn = event.target.closest("[data-club-pick]");
+    if (pickBtn) {
+      selectClub(pickBtn.dataset.clubPick, true);
+      return;
+    }
+    const clubRow = event.target.closest("tbody tr[data-club-id]");
+    if (clubRow) {
+      selectClub(clubRow.dataset.clubId, true);
+    }
   });
+
+  detailsEl.addEventListener("change", (event) => {
+    if (event.target.id === "club-detail-select") {
+      selectClub(event.target.value, false);
+    }
+  });
+
+  detailsEl.addEventListener("click", (event) => {
+    const venueBtn = event.target.closest("[data-cvenue]");
+    if (venueBtn) {
+      uiState.clubVenueFilter = venueBtn.dataset.cvenue;
+      renderClubDetails(false);
+      return;
+    }
+    const metricBtn = event.target.closest("[data-cmetric]");
+    if (metricBtn) {
+      uiState.clubShareMetric = metricBtn.dataset.cmetric;
+      renderClubDetails(false);
+      return;
+    }
+    const windowBtn = event.target.closest("[data-cwindow]");
+    if (windowBtn) {
+      uiState.clubShareWindow = windowBtn.dataset.cwindow;
+      uiState.clubShareShowAll = false;
+      renderClubDetails(false);
+      return;
+    }
+    if (event.target.closest("#share-show-all")) {
+      uiState.clubShareShowAll = !uiState.clubShareShowAll;
+      renderClubDetails(false);
+      return;
+    }
+    const pickBtn = event.target.closest("[data-toggle-pick]");
+    if (pickBtn) {
+      toggleComparePlayer(Number(pickBtn.dataset.togglePick));
+      renderClubDetails(false);
+      return;
+    }
+    const playerBtn = event.target.closest("[data-player]");
+    if (playerBtn) {
+      addComparePlayer(Number(playerBtn.dataset.player));
+      uiState.explorerTab = "details";
+      location.hash = "#explorer";
+    }
+  });
+
   draw();
 }
 

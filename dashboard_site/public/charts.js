@@ -495,3 +495,50 @@ export function bulletBarHtml(actual, expected, label) {
     </div>
   </div>`;
 }
+
+export function clubXgHistoryChartSvg(fixtures) {
+  const rows = (fixtures ?? []).filter((f) => Number.isFinite(f?.xg) || Number.isFinite(f?.xga));
+  if (!rows.length) return `<p class="muted">No completed fixtures for this filter.</p>`;
+
+  const W = 720;
+  const H = 200;
+  const pad = { top: 20, right: 16, bottom: 38, left: 36 };
+  const innerW = W - pad.left - pad.right;
+  const innerH = H - pad.top - pad.bottom;
+  const maxVal = Math.max(1.5, ...rows.flatMap((r) => [Number(r.xg) || 0, Number(r.xga) || 0]));
+  const yMax = Math.ceil(maxVal * 2) / 2;
+  const ticks = niceTicks(0, yMax, 4);
+  const yScale = (v) => pad.top + innerH - (Math.max(0, v) / Math.max(0.1, yMax)) * innerH;
+
+  const grid = ticks.map((t) => {
+    const y = yScale(t);
+    return `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#333337" stroke-width="1"/>`
+      + `<text x="${pad.left - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#ababb3">${fmt(t, 1)}</text>`;
+  }).join("");
+
+  const step = innerW / rows.length;
+  const pairW = Math.max(8, Math.min(34, step * 0.72));
+  const barW = Math.max(3, (pairW - 2) / 2);
+
+  const bars = rows.map((r, i) => {
+    const cx = pad.left + i * step + step / 2;
+    const xg = Math.max(0, Number(r.xg) || 0);
+    const xga = Math.max(0, Number(r.xga) || 0);
+    const yXg = yScale(xg);
+    const yXga = yScale(xga);
+    const score = r.goals_for != null && r.goals_against != null ? ` ${r.goals_for}-${r.goals_against}` : "";
+    const tip = `GW${r.gw} ${r.label || ""}${score} · xG ${fmt(r.xg, 2)} vs xGA ${fmt(r.xga, 2)}`;
+    const showLabel = rows.length <= 16 || i % Math.ceil(rows.length / 12) === 0 || i === rows.length - 1;
+    const opp = String(r.opponent || "").slice(0, 3);
+    const lbl = showLabel
+      ? `<text x="${cx.toFixed(1)}" y="${H - 18}" text-anchor="middle" font-size="9.5" fill="#d7d7dc">G${r.gw}</text>`
+        + `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#ababb3">${esc(opp)}</text>`
+      : "";
+    return `<g><title>${esc(tip)}</title>`
+      + `<rect x="${(cx - pairW / 2).toFixed(1)}" y="${yXg.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, pad.top + innerH - yXg).toFixed(1)}" rx="2" fill="#60e5b2" fill-opacity="0.88"/>`
+      + `<rect x="${(cx - pairW / 2 + barW + 2).toFixed(1)}" y="${yXga.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, pad.top + innerH - yXga).toFixed(1)}" rx="2" fill="#ff8078" fill-opacity="0.85"/>`
+      + `</g>${lbl}`;
+  }).join("");
+
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Club past Gameweek xG versus xGA">${grid}${bars}</svg>`;
+}

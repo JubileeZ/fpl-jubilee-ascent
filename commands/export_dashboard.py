@@ -489,7 +489,9 @@ def build_dashboard_dataset(
     perf_path = processed_dir / "player_performances.parquet"
     df_fixtures_raw = pd.read_parquet(fixtures_path) if fixtures_path.exists() else pd.DataFrame()
     df_perf_raw = pd.read_parquet(perf_path) if perf_path.exists() else pd.DataFrame()
-    club_matchups = build_club_matchup_ratings(clubs_df, df_fixtures_raw, df_perf_raw, unfinished_gws)
+    club_matchups = build_club_matchup_ratings(
+        clubs_df, df_fixtures_raw, df_perf_raw, unfinished_gws, df_players=players_df
+    )
     player_clubs = (
         players_df.set_index("id")["club_id"].dropna().astype(int).to_dict()
         if "id" in players_df.columns and "club_id" in players_df.columns

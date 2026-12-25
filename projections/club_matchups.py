@@ -70,11 +70,205 @@ def summarize_club_horizon(
     }
 
 
+def _empty_attacking_share() -> dict[str, Any]:
+    return {"club_xg": 0.0, "club_xa": 0.0, "club_xgi": 0.0, "fixtures_count": 0, "players": []}
+
+
+def _int_or_none(val: Any) -> int | None:
+    if val is None or pd.isna(val):
+        return None
+    return int(round(float(val)))
+
+
+def _match_result(gf: int | None, ga: int | None) -> str | None:
+    if gf is None or ga is None:
+        return None
+    if gf > ga:
+        return "W"
+    if gf < ga:
+        return "L"
+    return "D"
+
+
+def _build_club_attacking_share(
+    perf_club_fix: pd.DataFrame,
+    current_club_player_ids: set[int] | None,
+    fixtures_count: int,
+) -> dict[str, Any]:
+    """Compute observed attacking shares against the true club total (including departed players)."""
+    if perf_club_fix.empty:
+        return _empty_attacking_share()
+    work = perf_club_fix.copy()
+    for col in ("expected_goals", "expected_assists", "goals_scored", "assists", "minutes"):
+        if col in work.columns:
+            work[col] = pd.to_numeric(work[col], errors="coerce").fillna(0.0)
+        else:
+            work[col] = 0.0
+    club_xg = float(work["expected_goals"].sum())
+    club_xa = float(work["expected_assists"].sum())
+    club_xgi = club_xg + club_xa
+
+    grouped = (
+        work.groupby("player_id", as_index=False)[
+            ["expected_goals", "expected_assists", "goals_scored", "assists", "minutes"]
+        ]
+        .sum()
+    )
+    players_out: list[dict[str, Any]] = []
+    for row in grouped.itertuples(index=False):
+        pid = int(row.player_id)
+        if current_club_player_ids is not None and pid not in current_club_player_ids:
+            continue
+        xg = float(row.expected_goals)
+        xa = float(row.expected_assists)
+        xgi = xg + xa
+        goals = int(round(float(row.goals_scored)))
+        assists = int(round(float(row.assists)))
+        mins = int(round(float(row.minutes)))
+        if xgi <= 0 and goals == 0 and assists == 0 and mins == 0:
+            continue
+        players_out.append({
+            "player_id": pid,
+            "xg": round(xg, 2),
+            "xa": round(xa, 2),
+            "xgi": round(xgi, 2),
+            "goals": goals,
+            "assists": assists,
+            "minutes": mins,
+            "xg_share": round(100.0 * xg / club_xg, 1) if club_xg > 0 else 0.0,
+            "xa_share": round(100.0 * xa / club_xa, 1) if club_xa > 0 else 0.0,
+            "xgi_share": round(100.0 * xgi / club_xgi, 1) if club_xgi > 0 else 0.0,
+        })
+    players_out.sort(key=lambda r: (r["xgi"], r["xg"], r["minutes"]), reverse=True)
+    return {
+        "club_xg": round(club_xg, 2),
+        "club_xa": round(club_xa, 2),
+        "club_xgi": round(club_xgi, 2),
+        "fixtures_count": fixtures_count,
+        "players": players_out,
+    }
+
+
+def _finished_fixture_mask(df_fixtures: pd.DataFrame) -> pd.Series:
+    fin_mask = (
+        df_fixtures["finished"].fillna(False).astype(bool)
+        if "finished" in df_fixtures.columns
+        else pd.Series(False, index=df_fixtures.index)
+    )
+    if "finished_provisional" in df_fixtures.columns:
+        fin_mask = fin_mask | df_fixtures["finished_provisional"].fillna(False).astype(bool)
+    return fin_mask
+
+
+def _build_past_fixtures_and_shares(
+    club_short: dict[int, str],
+    df_fixtures: pd.DataFrame,
+    hist: pd.DataFrame,
+    club_xg: pd.DataFrame,
+    df_players: pd.DataFrame | None,
+) -> tuple[dict[int, list[dict[str, Any]]], dict[int, dict[str, dict[str, Any]]]]:
+    club_ids = list(club_short)
+    past_by_club: dict[int, list[dict[str, Any]]] = {cid: [] for cid in club_ids}
+    shares_by_club: dict[int, dict[str, dict[str, Any]]] = {
+        cid: {"season": _empty_attacking_share(), "last_6": _empty_attacking_share()}
+        for cid in club_ids
+    }
+    if df_fixtures.empty or hist.empty:
+        return past_by_club, shares_by_club
+
+    fin_fix = df_fixtures.loc[_finished_fixture_mask(df_fixtures)].copy()
+    if fin_fix.empty:
+        return past_by_club, shares_by_club
+    sort_cols = [c for c in ("gameweek_id", "kickoff_time", "id") if c in fin_fix.columns]
+    if sort_cols:
+        fin_fix = fin_fix.sort_values(sort_cols, kind="mergesort")
+
+    xg_lookup: dict[tuple[int, int], tuple[float, float]] = {}
+    if not club_xg.empty:
+        for r in club_xg.itertuples(index=False):
+            xg_lookup[(int(r.fixture_id), int(r.club_id))] = (
+                float(r.expected_goals),
+                float(r.expected_goals_conceded),
+            )
+
+    current_club_players: dict[int, set[int]] | None = None
+    if df_players is not None and not df_players.empty and {"id", "club_id"}.issubset(df_players.columns):
+        current_club_players = {cid: set() for cid in club_ids}
+        for r in df_players[["id", "club_id"]].dropna().itertuples(index=False):
+            cid = int(r.club_id)
+            if cid in current_club_players:
+                current_club_players[cid].add(int(r.id))
+
+    for _, row in fin_fix.iterrows():
+        fid = int(row["id"])
+        gw = int(row["gameweek_id"]) if pd.notna(row.get("gameweek_id")) else 0
+        h_id = int(row["home_club_id"])
+        a_id = int(row["away_club_id"])
+        h_score = _int_or_none(row.get("team_h_score"))
+        a_score = _int_or_none(row.get("team_a_score"))
+        if h_id in past_by_club:
+            hx = xg_lookup.get((fid, h_id))
+            xg, xga = (hx[0], hx[1]) if hx else (None, None)
+            past_by_club[h_id].append({
+                "gw": gw,
+                "fixture_id": fid,
+                "opponent": club_short.get(a_id, "UNK"),
+                "opponent_id": a_id,
+                "is_home": True,
+                "label": f"{club_short.get(a_id, 'UNK')} (H)",
+                "goals_for": h_score,
+                "goals_against": a_score,
+                "result": _match_result(h_score, a_score),
+                "xg": _round2(xg),
+                "xga": _round2(xga),
+                "net_xgd": _round2(xg - xga) if (xg is not None and xga is not None) else None,
+            })
+        if a_id in past_by_club:
+            ax = xg_lookup.get((fid, a_id))
+            xg, xga = (ax[0], ax[1]) if ax else (None, None)
+            past_by_club[a_id].append({
+                "gw": gw,
+                "fixture_id": fid,
+                "opponent": club_short.get(h_id, "UNK"),
+                "opponent_id": h_id,
+                "is_home": False,
+                "label": f"{club_short.get(h_id, 'UNK')} (A)",
+                "goals_for": a_score,
+                "goals_against": h_score,
+                "result": _match_result(a_score, h_score),
+                "xg": _round2(xg),
+                "xga": _round2(xga),
+                "net_xgd": _round2(xg - xga) if (xg is not None and xga is not None) else None,
+            })
+
+    hist_by_club = {int(cid): g for cid, g in hist.groupby("club_id")}
+    for cid in club_ids:
+        club_hist = hist_by_club.get(cid, pd.DataFrame())
+        if club_hist.empty:
+            continue
+        present_fids = set(pd.to_numeric(club_hist["fixture_id"], errors="coerce").dropna().astype(int).tolist())
+        all_fids = [int(f["fixture_id"]) for f in past_by_club[cid] if int(f["fixture_id"]) in present_fids]
+        last6_fids = set(all_fids[-6:])
+        roster = current_club_players.get(cid) if current_club_players is not None else None
+        shares_by_club[cid]["season"] = _build_club_attacking_share(
+            club_hist[club_hist["fixture_id"].isin(set(all_fids))],
+            roster,
+            len(all_fids),
+        )
+        shares_by_club[cid]["last_6"] = _build_club_attacking_share(
+            club_hist[club_hist["fixture_id"].isin(last6_fids)],
+            roster,
+            len(last6_fids),
+        )
+    return past_by_club, shares_by_club
+
+
 def build_club_matchup_ratings(
     df_clubs: pd.DataFrame,
     df_fixtures: pd.DataFrame,
     df_perf: pd.DataFrame,
     unfinished_gws: list[int],
+    df_players: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Build per-club venue-blended xG/xGA baselines and head-to-head fixture Matchup Ratings."""
     gw_list = [int(gw) for gw in unfinished_gws]
@@ -89,16 +283,12 @@ def build_club_matchup_ratings(
     league_xg = 0.0
     league_xgc = 0.0
     by_club: dict[int, pd.DataFrame] = {}
+    hist_fin = pd.DataFrame()
+    club_xg_df = pd.DataFrame()
 
     required_perf = {"expected_goals", "expected_goals_conceded", "gameweek_id", "fixture_id"}
     if not df_fixtures.empty and not df_perf.empty and required_perf.issubset(df_perf.columns):
-        fin_mask = (
-            df_fixtures["finished"].fillna(False).astype(bool)
-            if "finished" in df_fixtures.columns
-            else pd.Series(False, index=df_fixtures.index)
-        )
-        if "finished_provisional" in df_fixtures.columns:
-            fin_mask = fin_mask | df_fixtures["finished_provisional"].fillna(False).astype(bool)
+        fin_mask = _finished_fixture_mask(df_fixtures)
         fin_ids = set(df_fixtures.loc[fin_mask, "id"].dropna().astype(int).tolist())
         if fin_ids:
             perf_fin = df_perf[pd.to_numeric(df_perf["fixture_id"], errors="coerce").isin(fin_ids)]
@@ -106,7 +296,9 @@ def build_club_matchup_ratings(
             if "club_id" in hist.columns and hist["club_id"].notna().any():
                 hist = hist.dropna(subset=["club_id"]).copy()
                 hist["club_id"] = hist["club_id"].astype(int)
+                hist_fin = hist
                 club_xg = _club_fixture_xg(hist)
+                club_xg_df = club_xg
                 if not club_xg.empty:
                     l_xg = float(club_xg["expected_goals"].mean())
                     l_xgc = float(club_xg["expected_goals_conceded"].mean())
@@ -115,6 +307,14 @@ def build_club_matchup_ratings(
                         league_xg = l_xg
                         league_xgc = l_xgc
                         by_club = {int(cid): g for cid, g in club_xg.groupby("club_id")}
+
+    past_by_club, shares_by_club = _build_past_fixtures_and_shares(
+        club_short,
+        df_fixtures,
+        hist_fin,
+        club_xg_df,
+        df_players,
+    )
 
     rates: dict[int, dict[str, float | None]] = {}
     for cid in club_short:
@@ -258,6 +458,10 @@ def build_club_matchup_ratings(
                 "away_xga": _round2(r["away_xga"]),
                 "weeks": weeks_out,
                 "summary": summarize_club_horizon(weeks_out, gw_list, has_xg_history),
+                "past_fixtures": past_by_club.get(cid, []),
+                "attacking_share": shares_by_club.get(
+                    cid, {"season": _empty_attacking_share(), "last_6": _empty_attacking_share()}
+                ),
             }
         )
 
