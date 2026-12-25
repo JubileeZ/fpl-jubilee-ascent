@@ -1,6 +1,6 @@
 const minutesPerHour = 60;
 const minutesPerDay = 24 * minutesPerHour;
-const expectedRefreshMinutes = 12 * minutesPerHour;
+const expectedRefreshMinutes = 24 * minutesPerHour;
 
 export function snapshotAge(generatedAt, now = Date.now()) {
   const generated = Date.parse(generatedAt);

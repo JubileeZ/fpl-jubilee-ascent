@@ -67,8 +67,20 @@ async function get(url, options) {
   return result.headers.get("Content-Type")?.includes("application/json") ? result.json() : result.text();
 }
 
-const getPrefs = () => get("/api/preferences");
-const savePrefs = (change) => get("/api/preferences", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change) });
+const MAX_COMPARE = 4;
+const shortFixture = (cell) => String(cell?.fixture_label || "—").split(" [")[0];
+const COMPONENT_TO_RAW = {
+  xpAppearance: "xp_minutes", xpGoals: "xp_goals", xpAssists: "xp_assists",
+  xpCs: "xp_clean_sheet", xpConceded: "xp_conceded", xpDefcon: "xp_defcon",
+  xpSaves: "xp_saves", xpBonus: "xp_bonus",
+};
+const uiState = {
+  horizonIndex: 0,
+  selectedIds: [],
+  explorerTab: "overview",
+  dreamMode: "pitch",
+  fdrSort: { key: "avg", dir: 1 },
+};
 
 function message(target, error) {
   target.classList.toggle("error", Boolean(error));
@@ -495,30 +507,284 @@ function fixturePills(player, weeks, count = 4) {
   }).join("");
 }
 
-async function explorer(root) {
-  const [snapshot, prefs] = await Promise.all([request("/projections.json"), getPrefs()]);
-  const data = await snapshot.json();
-  const published = snapshot.headers.get("Last-Modified");
-  const { players, meta } = data;
-  let watchlist = prefs.watchlist;
-  let sort = "xp";
-  let direction = -1;
-  let tab = "pool";
-  let preset = "overview";
-  let watchMode = "schedule";
-  let scatterY = "perGameweek";
-  let scatterMode = "total";
-  let scatterCustom = [...SCATTER_GROUPS.total];
-  let selectedPlayer = null;
-  let dreamMode = "pitch";
-  let page = 0;
-  const size = 30;
-  const allWeeks = meta.unfinished_gameweeks;
+function snapshotHorizons(data) {
+  const { meta } = data;
+  const allWeeks = meta.unfinished_gameweeks ?? [];
   const singleWeeks = allWeeks.slice(0, 10).map((week) => [week, week]);
   const firstSavedWeek = singleWeeks[0]?.[0];
   const lastSavedWeek = singleWeeks.slice(1).findLast(([week]) => data.dream_teams?.[`${firstSavedWeek}-${week}`])?.[0];
-  const horizons = meta.dream_team_horizons ??
+  return meta.dream_team_horizons ??
     (lastSavedWeek === undefined ? singleWeeks : [[firstSavedWeek, lastSavedWeek], ...singleWeeks]);
+}
+
+function horizonWeeks(allWeeks, horizons, index) {
+  const window = horizons[index] ?? horizons[0];
+  return window ? allWeeks.filter((week) => week >= window[0] && week <= window[1]) : allWeeks.slice(0, 10);
+}
+
+function compareValues(rows, key, dir, getter = null) {
+  return [...rows].sort((a, b) => {
+    const va = getter ? getter(a) : a[key];
+    const vb = getter ? getter(b) : b[key];
+    if (va == null || vb == null) return Number(va == null) - Number(vb == null);
+    if (typeof va === "string" || typeof vb === "string") return dir * String(va).localeCompare(String(vb));
+    if (!Number.isFinite(va) || !Number.isFinite(vb)) return Number(!Number.isFinite(va)) - Number(!Number.isFinite(vb));
+    return dir * (va - vb);
+  });
+}
+
+function toggleComparePlayer(id) {
+  const idx = uiState.selectedIds.indexOf(id);
+  if (idx >= 0) {
+    uiState.selectedIds.splice(idx, 1);
+  } else {
+    if (uiState.selectedIds.length >= MAX_COMPARE) uiState.selectedIds.shift();
+    uiState.selectedIds.push(id);
+  }
+}
+
+function addComparePlayer(id) {
+  if (!uiState.selectedIds.includes(id)) {
+    if (uiState.selectedIds.length >= MAX_COMPARE) uiState.selectedIds.shift();
+    uiState.selectedIds.push(id);
+  }
+}
+
+function mountSnapshotAge(root, meta) {
+  const ageNote = el("#snapshot-age", root);
+  if (!ageNote) return;
+  function showAge() {
+    const { label, overdue } = snapshotAge(meta.projection_generated_at);
+    ageNote.classList.toggle("error", overdue);
+    ageNote.textContent = overdue ? `Refresh overdue · ${label}. Reload to check for new projections.` : label;
+  }
+  showAge();
+  const ageTimer = window.setInterval(() => {
+    if (root.isConnected) showAge();
+    else window.clearInterval(ageTimer);
+  }, 60_000);
+}
+
+async function dreamTeam(root) {
+  const snapshot = await request("/projections.json");
+  const data = await snapshot.json();
+  const { players, meta } = data;
+  const allWeeks = meta.unfinished_gameweeks ?? [];
+  const horizons = snapshotHorizons(data);
+  if (uiState.horizonIndex >= horizons.length) uiState.horizonIndex = 0;
+  const lookup = new Map(players.map((p) => [p.id, p]));
+
+  root.innerHTML = `<h1>Dream Team</h1>
+    <p class="muted">One legal 15 for the selected Planning Horizon · £100m budget · Champion ${escape(meta.default_model)}</p>
+    <p class="notice" id="snapshot-age"></p>
+    <section class="card">
+      <div class="title-row">
+        <label style="display:flex;align-items:center;gap:8px">Planning Horizon
+          <select id="dt-horizon" ${horizons.length ? "" : "disabled"}>${
+            horizons.map(([start, end], index) => option(index, start === end
+              ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`, index === uiState.horizonIndex)).join("")
+            || option("", "Waiting for refresh")
+          }</select>
+        </label>
+        <div class="seg" role="group" aria-label="Dream Team view">
+          <button type="button" data-dmode="pitch" aria-pressed="${uiState.dreamMode === "pitch"}">Pitch View</button>
+          <button type="button" data-dmode="table" aria-pressed="${uiState.dreamMode === "table"}">Table View</button>
+        </div>
+      </div>
+      <p id="dream-status" role="status" class="notice"></p>
+      <div id="dream-result"></div>
+    </section>`;
+
+  mountSnapshotAge(root, meta);
+  const statusEl = el("#dream-status", root);
+  const resultEl = el("#dream-result", root);
+
+  function draw() {
+    const selected = horizonWeeks(allWeeks, horizons, uiState.horizonIndex);
+    const firstWeek = selected[0];
+    const lastWeek = selected.at(-1);
+    const result = data.dream_teams?.[`${firstWeek}-${lastWeek}`];
+    resultEl.replaceChildren();
+    if (!result) {
+      statusEl.textContent = selected.length
+        ? "Dream Teams will appear after the first complete refresh."
+        : "No unfinished Gameweeks in this snapshot.";
+      return;
+    }
+    const squad = result.player_ids.map((id) => lookup.get(id)).filter(Boolean);
+    const xi = pickStartingXI(squad, selected, result);
+    const spentPct = Math.min(100, (xi.totalCost / 100) * 100);
+    const summary = `<div class="tiles">
+      ${tile("Formation", escape(xi.formation), `${xi.starters.length} XI + ${xi.bench.length} Bench`)}
+      ${tile(`GW${firstWeek} XI xP (w/ C)`, number(xi.gw1XiXp, 1), "Starting XI + Captain bonus")}
+      ${tile("Horizon Squad xP", number(result.total_xp ?? xi.horizonSquadXp, 1), `GW ${firstWeek}–${lastWeek}`)}
+      <div class="tile"><small>Budget Spent</small><b>£${number(xi.totalCost, 1)}m</b><span class="sub">£${number(result.leftover ?? Math.max(0, 100 - xi.totalCost), 1)}m ITB</span><div class="budget-bar"><span style="width:${spentPct.toFixed(0)}%"></span></div></div>
+    </div>`;
+
+    if (uiState.dreamMode === "pitch") {
+      const card = (p, slot = null) => {
+        const isC = p.id === xi.captainId;
+        const isV = p.id === xi.viceId;
+        const badge = isC ? `<span class="cap-badge" title="Captain">C</span>` : isV ? `<span class="cap-badge vc" title="Vice-Captain">V</span>` : "";
+        return `<button type="button" class="pitch-card pos-border-${escape(p.pos)}" data-player="${p.id}" aria-label="${escape(`${position[p.pos] || p.pos} ${p.name}, ${p.team}, £${number(p.price, 1)}m, ${number(totals(p, selected).xp, 1)} xP`)}">
+          <span class="pc-top">
+            ${slot ? `<span class="pc-slot">${escape(slot)}</span>` : ""}
+            <span class="pc-pos pos-${escape(p.pos)}">${escape(position[p.pos] || p.pos)}</span>
+            ${badge}
+          </span>
+          <span class="pc-name">${escape(p.name)}</span>
+          <span class="pc-meta">${escape(p.team)} · £${number(p.price, 1)}m</span>
+          <span class="pc-xp">${number(totals(p, selected).xp, 1)} xP</span>
+        </button>`;
+      };
+      const rowLabels = { G: "Goalkeeper", D: "Defenders", M: "Midfielders", F: "Forwards" };
+      const rows = ["G", "D", "M", "F"].map((pos) => {
+        const line = xi.starters.filter((p) => p.pos === pos);
+        return `<div class="pitch-row-label">${rowLabels[pos]}</div><div class="pitch-row">${line.map((p) => card(p)).join("")}</div>`;
+      }).join("");
+      const benchSlots = ["GKP", "1", "2", "3"];
+      resultEl.innerHTML = `${summary}<div class="pitch">${rows}</div>
+        <div class="bench-tray"><small class="bench-label">Bench (Auto-sub order)</small><div class="pitch-row">${xi.bench.map((p, i) => card(p, benchSlots[i] || String(i + 1))).join("")}</div></div>`;
+    } else {
+      const ordered = [...xi.starters, ...xi.bench];
+      resultEl.innerHTML = `${summary}${table(["Role", "Player", "Pos", "Club", "Price", "Horizon xP"], ordered.map((p) => {
+        const benchIdx = xi.bench.indexOf(p);
+        const role = p.id === xi.captainId ? "C" : p.id === xi.viceId ? "VC" : benchIdx >= 0 ? (benchIdx === 0 ? "Bench GKP" : `Bench ${benchIdx}`) : "XI";
+        return [role, `<button type="button" class="link" data-player="${p.id}">${escape(p.name)}</button>`, posPill(p.pos), escape(p.team), `£${number(p.price, 1)}m`, number(totals(p, selected).xp, 2)];
+      }))}`;
+    }
+    statusEl.textContent = `GW ${firstWeek}–${lastWeek}${result.leftover != null ? ` · £${number(result.leftover, 1)}m remaining` : ""}`;
+  }
+
+  el("#dt-horizon", root).addEventListener("change", (event) => {
+    uiState.horizonIndex = Number(event.target.value);
+    draw();
+  });
+  root.querySelectorAll("[data-dmode]").forEach((btn) => btn.addEventListener("click", () => {
+    uiState.dreamMode = btn.dataset.dmode;
+    root.querySelectorAll("[data-dmode]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    draw();
+  }));
+  resultEl.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-player]");
+    if (!target) return;
+    addComparePlayer(Number(target.dataset.player));
+    uiState.explorerTab = "details";
+    location.hash = "#explorer";
+  });
+  draw();
+}
+
+async function clubFixture(root) {
+  const snapshot = await request("/projections.json");
+  const data = await snapshot.json();
+  const { players, meta } = data;
+  const weeks = meta.unfinished_gameweeks ?? [];
+  const clubMap = new Map();
+  for (const p of players) {
+    if (!p.team) continue;
+    let entry = clubMap.get(p.team);
+    if (!entry) {
+      entry = { club: p.team, clubFull: p.team_full || p.team, gws: {}, avg: null };
+      clubMap.set(p.team, entry);
+    }
+    for (const gw of weeks) {
+      if (entry.gws[gw]?.diff != null && entry.gws[gw]?.opp !== "—") continue;
+      const cell = p.weeks?.[gw];
+      if (!cell) continue;
+      const opp = shortFixture(cell);
+      const diff = Number.isFinite(cell?.difficulty) ? Number(cell.difficulty) : null;
+      if (!entry.gws[gw] || (entry.gws[gw].diff == null && diff !== null) || (entry.gws[gw].opp === "—" && opp !== "—")) {
+        entry.gws[gw] = { opp, diff };
+      }
+    }
+  }
+  for (const entry of clubMap.values()) {
+    const diffs = weeks.map((gw) => entry.gws[gw]?.diff).filter(Number.isFinite);
+    entry.avg = diffs.length ? diffs.reduce((acc, value) => acc + value, 0) / diffs.length : null;
+  }
+  const clubRows = [...clubMap.values()];
+
+  root.innerHTML = `<h1>Club &amp; Fixture</h1>
+    <p class="muted">Modified FDR matrix across the snapshot Planning Horizon (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</p>
+    <p class="notice" id="snapshot-age"></p>
+    <section class="card">
+      <div class="title-row">
+        <div>
+          <h2 style="margin-bottom:2px">Modified FDR Matrix</h2>
+          <p class="muted" style="margin:0;font-size:.82rem">Official difficulty shifted −0.25 at home or +0.25 away, averaged across Double Gameweeks. Lower FDR = easier run.</p>
+        </div>
+        <div class="legend-row" style="margin:0">
+          <span class="fdr-pill fdr-easy">Easy ≤ 2.25</span>
+          <span class="fdr-pill fdr-mid">Mid 2.25–3.5</span>
+          <span class="fdr-pill fdr-hard">Hard &gt; 3.5</span>
+        </div>
+      </div>
+      <div id="fdr-matrix-wrap"></div>
+    </section>`;
+
+  mountSnapshotAge(root, meta);
+  const wrap = el("#fdr-matrix-wrap", root);
+
+  function draw() {
+    const { key, dir } = uiState.fdrSort;
+    const sorted = compareValues(clubRows, key, dir, (r) => {
+      if (key === "club") return r.clubFull;
+      if (key === "avg") return r.avg;
+      if (key.startsWith("gw:")) return r.gws[Number(key.slice(3))]?.diff;
+      return r.avg;
+    });
+    const icon = (k) => key === k ? (dir < 0 ? " ↓" : " ↑") : "";
+    const thBtn = (k, label, cls = "") => `<th scope="col" class="${cls}${key === k ? " sorted-col" : ""}"><button type="button" class="sort-btn${key === k ? " is-sorted" : ""}" data-fsort="${k}">${escape(label)}${icon(k)}</button></th>`;
+    const body = sorted.map((r) => {
+      const avgTier = fdrTier(r.avg);
+      const cells = weeks.map((gw) => {
+        const g = r.gws[gw];
+        const tier = fdrTier(g?.diff);
+        return `<td class="fdr-cell"><span class="fdr-chip ${tier.cls}"><span>${escape(g?.opp || "—")}</span><small>FDR ${tier.label}</small></span></td>`;
+      }).join("");
+      return `<tr>
+        <td class="sticky-col"><strong>${escape(r.clubFull)}</strong><br><small class="muted">${escape(r.club)}</small></td>
+        <td style="text-align:center"><span class="fdr-pill ${avgTier.cls}">${number(r.avg, 2)}</span></td>
+        ${cells}
+      </tr>`;
+    }).join("");
+    wrap.innerHTML = `<div class="table-wrap matrix-wrap fdr-matrix" tabindex="0"><table>
+      <thead><tr>${thBtn("club", "Club", "sticky-col")}${thBtn("avg", "Avg FDR")}${weeks.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>`;
+  }
+
+  wrap.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-fsort]");
+    if (!btn) return;
+    const next = btn.dataset.fsort;
+    uiState.fdrSort = uiState.fdrSort.key === next ? { key: next, dir: -uiState.fdrSort.dir } : { key: next, dir: 1 };
+    draw();
+  });
+  draw();
+}
+
+async function explorer(root) {
+  const snapshot = await request("/projections.json");
+  const data = await snapshot.json();
+  const { players, meta } = data;
+  let sort = "perGameweek";
+  let direction = -1;
+  let preset = "summary";
+  let matrixSort = { key: "horizon", dir: -1 };
+  let matrixPage = 0;
+  let scatterY = "perGameweek";
+  let scatterMode = "total";
+  let scatterCustom = [...SCATTER_GROUPS.total];
+  let page = 0;
+  let pickerQuery = "";
+  let pickerOpen = false;
+  const size = 30;
+  const matrixPageSize = 25;
+  const allWeeks = meta.unfinished_gameweeks ?? [];
+  const horizons = snapshotHorizons(data);
+  if (uiState.horizonIndex >= horizons.length) uiState.horizonIndex = 0;
   const clubs = [...new Set(players.map((p) => p.team).filter(Boolean))].sort();
   const clubNames = new Map(players.map((player) => [player.team_id, player.team]));
   const lookup = new Map(players.map((p) => [p.id, p]));
@@ -526,9 +792,8 @@ async function explorer(root) {
   root.innerHTML = `<h1>Player Explorer</h1>
     <p class="muted">Champion ${escape(meta.default_model)} · Projections generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · FPL deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""}</p>
     <p class="notice" id="snapshot-age"></p>
-    <section class="card">
+    <section class="card control-card">
       <div class="row">
-        <label>Search<input id="search" type="search" placeholder="Player or club"></label>
         <label>Position<select id="position"><option value="">All positions</option>${Object.entries(position).map(([key, label]) => option(key, label)).join("")}</select></label>
         <label>Club<select id="club"><option value="">All clubs</option>${clubs.map((c) => option(c, c)).join("")}</select></label>
         <label>Max £m<input id="max-price" type="number" min="3.5" max="20" step="0.5" placeholder="Any"></label>
@@ -536,29 +801,46 @@ async function explorer(root) {
         <label class="check"><input id="hide-unavail" type="checkbox">Hide unavailable</label>
         <label>Planning Horizon<select id="horizon" ${horizons.length ? "" : "disabled"}>${
           horizons.map(([start, end], index) => option(index, start === end
-            ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`)).join("")
+            ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`, index === uiState.horizonIndex)).join("")
           || option("", "Waiting for refresh")
         }</select></label>
       </div>
-    </section>
-    <section class="card" id="scatter-card">
-      <div class="title-row scatter-head">
-        <h2>Value &amp; Differential Landscape</h2>
-        <div class="scatter-header-controls">
-          <div class="seg" role="group" aria-label="Y-axis metric">
+      <div class="metric-bar">
+        <div class="metric-bar-left">
+          <span class="metric-label">Shared metric</span>
+          <div class="seg" role="group" aria-label="Shared metric preset">
             <button type="button" data-smetric="total" aria-pressed="true">Total xP</button>
             <button type="button" data-smetric="attack" aria-pressed="false">Attacking</button>
             <button type="button" data-smetric="defence" aria-pressed="false">Defensive</button>
             <button type="button" data-smetric="custom" aria-pressed="false">Custom</button>
           </div>
-          <div class="seg" role="group" aria-label="Y axis scale">
+          <div class="seg" role="group" aria-label="Metric scale">
             <button type="button" data-sy="perGameweek" aria-pressed="true">/ GW</button>
             <button type="button" data-sy="rate" aria-pressed="false">/ 90</button>
           </div>
         </div>
+        <div id="scatter-custom-panel" class="comp-chips" role="group" aria-label="Custom scoring components" style="margin:0;width:100%" hidden>
+          ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
+        </div>
       </div>
-      <div id="scatter-custom-panel" class="comp-chips" role="group" aria-label="Custom scoring components" hidden>
-        ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
+      <div class="multi-picker">
+        <div class="multi-picker-head">
+          <span class="metric-label" id="picker-label">Find &amp; select players (0/${MAX_COMPARE})</span>
+          <div class="picker-search-wrap">
+            <input type="search" id="picker-search" placeholder="Search player or club to highlight / compare…" autocomplete="off">
+            <div class="picker-dropdown" id="picker-dropdown" hidden></div>
+          </div>
+          <button type="button" class="chip-clear" id="picker-clear" hidden>Clear all</button>
+        </div>
+        <div class="chip-list" id="picker-chips"></div>
+      </div>
+    </section>
+    <section class="card" id="scatter-card">
+      <div class="title-row scatter-head">
+        <div>
+          <h2>Value &amp; Differential Landscape</h2>
+          <p class="muted" style="margin:0;font-size:.82rem">Y-axis synced to shared metric: <strong id="scatter-metric-note">Total xP / GW</strong></p>
+        </div>
       </div>
       <div class="scatter-viewbar">
         <div class="seg scatter-presets" role="group" aria-label="Camera presets">
@@ -589,13 +871,9 @@ async function explorer(root) {
         </div>
         <div class="scatter-matches" data-scatter-matches hidden></div>
       </div>
-      <div class="scatter-dock">
-        <label class="scatter-picker-label">
-          <span>Find a plotted player</span>
-          <select data-scatter-picker></select>
-        </label>
+      <div class="scatter-dock" style="align-items:center">
         <p class="scatter-preview" data-scatter-preview></p>
-        <button type="button" class="primary" data-scatter-details disabled>View Player Details</button>
+        <button type="button" class="primary" data-scatter-details disabled>Details &amp; Compare</button>
       </div>
       <div class="scatter-footer">
         <div class="row-center">
@@ -611,175 +889,185 @@ async function explorer(root) {
         <span class="legend-item"><i class="legend-dot" style="background:#ff8078"></i>FWD</span>
         <span class="legend-item"><i class="legend-ring legend-ring-xi"></i>Dream Team XI</span>
         <span class="legend-item"><i class="legend-ring legend-ring-bench"></i>Dream Team bench</span>
-        <span class="legend-item"><i class="legend-ring legend-ring-watch"></i>Watchlist</span>
+        <span class="legend-item"><i class="legend-ring legend-ring-selected"></i>Selected / Compare</span>
         <span class="legend-item">Dot area = projected minutes / GW (up to 90)</span>
       </div>
     </section>
-    <section class="card">
-      <div class="title-row">
-        <h2 id="list-title">Player projections</h2>
-        <div class="row-center">
-          <div class="seg" role="group" aria-label="Table view" id="preset-seg">
-            <button type="button" data-preset="overview" class="active">Overview</button>
-            <button type="button" data-preset="reality">Reality Check</button>
-            <button type="button" data-preset="attack">Attacking</button>
-            <button type="button" data-preset="defence">Defensive</button>
-            <button type="button" data-preset="components">All Components</button>
-            <button type="button" data-preset="underlyingAttack">Underlying Attack</button>
-            <button type="button" data-preset="underlyingDefence">Underlying Defence</button>
-          </div>
-          <div class="seg" role="group" aria-label="Watchlist display" id="watch-seg" hidden>
-            <button type="button" data-wmode="schedule" class="active">Schedule Heatmap</button>
-            <button type="button" data-wmode="summary">Summary</button>
-          </div>
-          <button id="pool" aria-pressed="true">Player pool</button>
-          <button id="watchlist" aria-pressed="false">Watchlist</button>
+    <section class="card" id="workspace-card">
+      <div class="title-row" style="margin-bottom:14px">
+        <div class="workspace-tabs" role="group" aria-label="Explorer workspace view">
+          <button type="button" data-wtab="overview" aria-pressed="true">Overview</button>
+          <button type="button" data-wtab="by-gw" aria-pressed="false">By Gameweek</button>
+          <button type="button" data-wtab="details" aria-pressed="false">Details &amp; Compare (0)</button>
+        </div>
+        <div class="seg" role="group" aria-label="Table columns" id="preset-seg">
+          <button type="button" data-preset="summary" class="active">Summary</button>
+          <button type="button" data-preset="reality">Reality Check</button>
+          <button type="button" data-preset="attack">Attacking</button>
+          <button type="button" data-preset="defence">Defensive</button>
+          <button type="button" data-preset="components">All Components</button>
+          <button type="button" data-preset="underlyingAttack">Underlying Attack</button>
+          <button type="button" data-preset="underlyingDefence">Underlying Defence</button>
         </div>
       </div>
-      <p id="watch-status" role="status" class="notice"></p>
-      <div id="player-list"></div>
-      <div id="paging" class="row"></div>
-    </section>
-    <section class="card">
-      <div class="title-row">
-        <div><h2>Dream Team</h2><p class="muted" style="margin:0">One legal 15 for the selected Planning Horizon · £100m budget</p></div>
-        <div class="seg" role="group" aria-label="Dream Team view">
-          <button type="button" data-dmode="pitch" class="active">Pitch View</button>
-          <button type="button" data-dmode="table">Table View</button>
-        </div>
-      </div>
-      <p id="dream-status" role="status" class="notice"></p>
-      <div id="dream-result"></div>
-    </section>
-    <details class="card"><summary>Projection snapshot</summary>
-      ${published ? `<p>Published to Site ${escape(stamp(published))}.</p>` : "<p>Bundled snapshot.</p>"}
-      <p>FPL inputs updated ${escape(stamp(meta.inputs_updated_at))}.</p>
-    </details>
-    <dialog id="player-dialog"></dialog>`;
+      <div id="workspace-body"></div>
+      <div id="paging" class="paging-bar"></div>
+    </section>`;
 
-  const ageNote = el("#snapshot-age", root);
-  function showSnapshotAge() {
-    const { label, overdue } = snapshotAge(meta.projection_generated_at);
-    ageNote.classList.toggle("error", overdue);
-    ageNote.textContent = overdue ? `Refresh overdue · ${label}. Reload to check for new projections.` : label;
-  }
-  showSnapshotAge();
-  if (root.isConnected) {
-    const ageTimer = window.setInterval(() => {
-      if (root.isConnected) showSnapshotAge();
-      else window.clearInterval(ageTimer);
-    }, 60_000);
-  }
-
+  mountSnapshotAge(root, meta);
   const horizon = el("#horizon", root);
-  const watchStatus = el("#watch-status", root);
-  const list = el("#player-list", root);
+  const workspaceBody = el("#workspace-body", root);
   const paging = el("#paging", root);
-  const dialog = el("#player-dialog", root);
-  const dreamStatus = el("#dream-status", root);
-  const dreamResult = el("#dream-result", root);
-  let dreamPlayers = new Set();
-  let dreamRoles = new Map();
+  const presetSeg = el("#preset-seg", root);
+  const pickerInput = el("#picker-search", root);
+  const pickerDropdown = el("#picker-dropdown", root);
+  const pickerChips = el("#picker-chips", root);
+  const pickerLabel = el("#picker-label", root);
+  const pickerClear = el("#picker-clear", root);
+  const scatterMetricNote = el("#scatter-metric-note", root);
+  const customPanel = el("#scatter-custom-panel", root);
+
+  const weeks = () => horizonWeeks(allWeeks, horizons, Number(horizon.value));
+  const activeScatterKeys = () => scatterMode === "custom" ? scatterCustom : SCATTER_GROUPS[scatterMode];
+  const metricLabel = () => scatterMetricLabel(activeScatterKeys(), scatterY);
+
+  function dreamSets(selected) {
+    const first = selected[0];
+    const last = selected.at(-1);
+    const result = data.dream_teams?.[`${first}-${last}`];
+    const playersSet = new Set(result?.player_ids ?? []);
+    const roles = new Map();
+    if (result) {
+      const squad = result.player_ids.map((id) => lookup.get(id)).filter(Boolean);
+      const xi = pickStartingXI(squad, selected, result);
+      for (const p of xi.starters) roles.set(p.id, "XI");
+      for (const p of xi.bench) roles.set(p.id, "Bench");
+    }
+    return { playersSet, roles };
+  }
+
+  function cellMetricValue(cell, keys) {
+    if (!cell || !keys.length) return null;
+    let sum = 0;
+    for (const k of keys) {
+      const v = cell[COMPONENT_TO_RAW[k]];
+      if (!Number.isFinite(v)) return null;
+      sum += v;
+    }
+    if (scatterY === "rate") {
+      return Number.isFinite(cell.xmins) && cell.xmins > 0 ? sum / (cell.xmins / 90) : null;
+    }
+    return sum;
+  }
+
+  function windowMetricValue(player, selected, keys) {
+    const cells = selected.map((w) => player.weeks?.[w]);
+    if (!cells.length || !keys.length) return null;
+    if (scatterY === "rate") {
+      if (!cells.every((c) => c && Number.isFinite(c.xmins))) return null;
+      const totalMins = cells.reduce((acc, c) => acc + c.xmins, 0);
+      if (totalMins <= 0) return null;
+      let total = 0;
+      for (const c of cells) {
+        for (const k of keys) {
+          const v = c[COMPONENT_TO_RAW[k]];
+          if (!Number.isFinite(v)) return null;
+          total += v;
+        }
+      }
+      return total / (totalMins / 90);
+    }
+    const vals = cells.map((c) => cellMetricValue(c, keys));
+    return vals.every(Number.isFinite) ? vals.reduce((acc, v) => acc + v, 0) : null;
+  }
+
+  function playerComponentEntries(p, selected) {
+    return Object.entries(components).map(([key, label]) => {
+      const values = selected.map((week) => p.weeks[week]?.[key]);
+      return { key, label, value: values.length && values.every(Number.isFinite) ? values.reduce((a, b) => a + b, 0) : null };
+    });
+  }
+
   const scatter = mountExplorerScatter(el("#scatter-card", root), {
     onSelect(id) {
-      selectedPlayer = id;
-      const index = filteredRows(weeks()).findIndex((player) => player.id === id);
-      if (index >= 0) page = Math.floor(index / size);
-      draw(false);
+      if (id == null) return;
+      toggleComparePlayer(id);
+      draw();
     },
-    onDetails: showPlayer,
+    onDetails(id) {
+      if (id != null) addComparePlayer(id);
+      uiState.explorerTab = "details";
+      draw(false);
+      el("#workspace-card", root).scrollIntoView({ behavior: "smooth", block: "start" });
+    },
   });
 
-  const weeks = () => {
-    const window = horizons[Number(horizon.value)];
-    return window ? allWeeks.filter((week) => week >= window[0] && week <= window[1]) : allWeeks.slice(0, 10);
-  };
-
-  const activeScatterKeys = () => scatterMode === "custom" ? scatterCustom : SCATTER_GROUPS[scatterMode];
-
   function filteredRows(selected) {
-    const query = el("#search", root).value.trim().toLowerCase();
     const pos = el("#position", root).value;
     const club = el("#club", root).value;
     const maxPriceRaw = el("#max-price", root).value;
     const maxPrice = maxPriceRaw === "" ? Infinity : Number(maxPriceRaw);
     const minMins = Number(el("#min-mins", root).value) || 0;
     const hideUnavail = el("#hide-unavail", root).checked;
-    const pool = tab === "watchlist" ? watchlist.map((id) => lookup.get(id)).filter(Boolean) : players;
     const keys = activeScatterKeys();
-    return pool
+    return players
       .map((p) => {
         const base = { ...p, minutes_played: p.minutes, ...totals(p, selected) };
         const sv = computeScatterValue(base, scatterMode, keys, selected.length);
-        return { ...base, scatterTotal: sv.total, scatterPerGameweek: sv.perGameweek, scatterRate: sv.rate };
+        const matrixTotal = windowMetricValue(p, selected, keys);
+        const matrixGw = {};
+        for (const gw of selected) matrixGw[gw] = cellMetricValue(p.weeks?.[gw], keys);
+        return { ...base, scatterTotal: sv.total, scatterPerGameweek: sv.perGameweek, scatterRate: sv.rate, matrixTotal, matrixGw };
       })
       .filter((p) => (!pos || p.pos === pos)
         && (!club || p.team === club)
         && (maxPrice === Infinity || (Number.isFinite(p.price) && p.price <= maxPrice))
-        && ((p.minutes ?? 0) >= minMins)
-        && (!hideUnavail || !p.status || p.status === "a" || p.status === "d")
-        && `${p.name} ${p.full_name} ${p.team} ${p.team_full}`.toLowerCase().includes(query))
-      .sort((a, b) => {
-        if (a[sort] == null || b[sort] == null) return Number(a[sort] == null) - Number(b[sort] == null);
-        return direction * (typeof a[sort] === "string" ? a[sort].localeCompare(b[sort]) : a[sort] - b[sort]);
-      });
+        && ((p.minutes ?? 0) >= minMins || uiState.selectedIds.includes(p.id))
+        && (!hideUnavail || !p.status || p.status === "a" || p.status === "d"));
   }
 
-  function sortBtn(key, label) {
-    return `<button data-sort="${key}" aria-label="Sort by ${label}">${label}${key === sort ? (direction < 0 ? " ↓" : " ↑") : ""}</button>`;
+  function renderPickerState() {
+    const count = uiState.selectedIds.length;
+    pickerLabel.textContent = `Find & select players (${count}/${MAX_COMPARE})`;
+    pickerClear.hidden = count === 0;
+    const chips = uiState.selectedIds.map((id) => {
+      const p = lookup.get(id);
+      return p ? `<span class="player-chip">${posPill(p.pos)}<span>${escape(p.name)}</span><button type="button" data-unpick="${id}" aria-label="Remove ${escape(p.name)}">×</button></span>` : "";
+    }).join("");
+    pickerChips.innerHTML = chips || `<span class="picker-count">No players selected — search above or click any player in the chart/tables to inspect or compare up to ${MAX_COMPARE}.</span>`;
+    el('[data-wtab="details"]', root).textContent = `Details & Compare (${count})`;
   }
 
-  function nameCell(p) {
-    return `<button class="link" data-player="${p.id}" aria-label="${escape(`${p.full_name || p.name} · ${p.team} · ${position[p.pos] || p.pos}`)}">${escape(p.name)}</button>${availFlag(p)}${dreamPlayers.has(p.id) ? `<span class="pill dream-pill">Dream</span>` : ""}`;
-  }
-
-  function markSelected(player, cells) {
-    return player.id === selectedPlayer ? { cls: "highlight-row", cells } : cells;
-  }
-
-  function draw(updateChart = true) {
-    const selected = weeks();
-    const rows = filteredRows(selected);
-    const pagesCount = Math.ceil(rows.length / size);
-    page = Math.min(page, Math.max(0, pagesCount - 1));
-    el("#list-title", root).textContent = tab === "watchlist" ? "Player Watchlist" : "Player projections";
-    el("#watchlist", root).textContent = `Watchlist (${watchlist.length}/15)`;
-    for (const name of ["pool", "watchlist"]) el(`#${name}`, root).setAttribute("aria-pressed", tab === name);
-    el("#watch-seg", root).hidden = tab !== "watchlist";
-    el("#preset-seg", root).hidden = tab === "watchlist" && watchMode === "schedule";
-
-    const activeKeys = activeScatterKeys();
-    if (updateChart) scatter.update({
-      rows,
-      yKey: scatterY === "rate" ? "scatterRate" : "scatterPerGameweek",
-      yLabel: scatterMetricLabel(activeKeys, scatterY),
-      includeNoAppearances: el("#include-no-appearances", root).checked,
-      dreamRoles, watchlist, playerId: selectedPlayer, focus: dreamRoles.size > 0 && el("#dream-focus", root).checked,
-    });
-
-    const missing = tab === "watchlist" ? watchlist.filter((id) => !lookup.has(id)) : [];
-    const shown = rows.slice(page * size, (page + 1) * size);
-
-    if (tab === "watchlist" && watchMode === "schedule") {
-      const headers = [sortBtn("name", "Player"), "Pos", sortBtn("price", "Price"), sortBtn("xp", "Total xP"),
-        ...selected.map((gw) => `GW${gw}`), "Watchlist"];
-      list.innerHTML = (shown.length ? table(headers, shown.map((p) => markSelected(p, [
-        nameCell(p), posPill(p.pos), `£${number(p.price, 1)}m`, `<b>${number(p.xp, 2)}</b>`,
-        ...selected.map((gw) => {
-          const cell = p.weeks[gw];
-          if (!cell) return `<span class="muted">—</span>`;
-          const tier = fdrTier(cell.difficulty);
-          const opp = String(cell.fixture_label || "—").split(" [")[0];
-          const heat = xpHeatClass(cell.total_xp);
-          return `<div class="heat-cell ${heat}"><b>${number(cell.total_xp, 1)}</b><small><span class="fdr-pill ${tier.cls}">${escape(opp)}</span></small></div>`;
-        }),
-        `<button data-watch="${p.id}">Remove</button>`,
-      ]))) : empty("Watch players from the player pool to see their fixture heatmap."))
-        + missing.map((id) => `<p>Player ${id} is unavailable in this snapshot. <button data-watch="${id}">Remove</button></p>`).join("");
-      paging.innerHTML = "";
+  function renderPickerDropdown() {
+    if (!pickerOpen) {
+      pickerDropdown.hidden = true;
       return;
     }
+    const query = pickerQuery.trim().toLowerCase();
+    const matches = players
+      .filter((p) => !query || `${p.name} ${p.full_name} ${p.team} ${p.team_full}`.toLowerCase().includes(query))
+      .sort((a, b) => (b.ownership_pct || 0) - (a.ownership_pct || 0))
+      .slice(0, 12);
+    pickerDropdown.innerHTML = matches.map((p) => {
+      const picked = uiState.selectedIds.includes(p.id);
+      return `<button type="button" class="picker-option${picked ? " is-picked" : ""}" data-pick="${p.id}">
+        <span>${posPill(p.pos)} <strong>${escape(p.name)}</strong> <small class="muted">${escape(p.team)} · £${number(p.price, 1)}m</small></span>
+        <small>${picked ? "✓ Selected" : "Add"}</small>
+      </button>`;
+    }).join("") || `<div class="muted" style="padding:8px 10px;font-size:.82rem">No players found</div>`;
+    pickerDropdown.hidden = false;
+  }
 
+  function sortBtn(key, label, activeKey, activeDir, attr) {
+    const icon = activeKey === key ? (activeDir < 0 ? " ↓" : " ↑") : "";
+    return `<button type="button" class="sort-btn${activeKey === key ? " is-sorted" : ""}" ${attr}="${key}" aria-label="Sort by ${escape(label)}">${escape(label)}${icon}</button>`;
+  }
+
+  function renderOverview(rows, selected, dreamPlayers) {
+    const sorted = compareValues(rows, sort, direction);
+    const pagesCount = Math.max(1, Math.ceil(sorted.length / size));
+    page = Math.min(page, pagesCount - 1);
+    const shown = sorted.slice(page * size, (page + 1) * size);
     const identity = [["name", "Player"], ["pos", "Pos"], ["team", "Club"], ["price", "Price"],
       ["xp", "xP"], ["perGameweek", "xP / GW"]];
     const ownership = ["ownership_pct", "Own %"];
@@ -800,16 +1088,20 @@ async function explorer(root) {
     ];
     const defconAverage = ["defcon_per_app", "Avg defensive contributions / app"];
     const presets = {
-      overview: [["rate", "xP / 90"], ["value", "xP/GW per £m"], ["xpGi", "xP GI"], ["xpCs", "xP CS"],
+      summary: [["rate", "xP / 90"], ["value", "xP/GW per £m"], ["xpGi", "xP GI"], ["xpCs", "xP CS"],
         projectedMinutes, ["fixtures", "Next fixtures"], ownership],
       reality: [...appearances, projectedMinutes, ["pts_per_90", "Pts / 90"],
         ["actual_goals", "Goals"], ["actual_xg", "xG"], ["xpGoals", "xP Goals"],
         ["actual_assists", "Assists"], ["actual_xa", "xA"], ["xpAssists", "xP Assists"],
         ["actual_gi", "GI"], ["actual_xgi", "xGI"], ["xpGi", "xP GI"],
         ["actual_clean_sheets", "CS"], ["actual_xgc", "xGC"], ["xpCs", "xP CS"]],
-      attack: [["xpGi", "xP GI"], ["xpGoals", "xP Goals"], ["xpAssists", "xP Assists"],
+      attack: [
+        [scatterY === "rate" ? "scatterRate" : "scatterPerGameweek", scatterY === "rate" ? "Attack / 90" : "Attack / GW"],
+        ["xpGi", "xP GI"], ["xpGoals", "xP Goals"], ["xpAssists", "xP Assists"],
         ["xpBonus", "xP Bonus"], ["actual_xg", "xG"], ["actual_xa", "xA"], projectedMinutes, ownership],
-      defence: [["xpDefNet", "Def xP"], ["xpCs", "xP CS"], ["xpDefcon", "xP DefCon"], ["xpSaves", "xP Saves"],
+      defence: [
+        [scatterY === "rate" ? "scatterRate" : "scatterPerGameweek", scatterY === "rate" ? "Def / 90" : "Def / GW"],
+        ["xpDefNet", "Def xP"], ["xpCs", "xP CS"], ["xpDefcon", "xP DefCon"], ["xpSaves", "xP Saves"],
         ["xpConceded", "xP Conceded"], ["actual_clean_sheets", "CS"], defconAverage, projectedMinutes, ownership],
       components: [
         ...(scatterMode === "custom" ? [[scatterY === "rate" ? "scatterRate" : "scatterPerGameweek", scatterY === "rate" ? "Selected / 90" : "Selected / GW"]] : []),
@@ -819,6 +1111,10 @@ async function explorer(root) {
       underlyingDefence: [...appearances, ...defenceRates, defconAverage],
     };
     const columns = [...identity, ...presets[preset]];
+    const nameCell = (p) => {
+      const picked = uiState.selectedIds.includes(p.id);
+      return `<button type="button" class="link" data-player="${p.id}" aria-label="${escape(`${p.full_name || p.name} · ${p.team} · ${position[p.pos] || p.pos}`)}">${escape(p.name)}</button>${availFlag(p)}${dreamPlayers.has(p.id) ? `<span class="pill dream-pill">Dream</span>` : ""}<button type="button" class="table-select-btn${picked ? " is-selected" : ""}" data-toggle-pick="${p.id}" aria-label="${picked ? "Remove" : "Compare"} ${escape(p.name)}">${picked ? "✓" : "+"}</button>`;
+    };
     const formats = {
       name: nameCell,
       pos: (p) => posPill(p.pos),
@@ -833,246 +1129,331 @@ async function explorer(root) {
     };
     const counts = new Set(["apps", "actual_starts", "actual_minutes", "actual_goals", "actual_assists",
       "actual_gi", "actual_clean_sheets", "actual_goals_conceded", "actual_saves"]);
-    const headers = [...columns.map(([key, label]) => key === "fixtures" ? label : sortBtn(key, label)), "Watch"];
-    const rowsWithWatch = shown.map((p) => {
+    const headers = columns.map(([key, label]) => key === "fixtures" ? label : sortBtn(key, label, sort, direction, "data-sort"));
+    const bodyRows = shown.map((p) => {
       const cells = columns.map(([key]) => formats[key] ? formats[key](p) : number(p[key], counts.has(key) ? 0 : 2));
-      const watched = watchlist.includes(p.id);
-      return markSelected(p, [...cells, `<button data-watch="${p.id}" aria-label="${watched ? "Remove" : "Watch"} ${escape(p.name)}">${watched ? "Remove" : "Watch"}</button>`]);
+      return uiState.selectedIds.includes(p.id) ? { cls: "highlight-row", cells } : cells;
     });
     const scope = ["reality", "defence", "underlyingAttack", "underlyingDefence"].includes(preset)
       ? '<p class="muted">Match stats use completed fixtures for the current club where available. FPL Points / 90 uses season totals.</p>' : "";
-    list.innerHTML = (shown.length ? scope + table(headers, rowsWithWatch)
-      : empty(tab === "watchlist" && !watchlist.length ? "Watch players from the player pool to see them here." : "No matching players."))
-      + missing.map((id) => `<p>Player ${id} is unavailable in this snapshot. <button data-watch="${id}">Remove</button></p>`).join("");
-    paging.innerHTML = pagesCount > 1 ? `<button data-page="-1" ${page === 0 ? "disabled" : ""}>Previous</button><small>Page ${page + 1} of ${pagesCount}</small><button data-page="1" ${page + 1 === pagesCount ? "disabled" : ""}>Next</button>` : "";
+    workspaceBody.innerHTML = shown.length ? scope + table(headers, bodyRows) : empty("No matching players.");
+    paging.innerHTML = pagesCount > 1
+      ? `<small class="muted">Page ${page + 1} of ${pagesCount} · ${sorted.length} players</small><div class="row-center"><button type="button" data-page="-1" ${page === 0 ? "disabled" : ""}>Previous</button><button type="button" data-page="1" ${page + 1 === pagesCount ? "disabled" : ""}>Next</button></div>`
+      : `<small class="muted">${sorted.length} players</small>`;
   }
 
-  function showPlayer(id) {
-    const p = lookup.get(id);
-    if (!p) return;
-    const selected = weeks();
-    const t = totals(p, selected);
-    const peers = players.filter((pl) => pl.pos === p.pos).map((pl) => ({ id: pl.id, ...totals(pl, selected) }));
-    peers.sort((a, b) => (b.xp ?? -Infinity) - (a.xp ?? -Infinity));
-    const rank = t.xp === null ? 0 : peers.findIndex((pl) => pl.id === p.id) + 1;
-    const avgVal = peers.filter((pl) => pl.value != null).reduce((acc, pl, _, arr) => acc + pl.value / arr.length, 0);
-    const isWatched = watchlist.includes(p.id);
-    const compEntries = Object.entries(components).map(([key, label]) => {
-      const values = selected.map((week) => p.weeks[week]?.[key]);
-      return { key, label, value: values.length && values.every(Number.isFinite) ? values.reduce((a, b) => a + b, 0) : null };
+  function renderByGameweek(rows, selected) {
+    const { key, dir } = matrixSort;
+    const sorted = compareValues(rows, key, dir, (p) => {
+      if (key === "horizon") return p.matrixTotal;
+      if (key.startsWith("gw:")) return p.matrixGw[Number(key.slice(3))];
+      return p[key];
     });
-    const gwRows = selected.map((gw) => {
-      const cell = p.weeks[gw];
-      return { gw, fixture: String(cell?.fixture_label || "—").split(" [")[0], difficulty: cell?.difficulty, xp: cell?.total_xp, xmins: cell?.xmins };
-    });
-
-    const banner = p.status && p.status !== "a"
-      ? `<div class="${p.status === "d" ? "warn-banner" : "danger-banner"}"><b>${escape(statusLabel[p.status] || p.status)}</b>${p.chance != null ? ` (${p.chance}% chance)` : ""}${p.news ? ` · ${escape(p.news)}` : ""}</div>`
-      : p.news ? `<p class="muted">${escape(p.news)}</p>` : "";
-
-    const badges = [
-      rank > 0 && rank <= 3 ? `<span class="verdict-badge verdict-good">#${rank} ${position[p.pos]}</span>` : "",
-      t.value != null && avgVal > 0 && t.value >= avgVal * 1.1 ? `<span class="verdict-badge verdict-good">High Value</span>` : "",
-      t.minutes >= 80 ? `<span class="verdict-badge verdict-good">High projected minutes</span>`
-        : t.minutes != null && t.minutes < 60 ? `<span class="verdict-badge verdict-warn">Minutes Risk</span>` : "",
-    ].filter(Boolean).join(" ");
-
-    const actMins = p.actual_minutes;
-    const seasonMins = p.minutes ?? actMins;
-    const proj90 = (v) => (t.minutes > 0 && selected.length && Number.isFinite(v) ? 90 * v / (t.minutes * selected.length) : null);
-    const act90 = (v) => (actMins > 0 && Number.isFinite(v) ? 90 * v / actMins : null);
-    const projectedEvents = (points, event) => {
-      const factor = p.event_point_factors?.[event];
-      return Number.isFinite(points) && factor > 0 ? proj90(points / factor) : null;
-    };
-    const scope = p.actuals_scope === "season_bootstrap" ? "FPL season totals" : "Completed fixtures for the current club";
-    const positionThreshold = { D: 10, M: 12, F: 12 }[p.pos];
-    const defcon = positionThreshold ? `<h3>Defensive Contribution</h3>
-      <p class="muted">${scope}. Threshold is ${positionThreshold} ${p.pos === "D" ? "CBIT" : "CBIRT"} actions per fixture.</p>
-      ${table(["Avg contributions / app", "Threshold hits", "Appearances", "DefCon Hit Rate"], [[
-        number(p.defcon_per_app, 2), integer(p.defcon_hits), integer(p.apps), percent(p.defcon_hit_rate),
-      ]])}` : "";
-    const history = p.recent_history ?? [];
-    const historyRows = history.map((row) => {
-      const opponent = clubNames.get(row.opponent_club_id);
-      const fixture = opponent ? `${opponent}${typeof row.was_home === "boolean" ? ` (${row.was_home ? "H" : "A"})` : ""}` : "—";
-      return [row.gameweek_id, escape(fixture), integer(row.total_points), integer(row.minutes),
-        number(row.minutes > 0 ? row.total_points * 90 / row.minutes : null, 2), integer(row.goals_scored),
-        integer(row.assists), number(row.expected_goals, 2), number(row.expected_assists, 2), integer(row.bonus)];
-    });
-    const historyAvg = (key) => history.length && history.every((row) => Number.isFinite(row[key]))
-      ? history.reduce((sum, row) => sum + row[key], 0) / history.length : null;
-
-    dialog.innerHTML = `
-      <div class="title-row">
-        <div><h2>${escape(p.full_name || p.name)}</h2><small>${escape(p.team_full || p.team)} · ${escape(position[p.pos])} · ${Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "Price unavailable"} · Own ${percent(p.ownership_pct)}</small></div>
-        <div class="row-center">
-          <button type="button" id="dlg-watch" data-watch="${p.id}">${isWatched ? "Remove from Watchlist" : "Add to Watchlist"}</button>
-          <form method="dialog"><button>Close</button></form>
-        </div>
-      </div>
-      ${banner}
-      ${badges ? `<div class="row-center" style="margin-bottom:8px">${badges}</div>` : ""}
-      <div class="tiles">
-        ${tile("Horizon xP", number(t.xp, 2), `${number(t.perGameweek, 2)} / GW`)}
-        ${tile("xMins / GW", number(t.minutes, 1))}
-        ${tile("xP/GW per £m", number(t.value, 2), t.value != null && avgVal > 0 ? `${signed(t.value - avgVal, 2)} vs ${position[p.pos]} avg` : "")}
-        ${tile("Position Rank", rank > 0 ? `#${rank}` : "—", `of ${peers.length} ${position[p.pos]}s`)}
-      </div>
-      <h3>Projected scoring breakdown</h3>
-      <p class="muted">Chart percentages show each component’s share of positive xP.</p>
-      ${componentStackHtml(compEntries)}
-      <details><summary>All scoring components by Gameweek</summary>
-        ${table(["GW", ...compEntries.map((component) => component.label), "Net xP"], [
-          ...selected.map((gw) => [gw, ...compEntries.map(({ key }) => number(p.weeks[gw]?.[key], 2)), number(p.weeks[gw]?.total_xp, 2)]),
-          ["Horizon", ...compEntries.map(({ value }) => number(value, 2)), number(t.xp, 2)],
-          ["Per GW", ...compEntries.map(({ value }) => number(value != null ? value / selected.length : null, 2)), number(t.perGameweek, 2)],
-        ])}</details>
-      <h3>Fixtures &amp; projections</h3>
-      ${gwProjectionBarsSvg(gwRows)}
-      ${table(["GW", "Fixture", "Modified FDR", "xP", "xMins"], gwRows.map((r) => {
-        const tier = fdrTier(r.difficulty);
-        return [r.gw, escape(r.fixture), `<span class="fdr-pill ${tier.cls}">${tier.label}</span>`, number(r.xp, 2), number(r.xmins, 1)];
-      }))}
-      <p class="muted">Modified FDR uses Official difficulty shifted by −0.25 at home or +0.25 away, averaged across fixtures in a Double Gameweek.</p>
-      <h3>Reality Check</h3><p class="muted">${scope}. Forward projection rates use the selected Planning Horizon.</p>
-      <div class="bullet-grid">
-        ${bulletBarHtml(p.actual_goals, p.actual_xg, "Goals vs xG")}
-        ${bulletBarHtml(p.actual_assists, p.actual_xa, "Assists vs xA")}
-      </div>
-      ${table(["Per 90", "Actual events", "Opta expected events", "Projected events", "Projected FPL points"], [
-        ["Goals", number(p.goals_per_90 ?? act90(p.actual_goals), 2), number(p.xg_per_90 ?? act90(p.actual_xg), 2),
-          number(projectedEvents(t.xpGoals, "goals"), 2), number(proj90(t.xpGoals), 2)],
-        ["Assists", number(p.assists_per_90 ?? act90(p.actual_assists), 2), number(p.xa_per_90 ?? act90(p.actual_xa), 2),
-          number(projectedEvents(t.xpAssists, "assists"), 2), number(proj90(t.xpAssists), 2)],
-        ["Clean sheets", number(act90(p.actual_clean_sheets), 2), "—", number(projectedEvents(t.xpCs, "clean_sheets"), 2), number(proj90(t.xpCs), 2)],
-      ])}
-      <p class="muted">${number(p.actuals_scope === "current_club" && p.club_fixtures > 0 ? actMins / p.club_fixtures : null, 1)} actual minutes per completed club fixture · ${number(t.minutes, 1)} projected minutes per Gameweek</p>
-      ${table(["FPL pts / 90 (season)", "Projected xP / 90", "Bonus / 90 (season)", "Projected bonus / 90", "Horizon xP per £m"], [[
-        number(seasonMins > 0 ? p.pts_per_90 : null, 2), number(t.rate, 2),
-        number(seasonMins > 0 && Number.isFinite(p.bonus) ? 90 * p.bonus / seasonMins : null, 2), number(proj90(t.xpBonus), 2),
-        number(p.price > 0 && t.xp != null ? t.xp / p.price : null, 2),
-      ]])}
-      ${defcon}
-      <details><summary>FPL season totals and recent fixtures</summary>
-        ${table(["Points", "Minutes", "Starts", "Pts / start", "ICT / 90", "Influence / 90", "Creativity / 90", "Threat / 90"], [[
-          integer(p.total_points), integer(seasonMins), integer(p.starts), number(p.starts > 0 ? p.pts_per_start : null, 2),
-          ...[p.ict_per_90, p.inf_per_90, p.cre_per_90, p.thr_per_90].map((value) => number(seasonMins > 0 ? value : null, 2)),
-        ]])}
-        ${history.length ? `<p class="muted">Last ${history.length} completed fixtures · ${number(historyAvg("total_points"), 1)} FPL pts and ${number(historyAvg("minutes"), 1)} minutes per fixture</p>
-          ${table(["GW", "Fixture", "Pts", "Mins", "Pts / 90", "Goals", "Assists", "xG", "xA", "Bonus"], historyRows)}` : empty("Recent fixture history unavailable in this snapshot.")}
-      </details>`;
-    el("#dlg-watch", dialog).addEventListener("click", async (event) => {
-      const btn = event.target;
-      btn.disabled = true;
-      try {
-        ({ watchlist } = await savePrefs({ playerId: p.id, watched: !watchlist.includes(p.id) }));
-        btn.textContent = watchlist.includes(p.id) ? "Remove from Watchlist" : "Add to Watchlist";
-        draw();
-      } catch (error) {
-        message(watchStatus, error);
-      } finally {
-        btn.disabled = false;
-      }
-    });
-    dialog.showModal();
+    const pagesCount = Math.max(1, Math.ceil(sorted.length / matrixPageSize));
+    matrixPage = Math.min(matrixPage, pagesCount - 1);
+    const shown = sorted.slice(matrixPage * matrixPageSize, (matrixPage + 1) * matrixPageSize);
+    const thBtn = (k, label, cls = "") => `<th scope="col" class="${cls}${key === k ? " sorted-col" : ""}">${sortBtn(k, label, key, dir, "data-msort")}</th>`;
+    const body = shown.map((p, idx) => {
+      const rank = matrixPage * matrixPageSize + idx + 1;
+      const picked = uiState.selectedIds.includes(p.id);
+      const cells = selected.map((gw) => {
+        const val = p.matrixGw[gw];
+        const cell = p.weeks?.[gw];
+        const tier = fdrTier(cell?.difficulty);
+        const opp = shortFixture(cell);
+        const heat = scatterMode === "total" && scatterY === "perGameweek" ? xpHeatClass(val) : "";
+        return `<td class="matrix-cell ${heat}"><span class="mc-val">${number(val, 2)}</span><span class="mc-opp ${tier.cls}">${escape(opp)}</span></td>`;
+      }).join("");
+      return `<tr class="${picked ? "highlight-row" : ""}">
+        <td class="sticky-col">
+          <span class="rank-badge">#${rank}</span>
+          <button type="button" class="link" data-player="${p.id}">${escape(p.name)}</button>
+          <div style="margin-top:2px;margin-left:26px;display:flex;align-items:center;gap:4px">
+            ${posPill(p.pos)}<small class="muted">${escape(p.team)} · £${number(p.price, 1)}m</small>${availFlag(p)}
+            <button type="button" class="table-select-btn${picked ? " is-selected" : ""}" data-toggle-pick="${p.id}" aria-label="${picked ? "Remove" : "Compare"} ${escape(p.name)}">${picked ? "✓" : "+"}</button>
+          </div>
+        </td>
+        <td style="text-align:center;font-weight:750">${number(p.matrixTotal, 2)}</td>
+        ${cells}
+      </tr>`;
+    }).join("");
+    workspaceBody.innerHTML = `<p class="muted" style="font-size:.82rem;margin-bottom:8px">Ranked by <strong>${escape(metricLabel())}</strong> · Click any Gameweek header to rank players for that week</p>
+      <div class="table-wrap matrix-wrap" tabindex="0"><table>
+        <thead><tr>${thBtn("name", "Player", "sticky-col")}${thBtn("horizon", scatterY === "rate" ? "Horizon / 90" : "Horizon Total", "gw-th")}${selected.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
+        <tbody>${body || `<tr><td colspan="${selected.length + 2}" class="muted">No matching players.</td></tr>`}</tbody>
+      </table></div>`;
+    paging.innerHTML = pagesCount > 1
+      ? `<small class="muted">Page ${matrixPage + 1} of ${pagesCount} · ${sorted.length} players</small><div class="row-center"><button type="button" data-mpage="-1" ${matrixPage === 0 ? "disabled" : ""}>Previous</button><button type="button" data-mpage="1" ${matrixPage + 1 === pagesCount ? "disabled" : ""}>Next</button></div>`
+      : `<small class="muted">${sorted.length} players</small>`;
   }
 
-  function showDreamTeam() {
-    const selected = weeks();
-    const firstWeek = selected[0];
-    const lastWeek = selected.at(-1);
-    const result = data.dream_teams?.[`${firstWeek}-${lastWeek}`];
-    dreamPlayers = new Set(result?.player_ids ?? []);
-    dreamRoles = new Map();
-    dreamResult.replaceChildren();
-    if (result) {
-      const squad = result.player_ids.map((id) => lookup.get(id)).filter(Boolean);
-      const xi = pickStartingXI(squad, selected, result);
-      dreamRoles = new Map([...xi.starters.map((p) => [p.id, "XI"]), ...xi.bench.map((p) => [p.id, "Bench"])]);
-      const spentPct = Math.min(100, (xi.totalCost / 100) * 100);
-      const summary = `<div class="tiles">
-        ${tile("Formation", escape(xi.formation), `${xi.starters.length} XI + ${xi.bench.length} Bench`)}
-        ${tile(`GW${firstWeek} XI xP (w/ C)`, number(xi.gw1XiXp, 1), "Starting XI + Captain bonus")}
-        ${tile("Horizon Squad xP", number(result.total_xp ?? xi.horizonSquadXp, 1), `GW ${firstWeek}–${lastWeek}`)}
-        <div class="tile"><small>Budget Spent</small><b>£${number(xi.totalCost, 1)}m</b><span class="sub">£${number(result.leftover ?? Math.max(0, 100 - xi.totalCost), 1)}m ITB</span><div class="budget-bar"><span style="width:${spentPct.toFixed(0)}%"></span></div></div>
+  function renderDetailsCompare(selected) {
+    paging.innerHTML = "";
+    const picked = uiState.selectedIds.map((id) => lookup.get(id)).filter(Boolean);
+    if (!picked.length) {
+      workspaceBody.innerHTML = `<div style="padding:12px 0">
+        <h3>Details &amp; Compare</h3>
+        <p class="muted">Select 1 player for the full projection &amp; Reality Check breakdown, or 2–${MAX_COMPARE} players for side-by-side comparison. Use the searchable picker above or click <strong>+</strong> / any player name.</p>
+        <button type="button" id="sample-compare">Compare top 2 players</button>
       </div>`;
-
-      if (dreamMode === "pitch") {
-        const card = (p) => {
-          const isC = p.id === xi.captainId;
-          const isV = p.id === xi.viceId;
-          const badge = isC ? `<span class="cap-badge" title="Captain">C</span>` : isV ? `<span class="cap-badge vc" title="Vice-Captain">V</span>` : "";
-          return `<button type="button" class="pitch-card" data-player="${p.id}" aria-label="${escape(`${p.name}, ${p.team}, £${number(p.price, 1)}m, ${number(totals(p, selected).xp, 1)} xP`)}">
-            ${badge}
-            <span class="pc-name">${escape(p.name)}</span>
-            <span class="pc-meta">${escape(p.team)} · £${number(p.price, 1)}m</span>
-            <span class="pc-xp">${number(totals(p, selected).xp, 1)} xP</span>
-          </button>`;
-        };
-        const rows = ["G", "D", "M", "F"].map((pos) => `<div class="pitch-row">${xi.starters.filter((p) => p.pos === pos).map(card).join("")}</div>`).join("");
-        dreamResult.innerHTML = `${summary}<div class="pitch">${rows}</div>
-          <div class="bench-tray"><small class="bench-label">Bench</small><div class="pitch-row">${xi.bench.map(card).join("")}</div></div>`;
-      } else {
-        const ordered = [...xi.starters, ...xi.bench];
-        dreamResult.innerHTML = `${summary}${table(["Role", "Player", "Pos", "Club", "Price", "Horizon xP"], ordered.map((p) => {
-          const isBench = xi.bench.includes(p);
-          const role = p.id === xi.captainId ? "C" : p.id === xi.viceId ? "VC" : isBench ? "Bench" : "XI";
-          return [role, `<button class="link" data-player="${p.id}">${escape(p.name)}</button>`, posPill(p.pos), escape(p.team), `£${number(p.price, 1)}m`, number(totals(p, selected).xp, 2)];
-        }))}`;
-      }
-      dreamStatus.textContent = `GW ${firstWeek}–${lastWeek}${result.leftover != null ? ` · £${number(result.leftover, 1)}m remaining` : ""}`;
-    } else {
-      dreamStatus.textContent = selected.length
-        ? "Dream Teams will appear after the first complete refresh."
-        : "No unfinished Gameweeks in this snapshot.";
+      return;
     }
-    el("#dream-focus", root).disabled = !dreamRoles.size;
-    draw();
+
+    if (picked.length === 1) {
+      const p = picked[0];
+      const t = totals(p, selected);
+      const peers = players.filter((pl) => pl.pos === p.pos).map((pl) => ({ id: pl.id, ...totals(pl, selected) }));
+      peers.sort((a, b) => (b.xp ?? -Infinity) - (a.xp ?? -Infinity));
+      const rank = t.xp === null ? 0 : peers.findIndex((pl) => pl.id === p.id) + 1;
+      const avgVal = peers.filter((pl) => pl.value != null).reduce((acc, pl, _, arr) => acc + pl.value / arr.length, 0);
+      const compEntries = Object.entries(components).map(([key, label]) => {
+        const values = selected.map((week) => p.weeks[week]?.[key]);
+        return { key, label, value: values.length && values.every(Number.isFinite) ? values.reduce((a, b) => a + b, 0) : null };
+      });
+      const gwRows = selected.map((gw) => {
+        const cell = p.weeks[gw];
+        return { gw, fixture: String(cell?.fixture_label || "—").split(" [")[0], difficulty: cell?.difficulty, xp: cell?.total_xp, xmins: cell?.xmins };
+      });
+      const banner = p.status && p.status !== "a"
+        ? `<div class="${p.status === "d" ? "warn-banner" : "danger-banner"}"><b>${escape(statusLabel[p.status] || p.status)}</b>${p.chance != null ? ` (${p.chance}% chance)` : ""}${p.news ? ` · ${escape(p.news)}` : ""}</div>`
+        : p.news ? `<p class="muted">${escape(p.news)}</p>` : "";
+      const badges = [
+        rank > 0 && rank <= 3 ? `<span class="verdict-badge verdict-good">#${rank} ${position[p.pos]}</span>` : "",
+        t.value != null && avgVal > 0 && t.value >= avgVal * 1.1 ? `<span class="verdict-badge verdict-good">High Value</span>` : "",
+        t.minutes >= 80 ? `<span class="verdict-badge verdict-good">High projected minutes</span>`
+          : t.minutes != null && t.minutes < 60 ? `<span class="verdict-badge verdict-warn">Minutes Risk</span>` : "",
+      ].filter(Boolean).join(" ");
+      const actMins = p.actual_minutes;
+      const seasonMins = p.minutes ?? actMins;
+      const proj90 = (v) => (t.minutes > 0 && selected.length && Number.isFinite(v) ? 90 * v / (t.minutes * selected.length) : null);
+      const act90 = (v) => (actMins > 0 && Number.isFinite(v) ? 90 * v / actMins : null);
+      const projectedEvents = (points, event) => {
+        const factor = p.event_point_factors?.[event];
+        return Number.isFinite(points) && factor > 0 ? proj90(points / factor) : null;
+      };
+      const scope = p.actuals_scope === "season_bootstrap" ? "FPL season totals" : "Completed fixtures for the current club";
+      const positionThreshold = { D: 10, M: 12, F: 12 }[p.pos];
+      const defcon = positionThreshold ? `<div class="detail-section"><h3>Defensive Contribution</h3>
+        <p class="muted">${scope}. Threshold is ${positionThreshold} ${p.pos === "D" ? "CBIT" : "CBIRT"} actions per fixture.</p>
+        ${table(["Avg contributions / app", "Threshold hits", "Appearances", "DefCon Hit Rate"], [[
+          number(p.defcon_per_app, 2), integer(p.defcon_hits), integer(p.apps), percent(p.defcon_hit_rate),
+        ]])}</div>` : "";
+      const history = p.recent_history ?? [];
+      const historyRows = history.map((row) => {
+        const opponent = clubNames.get(row.opponent_club_id);
+        const fixture = opponent ? `${opponent}${typeof row.was_home === "boolean" ? ` (${row.was_home ? "H" : "A"})` : ""}` : "—";
+        return [row.gameweek_id, escape(fixture), integer(row.total_points), integer(row.minutes),
+          number(row.minutes > 0 ? row.total_points * 90 / row.minutes : null, 2), integer(row.goals_scored),
+          integer(row.assists), number(row.expected_goals, 2), number(row.expected_assists, 2), integer(row.bonus)];
+      });
+      const historyAvg = (key) => history.length && history.every((row) => Number.isFinite(row[key]))
+        ? history.reduce((sum, row) => sum + row[key], 0) / history.length : null;
+
+      workspaceBody.innerHTML = `<div class="detail-head">
+          <div>
+            <h2 style="margin-bottom:4px">${escape(p.full_name || p.name)} ${posPill(p.pos)}</h2>
+            <small>${escape(p.team_full || p.team)} · ${Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "Price unavailable"} · Own ${percent(p.ownership_pct)}</small>
+          </div>
+          <button type="button" data-unpick="${p.id}">Remove selection</button>
+        </div>
+        ${banner}
+        ${badges ? `<div class="row-center" style="margin-bottom:8px">${badges}</div>` : ""}
+        <div class="tiles">
+          ${tile("Horizon xP", number(t.xp, 2), `${number(t.perGameweek, 2)} / GW`)}
+          ${tile("xMins / GW", number(t.minutes, 1))}
+          ${tile("xP/GW per £m", number(t.value, 2), t.value != null && avgVal > 0 ? `${signed(t.value - avgVal, 2)} vs ${position[p.pos]} avg` : "")}
+          ${tile("Position Rank", rank > 0 ? `#${rank}` : "—", `of ${peers.length} ${position[p.pos]}s`)}
+        </div>
+        <div class="detail-section">
+          <h3>Projected scoring breakdown</h3>
+          <p class="muted">Chart percentages show each component’s share of positive xP.</p>
+          ${componentStackHtml(compEntries)}
+          <details><summary>All scoring components by Gameweek</summary>
+            ${table(["GW", ...compEntries.map((component) => component.label), "Net xP"], [
+              ...selected.map((gw) => [gw, ...compEntries.map(({ key }) => number(p.weeks[gw]?.[key], 2)), number(p.weeks[gw]?.total_xp, 2)]),
+              ["Horizon", ...compEntries.map(({ value }) => number(value, 2)), number(t.xp, 2)],
+              ["Per GW", ...compEntries.map(({ value }) => number(value != null ? value / selected.length : null, 2)), number(t.perGameweek, 2)],
+            ])}</details>
+        </div>
+        <div class="detail-section">
+          <h3>Fixtures &amp; projections</h3>
+          ${gwProjectionBarsSvg(gwRows)}
+          ${table(["GW", "Fixture", "Modified FDR", "xP", "xMins"], gwRows.map((r) => {
+            const tier = fdrTier(r.difficulty);
+            return [r.gw, escape(r.fixture), `<span class="fdr-pill ${tier.cls}">${tier.label}</span>`, number(r.xp, 2), number(r.xmins, 1)];
+          }))}
+          <p class="muted">Modified FDR uses Official difficulty shifted by −0.25 at home or +0.25 away, averaged across fixtures in a Double Gameweek.</p>
+        </div>
+        <div class="detail-section">
+          <h3>Reality Check</h3><p class="muted">${scope}. Forward projection rates use the selected Planning Horizon.</p>
+          <div class="bullet-grid">
+            ${bulletBarHtml(p.actual_goals, p.actual_xg, "Goals vs xG")}
+            ${bulletBarHtml(p.actual_assists, p.actual_xa, "Assists vs xA")}
+          </div>
+          ${table(["Per 90", "Actual events", "Opta expected events", "Projected events", "Projected FPL points"], [
+            ["Goals", number(p.goals_per_90 ?? act90(p.actual_goals), 2), number(p.xg_per_90 ?? act90(p.actual_xg), 2),
+              number(projectedEvents(t.xpGoals, "goals"), 2), number(proj90(t.xpGoals), 2)],
+            ["Assists", number(p.assists_per_90 ?? act90(p.actual_assists), 2), number(p.xa_per_90 ?? act90(p.actual_xa), 2),
+              number(projectedEvents(t.xpAssists, "assists"), 2), number(proj90(t.xpAssists), 2)],
+            ["Clean sheets", number(act90(p.actual_clean_sheets), 2), "—", number(projectedEvents(t.xpCs, "clean_sheets"), 2), number(proj90(t.xpCs), 2)],
+          ])}
+          <p class="muted">${number(p.actuals_scope === "current_club" && p.club_fixtures > 0 ? actMins / p.club_fixtures : null, 1)} actual minutes per completed club fixture · ${number(t.minutes, 1)} projected minutes per Gameweek</p>
+          ${table(["FPL pts / 90 (season)", "Projected xP / 90", "Bonus / 90 (season)", "Projected bonus / 90", "Horizon xP per £m"], [[
+            number(seasonMins > 0 ? p.pts_per_90 : null, 2), number(t.rate, 2),
+            number(seasonMins > 0 && Number.isFinite(p.bonus) ? 90 * p.bonus / seasonMins : null, 2), number(proj90(t.xpBonus), 2),
+            number(p.price > 0 && t.xp != null ? t.xp / p.price : null, 2),
+          ]])}
+        </div>
+        ${defcon}
+        <div class="detail-section">
+          <details><summary>FPL season totals and recent fixtures</summary>
+            ${table(["Points", "Minutes", "Starts", "Pts / start", "ICT / 90", "Influence / 90", "Creativity / 90", "Threat / 90"], [[
+              integer(p.total_points), integer(seasonMins), integer(p.starts), number(p.starts > 0 ? p.pts_per_start : null, 2),
+              ...[p.ict_per_90, p.inf_per_90, p.cre_per_90, p.thr_per_90].map((value) => number(seasonMins > 0 ? value : null, 2)),
+            ]])}
+            ${history.length ? `<p class="muted">Last ${history.length} completed fixtures · ${number(historyAvg("total_points"), 1)} FPL pts and ${number(historyAvg("minutes"), 1)} minutes per fixture</p>
+              ${table(["GW", "Fixture", "Pts", "Mins", "Pts / 90", "Goals", "Assists", "xG", "xA", "Bonus"], historyRows)}` : empty("Recent fixture history unavailable in this snapshot.")}
+          </details>
+        </div>`;
+      return;
+    }
+
+    const enriched = picked.map((p) => ({ ...p, ...totals(p, selected) }));
+    const keys = activeScatterKeys();
+    const metricDefs = [
+      ["Price (£m)", (p) => p.price, (v) => `£${number(v, 1)}m`, -1],
+      ["Ownership", (p) => p.ownership_pct, (v) => percent(v, 1), 0],
+      ["Season Pts", (p) => p.total_points, (v) => integer(v), 1],
+      ["xMins / GW", (p) => p.minutes, (v) => number(v, 1), 1],
+      ["Horizon xP", (p) => p.xp, (v) => number(v, 2), 1],
+      ["xP / GW", (p) => p.perGameweek, (v) => number(v, 2), 1],
+      ["xP / 90", (p) => p.rate, (v) => number(v, 2), 1],
+      ["Value (xP/£m)", (p) => p.value, (v) => number(v, 2), 1],
+      ["xP Appearance", (p) => p.xpAppearance, (v) => number(v, 2), 1],
+      ["xP Goals", (p) => p.xpGoals, (v) => number(v, 2), 1],
+      ["xP Assists", (p) => p.xpAssists, (v) => number(v, 2), 1],
+      ["xP Clean Sheet", (p) => p.xpCs, (v) => number(v, 2), 1],
+      ["xP Conceded", (p) => p.xpConceded, (v) => number(v, 2), 1],
+      ["xP DefCon", (p) => p.xpDefcon, (v) => number(v, 2), 1],
+      ["xP Saves", (p) => p.xpSaves, (v) => number(v, 2), 1],
+      ["xP Bonus", (p) => p.xpBonus, (v) => number(v, 2), 1],
+    ];
+    const cards = enriched.map((p) => `<div class="compare-card">
+        <div class="compare-card-head">
+          <div>${posPill(p.pos)} <strong>${escape(p.name)}</strong><br><small class="muted">${escape(p.team)} · £${number(p.price, 1)}m · Own ${percent(p.ownership_pct, 1)}</small></div>
+          <button type="button" class="compare-remove" data-unpick="${p.id}" aria-label="Remove ${escape(p.name)}">×</button>
+        </div>
+        <div class="compare-stats">
+          <div class="compare-stat"><small>Horizon xP</small><b>${number(p.xp, 2)}</b></div>
+          <div class="compare-stat"><small>xP / GW</small><b>${number(p.perGameweek, 2)}</b></div>
+          <div class="compare-stat"><small>xP / 90</small><b>${number(p.rate, 2)}</b></div>
+          <div class="compare-stat"><small>xMins / GW</small><b>${number(p.minutes, 1)}</b></div>
+        </div>
+        ${componentStackHtml(playerComponentEntries(p, selected))}
+      </div>`).join("");
+    const compRows = metricDefs.map(([label, getter, fmt, goal]) => {
+      const vals = enriched.map(getter);
+      const valid = vals.filter(Number.isFinite);
+      const best = goal === 0 || !valid.length ? null : goal > 0 ? Math.max(...valid) : Math.min(...valid);
+      return `<tr><td>${label}</td>${vals.map((v) => `<td class="${best !== null && v === best ? "best-val" : ""}">${fmt(v)}</td>`).join("")}</tr>`;
+    }).join("");
+    const gwCompareRows = selected.map((gw) => {
+      const vals = enriched.map((p) => cellMetricValue(p.weeks?.[gw], keys));
+      const valid = vals.filter(Number.isFinite);
+      const best = valid.length ? Math.max(...valid) : null;
+      return `<tr><td>GW${gw}</td>${enriched.map((p, idx) => {
+        const c = p.weeks?.[gw];
+        const val = vals[idx];
+        const tier = fdrTier(c?.difficulty);
+        const opp = shortFixture(c);
+        return `<td class="${best !== null && val === best ? "best-val" : ""}">${number(val, 2)} <span class="fdr-pill ${tier.cls}">${escape(opp)}</span></td>`;
+      }).join("")}</tr>`;
+    }).join("");
+    workspaceBody.innerHTML = `<div class="detail-head">
+        <div><h2 style="margin-bottom:2px">Comparing ${enriched.length} Players</h2><p class="muted" style="margin:0;font-size:.82rem">Green highlights best value per row · GW ${selected[0]}–${selected.at(-1)}</p></div>
+        <button type="button" data-clear-picks>Clear comparison</button>
+      </div>
+      <div class="compare-grid">${cards}</div>
+      <div class="detail-section">
+        <h3>Key Metrics &amp; Components</h3>
+        <div class="table-wrap compare-table"><table><thead><tr><th>Metric</th>${enriched.map((p) => `<th>${escape(p.name)}</th>`).join("")}</tr></thead><tbody>${compRows}</tbody></table></div>
+      </div>
+      <div class="detail-section">
+        <h3>GW-by-GW Comparison (${escape(metricLabel())})</h3>
+        <div class="table-wrap compare-table"><table><thead><tr><th>GW</th>${enriched.map((p) => `<th>${escape(p.name)}</th>`).join("")}</tr></thead><tbody>${gwCompareRows}</tbody></table></div>
+      </div>`;
   }
 
-  el("#dream-focus", root).addEventListener("change", () => draw());
-  for (const selector of ["#search", "#position", "#club", "#max-price", "#min-mins", "#hide-unavail"]) {
-    el(selector, root).addEventListener(selector === "#search" || selector === "#max-price" || selector === "#min-mins" ? "input" : "change", () => { page = 0; draw(); });
+  function draw(updateChart = true) {
+    const selected = weeks();
+    const { playersSet, roles } = dreamSets(selected);
+    const rows = filteredRows(selected);
+    const label = metricLabel();
+    scatterMetricNote.textContent = label;
+    el("#dream-focus", root).disabled = !roles.size;
+    renderPickerState();
+    renderPickerDropdown();
+    root.querySelectorAll("[data-wtab]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.wtab === uiState.explorerTab)));
+    presetSeg.hidden = uiState.explorerTab !== "overview";
+    root.querySelectorAll("[data-preset]").forEach((btn) => btn.classList.toggle("active", btn.dataset.preset === preset));
+    if (updateChart) {
+      scatter.update({
+        rows,
+        yKey: scatterY === "rate" ? "scatterRate" : "scatterPerGameweek",
+        yLabel: label,
+        includeNoAppearances: el("#include-no-appearances", root).checked,
+        dreamRoles: roles,
+        selectedIds: uiState.selectedIds,
+        playerId: uiState.selectedIds[0] ?? null,
+        focus: roles.size > 0 && el("#dream-focus", root).checked,
+      });
+    }
+    if (uiState.explorerTab === "overview") renderOverview(rows, selected, playersSet);
+    else if (uiState.explorerTab === "by-gw") renderByGameweek(rows, selected);
+    else renderDetailsCompare(selected);
   }
-  horizon.addEventListener("change", () => { page = 0; showDreamTeam(); });
-  for (const name of ["pool", "watchlist"]) el(`#${name}`, root).addEventListener("click", () => { tab = name; page = 0; draw(); });
-  root.querySelectorAll("[data-preset]").forEach((btn) => btn.addEventListener("click", () => {
-    preset = btn.dataset.preset;
-    root.querySelectorAll("[data-preset]").forEach((b) => b.classList.toggle("active", b === btn));
-    page = 0;
-    draw();
-  }));
-  root.querySelectorAll("[data-wmode]").forEach((btn) => btn.addEventListener("click", () => {
-    watchMode = btn.dataset.wmode;
-    root.querySelectorAll("[data-wmode]").forEach((b) => b.classList.toggle("active", b === btn));
-    draw();
-  }));
-  el("#include-no-appearances", root).addEventListener("change", () => draw());
-  const customPanel = el("#scatter-custom-panel", root);
+
   function syncCustomChips() {
     root.querySelectorAll("[data-scomp]").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(scatterCustom.includes(btn.dataset.scomp)));
     });
   }
-  function syncTableFromScatter() {
+
+  function syncTableFromMetric() {
     if (scatterMode === "total") {
-      preset = "overview";
+      preset = "summary";
       sort = scatterY === "rate" ? "rate" : "perGameweek";
     } else if (scatterMode === "attack") {
       preset = "attack";
-      sort = "xpGi";
+      sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
     } else if (scatterMode === "defence") {
       preset = "defence";
-      sort = "xpDefNet";
+      sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
     } else {
       preset = "components";
       sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
     }
     direction = -1;
-    root.querySelectorAll("[data-preset]").forEach((b) => b.classList.toggle("active", b.dataset.preset === preset));
     page = 0;
+    matrixPage = 0;
   }
+
+  for (const selector of ["#position", "#club", "#max-price", "#min-mins", "#hide-unavail"]) {
+    el(selector, root).addEventListener(selector === "#max-price" || selector === "#min-mins" ? "input" : "change", () => {
+      page = 0;
+      matrixPage = 0;
+      draw();
+    });
+  }
+  horizon.addEventListener("change", () => {
+    uiState.horizonIndex = Number(horizon.value);
+    page = 0;
+    matrixPage = 0;
+    draw();
+  });
+  el("#include-no-appearances", root).addEventListener("change", () => draw());
+  el("#dream-focus", root).addEventListener("change", () => draw());
+
   root.querySelectorAll("[data-smetric]").forEach((btn) => btn.addEventListener("click", () => {
     const next = btn.dataset.smetric;
     if (next === "custom" && scatterMode !== "custom") {
@@ -1082,7 +1463,7 @@ async function explorer(root) {
     scatterMode = next;
     customPanel.hidden = scatterMode !== "custom";
     root.querySelectorAll("[data-smetric]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-    syncTableFromScatter();
+    syncTableFromMetric();
     draw();
   }));
   root.querySelectorAll("[data-scomp]").forEach((btn) => btn.addEventListener("click", () => {
@@ -1094,74 +1475,103 @@ async function explorer(root) {
       scatterCustom = [...scatterCustom, key];
     }
     syncCustomChips();
-    syncTableFromScatter();
+    syncTableFromMetric();
     draw();
   }));
   root.querySelectorAll("[data-sy]").forEach((btn) => btn.addEventListener("click", () => {
     scatterY = btn.dataset.sy;
-    root.querySelectorAll("[data-sy]").forEach((b) => b.setAttribute("aria-pressed", b === btn));
+    root.querySelectorAll("[data-sy]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
     if (sort === "perGameweek" || sort === "rate") sort = scatterY === "rate" ? "rate" : "perGameweek";
     if (sort === "scatterPerGameweek" || sort === "scatterRate") sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
     draw();
   }));
-  root.querySelectorAll("[data-dmode]").forEach((btn) => btn.addEventListener("click", () => {
-    dreamMode = btn.dataset.dmode;
-    root.querySelectorAll("[data-dmode]").forEach((b) => b.classList.toggle("active", b === btn));
-    showDreamTeam();
+  root.querySelectorAll("[data-wtab]").forEach((btn) => btn.addEventListener("click", () => {
+    uiState.explorerTab = btn.dataset.wtab;
+    draw(false);
+  }));
+  root.querySelectorAll("[data-preset]").forEach((btn) => btn.addEventListener("click", () => {
+    preset = btn.dataset.preset;
+    page = 0;
+    draw(false);
   }));
 
-  dreamResult.addEventListener("click", (event) => {
-    const target = event.target.closest("[data-player]");
-    if (target) showPlayer(Number(target.dataset.player));
+  pickerInput.addEventListener("focus", () => { pickerOpen = true; renderPickerDropdown(); });
+  pickerInput.addEventListener("input", () => { pickerQuery = pickerInput.value; pickerOpen = true; renderPickerDropdown(); });
+  pickerInput.addEventListener("blur", () => { window.setTimeout(() => { pickerOpen = false; pickerDropdown.hidden = true; }, 160); });
+  pickerDropdown.addEventListener("mousedown", (event) => {
+    const btn = event.target.closest("[data-pick]");
+    if (!btn) return;
+    event.preventDefault();
+    toggleComparePlayer(Number(btn.dataset.pick));
+    draw();
+  });
+  pickerChips.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-unpick]");
+    if (!btn) return;
+    uiState.selectedIds = uiState.selectedIds.filter((id) => id !== Number(btn.dataset.unpick));
+    draw();
+  });
+  pickerClear.addEventListener("click", () => {
+    uiState.selectedIds = [];
+    draw();
   });
 
-  function syncVisibleWatchlist() {
-    if (!root.isConnected) {
-      document.removeEventListener("visibilitychange", syncVisibleWatchlist);
-    } else if (document.visibilityState === "visible" && !saving) {
-      void getPrefs().then((state) => {
-        if (!saving && root.isConnected) { watchlist = state.watchlist; draw(); }
-      }).catch((error) => message(watchStatus, error));
-    }
-  }
   paging.addEventListener("click", (event) => {
-    if (event.target.dataset.page) { page += Number(event.target.dataset.page); draw(); }
+    if (event.target.dataset.page) { page += Number(event.target.dataset.page); draw(false); }
+    if (event.target.dataset.mpage) { matrixPage += Number(event.target.dataset.mpage); draw(false); }
   });
-  let saving = false;
-  document.addEventListener("visibilitychange", syncVisibleWatchlist);
-  list.addEventListener("click", async (event) => {
-    const { sort: key, watch, player } = event.target.dataset;
-    if (key) {
+  workspaceBody.addEventListener("click", (event) => {
+    const sortBtnEl = event.target.closest("[data-sort]");
+    if (sortBtnEl) {
+      const key = sortBtnEl.dataset.sort;
       direction = sort === key ? -direction : ["name", "team", "pos"].includes(key) ? 1 : -1;
       sort = key;
       page = 0;
       draw(false);
-      el(`[data-sort="${key}"]`, list)?.focus();
+      el(`[data-sort="${key}"]`, workspaceBody)?.focus();
+      return;
     }
-    if (player) {
-      selectedPlayer = Number(player);
+    const msortEl = event.target.closest("[data-msort]");
+    if (msortEl) {
+      const key = msortEl.dataset.msort;
+      matrixSort = matrixSort.key === key ? { key, dir: -matrixSort.dir } : { key, dir: key === "name" ? 1 : -1 };
+      matrixPage = 0;
+      draw(false);
+      el(`[data-msort="${key}"]`, workspaceBody)?.focus();
+      return;
+    }
+    const toggleBtn = event.target.closest("[data-toggle-pick]");
+    if (toggleBtn) {
+      toggleComparePlayer(Number(toggleBtn.dataset.togglePick));
       draw();
-      el(`[data-player="${selectedPlayer}"]`, list)?.focus();
-      showPlayer(selectedPlayer);
+      return;
     }
-    if (watch && !saving) {
-      const id = Number(watch);
-      saving = true;
-      event.target.disabled = true;
-      try {
-        ({ watchlist } = await savePrefs({ playerId: id, watched: !watchlist.includes(id) }));
-        watchStatus.classList.remove("error");
-        watchStatus.textContent = "Watchlist saved.";
-        draw();
-      } catch (error) {
-        message(watchStatus, error);
-      } finally {
-        saving = false;
-        event.target.disabled = false;
-      }
+    const playerBtn = event.target.closest("[data-player]");
+    if (playerBtn) {
+      addComparePlayer(Number(playerBtn.dataset.player));
+      uiState.explorerTab = "details";
+      draw();
+      return;
+    }
+    const unpickBtn = event.target.closest("[data-unpick]");
+    if (unpickBtn) {
+      uiState.selectedIds = uiState.selectedIds.filter((id) => id !== Number(unpickBtn.dataset.unpick));
+      draw();
+      return;
+    }
+    if (event.target.closest("[data-clear-picks]")) {
+      uiState.selectedIds = [];
+      draw();
+      return;
+    }
+    if (event.target.closest("#sample-compare")) {
+      const top = [...players].sort((a, b) => (b.total_points || 0) - (a.total_points || 0)).slice(0, 2);
+      uiState.selectedIds = top.map((p) => p.id);
+      draw();
     }
   });
-  showDreamTeam();
+
+  draw();
 }
 
 function renderGfmTable(block) {
@@ -1246,8 +1656,8 @@ async function methodology(root) {
       <details><summary>Comparison Slate</summary><p>${escape(ledger.slate.join(", "))}</p></details></section>`;
 }
 
-const views = { "my-season": mySeason, explorer, research, methodology };
-const pageTitles = { "my-season": "My Season", explorer: "Player Explorer", research: "Research", methodology: "How Projections Work" };
+const views = { "my-season": mySeason, "dream-team": dreamTeam, explorer, "club-fixture": clubFixture, research, methodology };
+const pageTitles = { "my-season": "My Season", "dream-team": "Dream Team", explorer: "Player Explorer", "club-fixture": "Club & Fixture", research: "Research", methodology: "How Projections Work" };
 async function renderPage(moveFocus = false) {
   const startingFocus = document.activeElement;
   const hash = location.hash.slice(1);
