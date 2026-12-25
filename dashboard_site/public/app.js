@@ -8,6 +8,7 @@ import {
   gwProjectionBarsSvg,
   matchupTier,
   normalizeChip,
+  percentBarSvg,
   pickStartingXI,
   summarizeScheduleAnomalies,
   trajectoryChartSvg,
@@ -439,10 +440,10 @@ function mySeason(root) {
           ${buildChipInventoryHtml(chips, snapshot.meta.planning_gw_ids?.[0] ?? (latest?.gw === 38 ? 39 : null))}
           ${chipAdoptionChartSvg({ globalWeeks: globalGws, userChips: chips })}
           <div class="legend-row">
-            <span class="legend-item"><i class="legend-dot" style="background:#b29aff"></i>BB</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#ffba65"></i>TC</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#68b6ff"></i>WC</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#60e5b2"></i>FH</span>
+            <span class="legend-item"><i class="legend-dot dot-purple"></i>BB</span>
+            <span class="legend-item"><i class="legend-dot dot-amber"></i>TC</span>
+            <span class="legend-item"><i class="legend-dot dot-blue"></i>WC</span>
+            <span class="legend-item"><i class="legend-dot dot-emerald"></i>FH</span>
             <span class="legend-item">Dashed lines = your chip weeks</span>
           </div>
         </section>
@@ -477,10 +478,10 @@ function mySeason(root) {
         el("#traj-chart", results).innerHTML = trajectoryChartSvg({
           weeks: enriched.map((w) => w.gw), series, metric, logScale, chips,
         });
-        el("#log-wrap", results).style.display = metric === "rank" ? "inline-flex" : "none";
-        const legendColors = ["#68b6ff", "#b29aff", "#60e5b2", "#ffba65"];
+        el("#log-wrap", results).hidden = metric !== "rank";
+        const legendClasses = ["dot-blue", "dot-purple", "dot-emerald", "dot-amber"];
         el("#rival-legend", results).innerHTML = series.map((s, idx) =>
-          `<span class="legend-item"><i class="legend-dot" style="background:${legendColors[idx % legendColors.length]}"></i>${escape(s.name)}</span>`).join("");
+          `<span class="legend-item"><i class="legend-dot ${legendClasses[idx % legendClasses.length]}"></i>${escape(s.name)}</span>`).join("");
       }
 
       results.querySelectorAll("[data-metric]").forEach((btn) => {
@@ -691,7 +692,7 @@ async function dreamTeam(root) {
     <p class="notice" id="snapshot-age"></p>
     <section class="card">
       <div class="title-row">
-        <label style="display:flex;align-items:center;gap:8px">Planning Horizon
+        <label class="horizon-inline">Planning Horizon
           <select id="dt-horizon" ${horizons.length ? "" : "disabled"}>${
             horizons.map(([start, end], index) => option(index, start === end
               ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`, index === uiState.horizonIndex)).join("")
@@ -730,7 +731,7 @@ async function dreamTeam(root) {
       ${tile("Formation", escape(xi.formation), `${xi.starters.length} XI + ${xi.bench.length} Bench`)}
       ${tile(`GW${firstWeek} XI xP (w/ C)`, number(xi.gw1XiXp, 1), "Starting XI + Captain bonus")}
       ${tile("Horizon Squad xP", number(result.total_xp ?? xi.horizonSquadXp, 1), `GW ${firstWeek}–${lastWeek}`)}
-      <div class="tile"><small>Budget Spent</small><b>£${number(xi.totalCost, 1)}m</b><span class="sub">£${number(result.leftover ?? Math.max(0, 100 - xi.totalCost), 1)}m ITB</span><div class="budget-bar"><span style="width:${spentPct.toFixed(0)}%"></span></div></div>
+      <div class="tile"><small>Budget Spent</small><b>£${number(xi.totalCost, 1)}m</b><span class="sub">£${number(result.leftover ?? Math.max(0, 100 - xi.totalCost), 1)}m ITB</span><div class="budget-bar">${percentBarSvg(spentPct, { fill: "#60e5b2", height: 7 })}</div></div>
     </div>`;
 
     if (uiState.dreamMode === "pitch") {
@@ -926,8 +927,8 @@ async function clubFixture(root) {
     <section class="card">
       <div class="title-row">
         <div>
-          <h2 style="margin-bottom:2px">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"}</h2>
-          <p class="muted" style="margin:0;font-size:.82rem">${hasXg
+          <h2 class="mb-2">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"}</h2>
+          <p class="muted sub-note">${hasXg
             ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). Click any club to inspect past Gameweeks &amp; attacking share below.`
             : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."}</p>
         </div>
@@ -936,7 +937,7 @@ async function clubFixture(root) {
         ${hasXg ? `<div class="seg" role="group" aria-label="Matchup Rating view">
           ${Object.entries(MATCHUP_MODE_META).map(([mode, info]) => `<button type="button" data-mmode="${mode}" aria-pressed="${uiState.matchupMode === mode}">${escape(info.label)}</button>`).join("")}
         </div>` : ""}
-        <div class="legend-row" id="matchup-legend" style="margin:0"></div>
+        <div class="legend-row m-0" id="matchup-legend"></div>
       </div>
       <div id="fdr-matrix-wrap"></div>
     </section>
@@ -1006,7 +1007,7 @@ async function clubFixture(root) {
 
     const headHtml = `<div class="club-details-head">
       <div class="club-details-title">
-        <h2 style="margin:0">Club Details</h2>
+        <h2 class="m-0">Club Details</h2>
         <select id="club-detail-select" aria-label="Select club for details">${clubOptions}</select>
       </div>
       ${recordPills}
@@ -1051,7 +1052,7 @@ async function clubFixture(root) {
           nameHtml,
           p ? posPill(p.pos) : "—",
           p && Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "—",
-          `<div class="share-bar-cell"><div class="share-bar-track"><div class="share-bar-fill" style="width:${sharePct.toFixed(1)}%"></div></div><span class="share-bar-val">${number(entry[sm.shareKey], 1)}%</span></div>`,
+          `<div class="share-bar-cell"><div class="share-bar-track">${percentBarSvg(sharePct, { fill: "#68b6ff", height: 8 })}</div><span class="share-bar-val">${number(entry[sm.shareKey], 1)}%</span></div>`,
           number(entry.xgi, 2),
           number(entry.xg, 2),
           number(entry.xa, 2),
@@ -1069,7 +1070,7 @@ async function clubFixture(root) {
           <div class="club-subsection-head">
             <div>
               <h3>Past Gameweek Performance</h3>
-              <div class="club-chart-legend"><span><i style="background:#60e5b2"></i>xG For</span><span><i style="background:#ff8078"></i>xGA Against</span></div>
+              <div class="club-chart-legend"><span><i class="dot-emerald"></i>xG For</span><span><i class="dot-coral"></i>xGA Against</span></div>
             </div>
             <div class="seg" role="group" aria-label="Venue filter">
               ${[["all", "All"], ["home", "Home"], ["away", "Away"]].map(([v, lbl]) => `<button type="button" data-cvenue="${v}" aria-pressed="${venue === v}">${lbl}</button>`).join("")}
@@ -1082,7 +1083,7 @@ async function clubFixture(root) {
           <div class="club-subsection-head">
             <div>
               <h3>Club Attacking Share</h3>
-              <p class="muted" style="margin:2px 0 0;font-size:.8rem">Club total: <b>${number(windowData.club_xgi, 2)}</b> xGI (${number(windowData.club_xg, 2)} xG · ${number(windowData.club_xa, 2)} xA) across ${windowData.fixtures_count} matches · % uses true club total</p>
+              <p class="muted sub-note-sm">Club total: <b>${number(windowData.club_xgi, 2)}</b> xGI (${number(windowData.club_xg, 2)} xG · ${number(windowData.club_xa, 2)} xA) across ${windowData.fixtures_count} matches · % uses true club total</p>
             </div>
             <div class="share-controls">
               <div class="seg" role="group" aria-label="Attacking share metric">
@@ -1151,11 +1152,11 @@ async function clubFixture(root) {
         : "";
       const fdrTierAvg = fdrTier(s.avg_fdr);
       const summaryCells = hasXg
-        ? `<td style="text-align:center"><span class="fdr-pill ${matchupTier(s.total_net_xgd != null && s.matches_in_horizon > 0 ? s.total_net_xgd / s.matches_in_horizon : null, "overall").cls}">${signed(s.total_net_xgd, 2)}</span></td>
-          <td style="text-align:center"><span class="fdr-pill ${matchupTier(s.total_exp_xg != null && s.matches_in_horizon > 0 ? s.total_exp_xg / s.matches_in_horizon : null, "attack").cls}">${number(s.total_exp_xg, 2)}</span></td>
-          <td style="text-align:center"><span class="fdr-pill ${matchupTier(s.avg_exp_xga, "defence").cls}">${number(s.avg_exp_xga, 2)}</span></td>
-          <td style="text-align:center"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`
-        : `<td style="text-align:center"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`;
+        ? `<td class="ta-c"><span class="fdr-pill ${matchupTier(s.total_net_xgd != null && s.matches_in_horizon > 0 ? s.total_net_xgd / s.matches_in_horizon : null, "overall").cls}">${signed(s.total_net_xgd, 2)}</span></td>
+          <td class="ta-c"><span class="fdr-pill ${matchupTier(s.total_exp_xg != null && s.matches_in_horizon > 0 ? s.total_exp_xg / s.matches_in_horizon : null, "attack").cls}">${number(s.total_exp_xg, 2)}</span></td>
+          <td class="ta-c"><span class="fdr-pill ${matchupTier(s.avg_exp_xga, "defence").cls}">${number(s.avg_exp_xga, 2)}</span></td>
+          <td class="ta-c"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`
+        : `<td class="ta-c"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`;
 
       const cells = weeks.map((gw) => {
         const g = r.weeks?.[String(gw)];
@@ -1352,7 +1353,7 @@ async function explorer(root) {
             <button type="button" data-sy="rate" aria-pressed="false">/ 90</button>
           </div>
         </div>
-        <div id="scatter-custom-panel" class="comp-chips" role="group" aria-label="Custom scoring components" style="margin:0;width:100%" hidden>
+        <div id="scatter-custom-panel" class="comp-chips custom-comp-panel" role="group" aria-label="Custom scoring components" hidden>
           ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
         </div>
       </div>
@@ -1372,7 +1373,7 @@ async function explorer(root) {
       <div class="title-row scatter-head">
         <div>
           <h2>Value &amp; Differential Landscape</h2>
-          <p class="muted" style="margin:0;font-size:.82rem">Y-axis synced to shared metric: <strong id="scatter-metric-note">Total xP / GW</strong></p>
+          <p class="muted sub-note">Y-axis synced to shared metric: <strong id="scatter-metric-note">Total xP / GW</strong></p>
         </div>
       </div>
       <div class="scatter-viewbar">
@@ -1404,7 +1405,7 @@ async function explorer(root) {
         </div>
         <div class="scatter-matches" data-scatter-matches hidden></div>
       </div>
-      <div class="scatter-dock" style="align-items:center">
+      <div class="scatter-dock align-center">
         <p class="scatter-preview" data-scatter-preview></p>
         <button type="button" class="primary" data-scatter-details disabled>Details &amp; Compare</button>
       </div>
@@ -1416,10 +1417,10 @@ async function explorer(root) {
         <p class="notice" data-scatter-status role="status"></p>
       </div>
       <div class="legend-row">
-        <span class="legend-item"><i class="legend-dot" style="background:#ffba65"></i>GKP</span>
-        <span class="legend-item"><i class="legend-dot" style="background:#60e5b2"></i>DEF</span>
-        <span class="legend-item"><i class="legend-dot" style="background:#68b6ff"></i>MID</span>
-        <span class="legend-item"><i class="legend-dot" style="background:#ff8078"></i>FWD</span>
+        <span class="legend-item"><i class="legend-dot dot-amber"></i>GKP</span>
+        <span class="legend-item"><i class="legend-dot dot-emerald"></i>DEF</span>
+        <span class="legend-item"><i class="legend-dot dot-blue"></i>MID</span>
+        <span class="legend-item"><i class="legend-dot dot-coral"></i>FWD</span>
         <span class="legend-item"><i class="legend-ring legend-ring-xi"></i>Dream Team XI</span>
         <span class="legend-item"><i class="legend-ring legend-ring-bench"></i>Dream Team bench</span>
         <span class="legend-item"><i class="legend-ring legend-ring-selected"></i>Selected / Compare</span>
@@ -1427,7 +1428,7 @@ async function explorer(root) {
       </div>
     </section>
     <section class="card" id="workspace-card">
-      <div class="title-row" style="margin-bottom:14px">
+      <div class="title-row mb-14">
         <div class="workspace-tabs" role="group" aria-label="Explorer workspace view">
           <button type="button" data-wtab="overview" aria-pressed="true">Overview</button>
           <button type="button" data-wtab="by-gw" aria-pressed="false">By Gameweek</button>
@@ -1587,7 +1588,7 @@ async function explorer(root) {
         <span>${posPill(p.pos)} <strong>${escape(p.name)}</strong> <small class="muted">${escape(p.team)} · £${number(p.price, 1)}m</small></span>
         <small>${picked ? "✓ Selected" : "Add"}</small>
       </button>`;
-    }).join("") || `<div class="muted" style="padding:8px 10px;font-size:.82rem">No players found</div>`;
+    }).join("") || `<div class="muted picker-empty">No players found</div>`;
     pickerDropdown.hidden = false;
   }
 
@@ -1701,16 +1702,16 @@ async function explorer(root) {
         <td class="sticky-col">
           <span class="rank-badge">#${rank}</span>
           <button type="button" class="link" data-player="${p.id}">${escape(p.name)}</button>
-          <div style="margin-top:2px;margin-left:26px;display:flex;align-items:center;gap:4px">
+          <div class="matrix-player-meta">
             ${posPill(p.pos)}<small class="muted">${escape(p.team)} · £${number(p.price, 1)}m</small>${availFlag(p)}
             <button type="button" class="table-select-btn${picked ? " is-selected" : ""}" data-toggle-pick="${p.id}" aria-label="${picked ? "Remove" : "Compare"} ${escape(p.name)}">${picked ? "✓" : "+"}</button>
           </div>
         </td>
-        <td style="text-align:center;font-weight:750">${number(p.matrixTotal, 2)}</td>
+        <td class="ta-c-bold">${number(p.matrixTotal, 2)}</td>
         ${cells}
       </tr>`;
     }).join("");
-    workspaceBody.innerHTML = `<p class="muted" style="font-size:.82rem;margin-bottom:8px">Ranked by <strong>${escape(metricLabel())}</strong> · Click any Gameweek header to rank players for that week</p>
+    workspaceBody.innerHTML = `<p class="muted sub-note mb-8">Ranked by <strong>${escape(metricLabel())}</strong> · Click any Gameweek header to rank players for that week</p>
       <div class="table-wrap matrix-wrap" tabindex="0"><table>
         <thead><tr>${thBtn("name", "Player", "sticky-col")}${thBtn("horizon", scatterY === "rate" ? "Horizon / 90" : "Horizon Total", "gw-th")}${selected.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
         <tbody>${body || `<tr><td colspan="${selected.length + 2}" class="muted">No matching players.</td></tr>`}</tbody>
@@ -1724,7 +1725,7 @@ async function explorer(root) {
     paging.innerHTML = "";
     const picked = uiState.selectedIds.map((id) => lookup.get(id)).filter(Boolean);
     if (!picked.length) {
-      workspaceBody.innerHTML = `<div style="padding:12px 0">
+      workspaceBody.innerHTML = `<div class="details-empty">
         <h3>Details &amp; Compare</h3>
         <p class="muted">Select 1 player for the full projection &amp; Reality Check breakdown, or 2–${MAX_COMPARE} players for side-by-side comparison. Use the searchable picker above or click <strong>+</strong> / any player name.</p>
         <button type="button" id="sample-compare">Compare top 2 players</button>
@@ -1784,13 +1785,13 @@ async function explorer(root) {
 
       workspaceBody.innerHTML = `<div class="detail-head">
           <div>
-            <h2 style="margin-bottom:4px">${escape(p.full_name || p.name)} ${posPill(p.pos)}</h2>
+            <h2 class="mb-4">${escape(p.full_name || p.name)} ${posPill(p.pos)}</h2>
             <small>${escape(p.team_full || p.team)} · ${Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "Price unavailable"} · Own ${percent(p.ownership_pct)}</small>
           </div>
           <button type="button" data-unpick="${p.id}">Remove selection</button>
         </div>
         ${banner}
-        ${badges ? `<div class="row-center" style="margin-bottom:8px">${badges}</div>` : ""}
+        ${badges ? `<div class="row-center mb-8">${badges}</div>` : ""}
         <div class="tiles">
           ${tile("Horizon xP", number(t.xp, 2), `${number(t.perGameweek, 2)} / GW`)}
           ${tile("xMins / GW", number(t.minutes, 1))}
@@ -1903,7 +1904,7 @@ async function explorer(root) {
       }).join("")}</tr>`;
     }).join("");
     workspaceBody.innerHTML = `<div class="detail-head">
-        <div><h2 style="margin-bottom:2px">Comparing ${enriched.length} Players</h2><p class="muted" style="margin:0;font-size:.82rem">Green highlights best value per row · GW ${selected[0]}–${selected.at(-1)}</p></div>
+        <div><h2 class="mb-2">Comparing ${enriched.length} Players</h2><p class="muted sub-note">Green highlights best value per row · GW ${selected[0]}–${selected.at(-1)}</p></div>
         <button type="button" data-clear-picks>Clear comparison</button>
       </div>
       <div class="compare-grid">${cards}</div>
@@ -2184,10 +2185,10 @@ async function methodology(root) {
     ${data.pipeline_layers.map((layer) => `<details class="card" open><summary>${escape(layer.name)}</summary>
       <p>${escape(layer.summary)}</p><pre>${escape(layer.formula)}</pre><p>${escape(layer.details)}</p></details>`).join("")}
     <section class="card"><h2>Candidate policy</h2><p>${escape(ledger.policy)}</p>
-      <div class="ratio-bar" role="img" aria-label="${ledger.shipped_count} shipped levers vs ${ledger.dead_count} dead levers">
-        <span class="ratio-shipped" style="width:${shippedPct.toFixed(1)}%"></span>
-        <span class="ratio-dead" style="width:${(100 - shippedPct).toFixed(1)}%"></span>
-      </div>
+      <svg class="ratio-bar" viewBox="0 0 100 18" preserveAspectRatio="none" role="img" aria-label="${ledger.shipped_count} shipped levers vs ${ledger.dead_count} dead levers">
+        <rect x="0" y="0" width="${shippedPct.toFixed(1)}" height="18" fill="#60e5b2"/>
+        <rect x="${shippedPct.toFixed(1)}" y="0" width="${(100 - shippedPct).toFixed(1)}" height="18" fill="#94a3b8"/>
+      </svg>
       <div class="tiles">${tile("Shipped levers", ledger.shipped_count)}${tile("Dead levers", ledger.dead_count)}</div>
       <details><summary>Comparison Slate</summary><p>${escape(ledger.slate.join(", "))}</p></details></section>`;
 }

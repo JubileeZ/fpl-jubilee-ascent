@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   bulletBarHtml,
@@ -144,8 +145,12 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
     { key: "xp_goals", label: "Goals", value: 3.0 },
     { key: "xp_conceded", label: "Conceded", value: -0.5 },
   ]);
-  assert.match(stack, /comp-bar/);
+  assert.match(stack, /<svg class="comp-bar"/);
+  assert.match(stack, /<rect[^>]+fill="#ababb3"/);
+  assert.match(stack, /<rect[^>]+fill="#68b6ff"/);
+  assert.match(stack, /comp-dot-xp_goals/);
   assert.match(stack, /Conceded <b>-0\.50<\/b>/);
+  assert.doesNotMatch(stack, /style="/);
 
   const bars = gwProjectionBarsSvg([{ gw: 16, fixture: "WOL (H)", difficulty: 2, xp: 7.2 }]);
   assert.match(bars, /WOL/);
@@ -153,6 +158,8 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
 
   const bullet = bulletBarHtml(5, 3.8, "Goals vs xG");
   assert.match(bullet, /\+1\.20/);
+  assert.match(bullet, /<svg class="bullet-track-svg"/);
+  assert.doesNotMatch(bullet, /style="/);
 });
 
 test("camera presets hide collapsed depth axes and keep Ownership vs Price oriented properly", () => {
@@ -273,4 +280,11 @@ test("clubXgHistoryChartSvg renders accessible grouped bars and handles empty in
   assert.match(svg, /GW1 BRE \(H\) 2-1 · xG 2\.10 vs xGA 0\.80/);
   assert.match(svg, /G1/);
   assert.match(svg, /MCI/);
+});
+
+test("dashboard_site JS modules emit zero inline style attributes for strict production CSP", async () => {
+  for (const name of ["app.js", "charts.js", "scatter3d.js", "table.js", "snapshot.js"]) {
+    const source = await readFile(new URL(`../dashboard_site/public/${name}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /style="/, `${name} must not emit inline style="..." attributes under strict CSP`);
+  }
 });

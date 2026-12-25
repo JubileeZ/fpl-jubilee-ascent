@@ -428,27 +428,35 @@ export function chipAdoptionChartSvg({ globalWeeks, userChips = [] }) {
   </svg>`;
 }
 
+export function percentBarSvg(pct, { cls = "bar-svg", fill = "#60e5b2", height = 8 } = {}) {
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  return `<svg class="${esc(cls)}" viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="${clamped.toFixed(1)}" height="${height}" rx="${(height / 2).toFixed(1)}" fill="${esc(fill)}"/></svg>`;
+}
+
 export function componentStackHtml(entries) {
   const positives = entries.filter((e) => e.key !== "xp_conceded" && Number.isFinite(e.value) && e.value > 0);
   const conceded = entries.find((e) => e.key === "xp_conceded");
   const totalPos = positives.reduce((sum, e) => sum + e.value, 0);
   if (totalPos <= 0) return `<p class="muted">No positive component projections in this horizon.</p>`;
 
+  let cursor = 0;
   const segments = positives.map((e) => {
-    const pct = (e.value / totalPos) * 100;
+    const share = (e.value / totalPos) * 100;
+    const width = (e.value / totalPos) * 1000;
+    const x = cursor;
+    cursor += width;
     const color = COMP_COLORS[e.key] || "#ababb3";
-    return `<span class="comp-seg" style="width:${pct.toFixed(2)}%;background:${color}" title="${esc(e.label)}: ${e.value.toFixed(2)} xP (${pct.toFixed(0)}%)"></span>`;
+    return `<rect x="${x.toFixed(2)}" y="0" width="${width.toFixed(2)}" height="22" fill="${color}"><title>${esc(e.label)}: ${e.value.toFixed(2)} xP (${share.toFixed(0)}%)</title></rect>`;
   }).join("");
   const legend = positives.map((e) => {
     const pct = (e.value / totalPos) * 100;
-    const color = COMP_COLORS[e.key] || "#ababb3";
-    return `<span class="comp-chip"><i style="background:${color}"></i>${esc(e.label)} <b>${e.value.toFixed(2)}</b> <small>(${pct.toFixed(0)}%)</small></span>`;
+    return `<span class="comp-chip"><i class="comp-dot comp-dot-${esc(e.key)}"></i>${esc(e.label)} <b>${e.value.toFixed(2)}</b> <small>(${pct.toFixed(0)}%)</small></span>`;
   }).join("");
   const negPill = conceded && Number.isFinite(conceded.value) && conceded.value < 0
     ? `<span class="comp-chip comp-neg">Conceded <b>${conceded.value.toFixed(2)}</b></span>` : "";
   const aria = positives.slice(0, 3).map((e) => `${e.label} ${((e.value / totalPos) * 100).toFixed(0)}%`).join(", ");
 
-  return `<div class="comp-bar" role="img" aria-label="${esc(`Share of positive xP: ${aria}`)}">${segments}</div><div class="comp-legend">${legend}${negPill}</div>`;
+  return `<svg class="comp-bar" viewBox="0 0 1000 22" preserveAspectRatio="none" role="img" aria-label="${esc(`Share of positive xP: ${aria}`)}">${segments}</svg><div class="comp-legend">${legend}${negPill}</div>`;
 }
 
 export function gwProjectionBarsSvg(gwRows) {
@@ -487,11 +495,15 @@ export function bulletBarHtml(actual, expected, label) {
   const e = expected;
   const max = Math.max(1, a, e);
   const delta = a - e;
+  const expW = ((e / max) * 100).toFixed(1);
+  const actW = ((a / max) * 100).toFixed(1);
   return `<div class="bullet-row">
     <div class="bullet-head"><span>${esc(label)}</span><span><b>${a}</b> vs ${e.toFixed(2)} <small class="${delta >= 0 ? "pos-text" : "neg-text"}">(${delta >= 0 ? "+" : ""}${delta.toFixed(2)})</small></span></div>
     <div class="bullet-track">
-      <div class="bullet-expected" style="width:${((e / max) * 100).toFixed(1)}%"></div>
-      <div class="bullet-actual" style="width:${((a / max) * 100).toFixed(1)}%"></div>
+      <svg class="bullet-track-svg" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="0" y="0" width="${expW}" height="14" rx="5" fill="#494950"/>
+        <rect x="0" y="3" width="${actW}" height="8" rx="4" fill="#68b6ff"/>
+      </svg>
     </div>
   </div>`;
 }
