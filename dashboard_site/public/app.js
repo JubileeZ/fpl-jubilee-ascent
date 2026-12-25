@@ -5,8 +5,10 @@ import {
   deltaComboChartSvg,
   fdrTier,
   gwProjectionBarsSvg,
+  matchupTier,
   normalizeChip,
   pickStartingXI,
+  summarizeScheduleAnomalies,
   trajectoryChartSvg,
   xpHeatClass,
 } from "./charts.js";
@@ -79,7 +81,9 @@ const uiState = {
   selectedIds: [],
   explorerTab: "overview",
   dreamMode: "pitch",
-  fdrSort: { key: "avg", dir: 1 },
+  matchupMode: "overall",
+  fdrSort: null,
+  lastMatchupHasXg: null,
 };
 
 function message(target, error) {
@@ -675,91 +679,287 @@ async function dreamTeam(root) {
   draw();
 }
 
-async function clubFixture(root) {
-  const snapshot = await request("/projections.json");
-  const data = await snapshot.json();
-  const { players, meta } = data;
-  const weeks = meta.unfinished_gameweeks ?? [];
+function buildLegacyClubMatchups(players, weeks) {
   const clubMap = new Map();
   for (const p of players) {
     if (!p.team) continue;
     let entry = clubMap.get(p.team);
     if (!entry) {
-      entry = { club: p.team, clubFull: p.team_full || p.team, gws: {}, avg: null };
+      entry = {
+        club_id: p.team_id ?? p.team,
+        club: p.team,
+        club_full: p.team_full || p.team,
+        baseline_xg: null,
+        baseline_xga: null,
+        weeks: {},
+        summary: { matches_in_horizon: 0, bgw_gws: [], dgw_gws: [], total_net_xgd: null, total_exp_xg: null, avg_exp_xga: null, avg_fdr: null },
+      };
       clubMap.set(p.team, entry);
     }
     for (const gw of weeks) {
-      if (entry.gws[gw]?.diff != null && entry.gws[gw]?.opp !== "—") continue;
+      const k = String(gw);
+      if (entry.weeks[k]?.fdr != null) continue;
       const cell = p.weeks?.[gw];
       if (!cell) continue;
       const opp = shortFixture(cell);
       const diff = Number.isFinite(cell?.difficulty) ? Number(cell.difficulty) : null;
-      if (!entry.gws[gw] || (entry.gws[gw].diff == null && diff !== null) || (entry.gws[gw].opp === "—" && opp !== "—")) {
-        entry.gws[gw] = { opp, diff };
+      if (opp && opp !== "—") {
+        entry.weeks[k] = {
+          count: 1,
+          matches: [{ opponent: opp, label: opp, fdr: diff, exp_xg: null, exp_xga: null, net_xgd: null }],
+          fdr: diff, exp_xg: null, exp_xga: null, net_xgd: null, avg_exp_xg: null, avg_net_xgd: null,
+        };
       }
     }
   }
   for (const entry of clubMap.values()) {
-    const diffs = weeks.map((gw) => entry.gws[gw]?.diff).filter(Number.isFinite);
-    entry.avg = diffs.length ? diffs.reduce((acc, value) => acc + value, 0) / diffs.length : null;
+    const fdrs = [];
+    let count = 0;
+    const bgws = [];
+    for (const gw of weeks) {
+      const cell = entry.weeks[String(gw)];
+      if (!cell || cell.count === 0) {
+        entry.weeks[String(gw)] = { count: 0, matches: [], fdr: null, exp_xg: null, exp_xga: null, net_xgd: null, avg_exp_xg: null, avg_net_xgd: null };
+        bgws.push(gw);
+      } else {
+        count += cell.count;
+        if (Number.isFinite(cell.fdr)) fdrs.push(cell.fdr);
+      }
+    }
+    entry.summary = {
+      matches_in_horizon: count,
+      bgw_gws: bgws,
+      dgw_gws: [],
+      total_net_xgd: null,
+      total_exp_xg: null,
+      avg_exp_xga: null,
+      avg_fdr: fdrs.length ? fdrs.reduce((a, b) => a + b, 0) / fdrs.length : null,
+    };
   }
-  const clubRows = [...clubMap.values()];
+  return { has_xg_history: false, league_xg: null, league_xgc: null, clubs: [...clubMap.values()] };
+}
+
+const MATCHUP_MODE_META = {
+  overall: {
+    label: "Overall (Net xGD)",
+    sortKey: "net_xgd",
+    sortDir: -1,
+    gwValue: (cell, forColor) => (forColor ? (cell.avg_net_xgd ?? cell.net_xgd) : cell.net_xgd),
+    headText: (cell) => signed(cell.net_xgd, 2),
+    matchText: (m) => signed(m.net_xgd, 2),
+    legend: [
+      ["fdr-easy", "Easy ≥ +0.40"],
+      ["fdr-mid", "Mid −0.40 to +0.40"],
+      ["fdr-hard", "Hard < −0.40"],
+    ],
+  },
+  attack: {
+    label: "Attack (Exp xG)",
+    sortKey: "exp_xg",
+    sortDir: -1,
+    gwValue: (cell, forColor) => (forColor ? (cell.avg_exp_xg ?? cell.exp_xg) : cell.exp_xg),
+    headText: (cell) => number(cell.exp_xg, 2),
+    matchText: (m) => number(m.exp_xg, 2),
+    legend: [
+      ["fdr-easy", "Easy ≥ 1.70"],
+      ["fdr-mid", "Mid 1.20–1.70"],
+      ["fdr-hard", "Hard < 1.20"],
+    ],
+  },
+  defence: {
+    label: "Defence (Exp xGA)",
+    sortKey: "exp_xga",
+    sortDir: 1,
+    gwValue: (cell) => cell.exp_xga,
+    headText: (cell) => number(cell.exp_xga, 2),
+    matchText: (m) => number(m.exp_xga, 2),
+    legend: [
+      ["fdr-easy", "Easy ≤ 1.20"],
+      ["fdr-mid", "Mid 1.20–1.70"],
+      ["fdr-hard", "Hard > 1.70"],
+    ],
+  },
+};
+
+function renderScheduleStrip(clubs, weeks) {
+  const { bgws, dgws } = summarizeScheduleAnomalies(clubs, weeks);
+  if (!bgws.length && !dgws.length) {
+    return `<div class="schedule-strip">No Blank or Double Gameweeks in GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"}.</div>`;
+  }
+  const rows = [
+    ...dgws.map(({ gw, clubs: list }) => `<div class="bgw-dgw-row"><span class="dgw-badge">DGW</span><strong>GW${gw}</strong><span>${list.map((c) => escape(c)).join(", ")}</span></div>`),
+    ...bgws.map(({ gw, clubs: list }) => `<div class="bgw-dgw-row"><span class="bgw-badge">BGW</span><strong>GW${gw}</strong><span>${list.map((c) => escape(c)).join(", ")}</span></div>`),
+  ].join("");
+  return `<div class="schedule-strip has-anomalies"><strong>Schedule alerts (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</strong><div class="bgw-dgw-list">${rows}</div></div>`;
+}
+
+async function clubFixture(root) {
+  const snapshot = await request("/projections.json");
+  const data = await snapshot.json();
+  const { players, meta } = data;
+  const weeks = meta.unfinished_gameweeks ?? [];
+  const matchups = data.club_matchups?.clubs?.length
+    ? data.club_matchups
+    : buildLegacyClubMatchups(players, weeks);
+  const hasXg = Boolean(matchups.has_xg_history);
+  const clubRows = matchups.clubs ?? [];
+
+  if (!hasXg) {
+    uiState.fdrSort = { key: "avg_fdr", dir: 1 };
+  } else if (!uiState.fdrSort || uiState.lastMatchupHasXg === false) {
+    const modeMeta = MATCHUP_MODE_META[uiState.matchupMode] ?? MATCHUP_MODE_META.overall;
+    uiState.fdrSort = { key: modeMeta.sortKey, dir: modeMeta.sortDir };
+  }
+  uiState.lastMatchupHasXg = hasXg;
 
   root.innerHTML = `<h1>Club &amp; Fixture</h1>
-    <p class="muted">Modified FDR matrix across the snapshot Planning Horizon (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</p>
+    <p class="muted">${hasXg ? "Matchup Rating across the snapshot Planning Horizon" : "Modified FDR matrix across the snapshot Planning Horizon"} (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</p>
     <p class="notice" id="snapshot-age"></p>
+    ${renderScheduleStrip(clubRows, weeks)}
     <section class="card">
       <div class="title-row">
         <div>
-          <h2 style="margin-bottom:2px">Modified FDR Matrix</h2>
-          <p class="muted" style="margin:0;font-size:.82rem">Official difficulty shifted −0.25 at home or +0.25 away, averaged across Double Gameweeks. Lower FDR = easier run.</p>
+          <h2 style="margin-bottom:2px">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"}</h2>
+          <p class="muted" style="margin:0;font-size:.82rem">${hasXg
+            ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). DGW totals sum Net xGD &amp; Exp xG and average Exp xGA per match; colors use per-match average.`
+            : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."}</p>
         </div>
-        <div class="legend-row" style="margin:0">
-          <span class="fdr-pill fdr-easy">Easy ≤ 2.25</span>
-          <span class="fdr-pill fdr-mid">Mid 2.25–3.5</span>
-          <span class="fdr-pill fdr-hard">Hard &gt; 3.5</span>
-        </div>
+      </div>
+      <div class="matchup-controls">
+        ${hasXg ? `<div class="seg" role="group" aria-label="Matchup Rating view">
+          ${Object.entries(MATCHUP_MODE_META).map(([mode, info]) => `<button type="button" data-mmode="${mode}" aria-pressed="${uiState.matchupMode === mode}">${escape(info.label)}</button>`).join("")}
+        </div>` : ""}
+        <div class="legend-row" id="matchup-legend" style="margin:0"></div>
       </div>
       <div id="fdr-matrix-wrap"></div>
     </section>`;
 
   mountSnapshotAge(root, meta);
   const wrap = el("#fdr-matrix-wrap", root);
+  const legendEl = el("#matchup-legend", root);
+
+  const gwMetricValue = (cell, mode, forColor = false) => {
+    if (!cell || !cell.count) return null;
+    if (!hasXg) return cell.fdr;
+    const metaInfo = MATCHUP_MODE_META[mode] ?? MATCHUP_MODE_META.overall;
+    return metaInfo.gwValue(cell, forColor);
+  };
+
+  const matchValueText = (match, mode) => {
+    if (!hasXg) return `FDR ${fdrTier(match.fdr).label}`;
+    const metaInfo = MATCHUP_MODE_META[mode] ?? MATCHUP_MODE_META.overall;
+    return metaInfo.matchText(match);
+  };
 
   function draw() {
+    const mode = hasXg ? uiState.matchupMode : "fdr";
+    const legendItems = hasXg
+      ? (MATCHUP_MODE_META[mode] ?? MATCHUP_MODE_META.overall).legend
+      : [["fdr-easy", "Easy ≤ 2.25"], ["fdr-mid", "Mid 2.25–3.5"], ["fdr-hard", "Hard > 3.5"]];
+    legendEl.innerHTML = legendItems.map(([cls, text]) => `<span class="fdr-pill ${cls}">${escape(text)}</span>`).join("");
+
     const { key, dir } = uiState.fdrSort;
     const sorted = compareValues(clubRows, key, dir, (r) => {
-      if (key === "club") return r.clubFull;
-      if (key === "avg") return r.avg;
-      if (key.startsWith("gw:")) return r.gws[Number(key.slice(3))]?.diff;
-      return r.avg;
+      if (key === "club") return r.club_full;
+      if (key === "net_xgd") return r.summary?.total_net_xgd;
+      if (key === "exp_xg") return r.summary?.total_exp_xg;
+      if (key === "exp_xga") return r.summary?.avg_exp_xga;
+      if (key === "avg_fdr") return r.summary?.avg_fdr;
+      if (key.startsWith("gw:")) {
+        const cell = r.weeks?.[key.slice(3)];
+        return cell && cell.count > 0 ? gwMetricValue(cell, mode, false) : null;
+      }
+      return hasXg ? r.summary?.total_net_xgd : r.summary?.avg_fdr;
     });
+
     const icon = (k) => key === k ? (dir < 0 ? " ↓" : " ↑") : "";
     const thBtn = (k, label, cls = "") => `<th scope="col" class="${cls}${key === k ? " sorted-col" : ""}"><button type="button" class="sort-btn${key === k ? " is-sorted" : ""}" data-fsort="${k}">${escape(label)}${icon(k)}</button></th>`;
+
     const body = sorted.map((r) => {
-      const avgTier = fdrTier(r.avg);
+      const s = r.summary ?? {};
+      const bgwCount = s.bgw_gws?.length ?? 0;
+      const dgwCount = s.dgw_gws?.length ?? 0;
+      const hasScheduleDiff = weeks.length && (s.matches_in_horizon !== weeks.length || bgwCount > 0 || dgwCount > 0);
+      const matchBadge = hasScheduleDiff
+        ? `<span class="match-count-badge" title="${s.matches_in_horizon} matches in ${weeks.length} Gameweeks${bgwCount ? `, ${bgwCount} BGW` : ""}${dgwCount ? `, ${dgwCount} DGW` : ""}">${s.matches_in_horizon}G</span>`
+        : "";
+      const baseLine = hasXg && Number.isFinite(r.baseline_xg) && Number.isFinite(r.baseline_xga)
+        ? `<span class="club-base">${number(r.baseline_xg, 2)} / ${number(r.baseline_xga, 2)} xG</span>`
+        : "";
+      const fdrTierAvg = fdrTier(s.avg_fdr);
+      const summaryCells = hasXg
+        ? `<td style="text-align:center"><span class="fdr-pill ${matchupTier(s.total_net_xgd != null && s.matches_in_horizon > 0 ? s.total_net_xgd / s.matches_in_horizon : null, "overall").cls}">${signed(s.total_net_xgd, 2)}</span></td>
+          <td style="text-align:center"><span class="fdr-pill ${matchupTier(s.total_exp_xg != null && s.matches_in_horizon > 0 ? s.total_exp_xg / s.matches_in_horizon : null, "attack").cls}">${number(s.total_exp_xg, 2)}</span></td>
+          <td style="text-align:center"><span class="fdr-pill ${matchupTier(s.avg_exp_xga, "defence").cls}">${number(s.avg_exp_xga, 2)}</span></td>
+          <td style="text-align:center"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`
+        : `<td style="text-align:center"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`;
+
       const cells = weeks.map((gw) => {
-        const g = r.gws[gw];
-        const tier = fdrTier(g?.diff);
-        return `<td class="fdr-cell"><span class="fdr-chip ${tier.cls}"><span>${escape(g?.opp || "—")}</span><small>FDR ${tier.label}</small></span></td>`;
+        const g = r.weeks?.[String(gw)];
+        if (!g || !g.count) {
+          return `<td class="fdr-cell"><span class="bgw-chip">BGW</span></td>`;
+        }
+        const fdrInfo = fdrTier(g.fdr);
+        if (!hasXg) {
+          const oppText = g.count >= 2 ? g.matches.map((m) => m.label).join(" / ") : (g.matches?.[0]?.label || "—");
+          return `<td class="fdr-cell"><span class="fdr-chip ${fdrInfo.cls}"><span>${escape(oppText)}</span><small>FDR ${fdrInfo.label}</small></span></td>`;
+        }
+        const modeMeta = MATCHUP_MODE_META[mode] ?? MATCHUP_MODE_META.overall;
+        const colorVal = gwMetricValue(g, mode, true);
+        const tier = matchupTier(colorVal, mode);
+        const headVal = modeMeta.headText(g);
+        if (g.count >= 2) {
+          const splits = g.matches.map((m) => `<div class="dgw-split-row" title="${number(m.exp_xg, 2)} xG · ${number(m.exp_xga, 2)} xGA · FDR ${fdrTier(m.fdr).label}"><span>${escape(m.label)}</span><span>${escape(matchValueText(m, mode))} · ${number(m.exp_xg, 1)}/${number(m.exp_xga, 1)} · F${fdrTier(m.fdr).label}</span></div>`).join("");
+          return `<td class="fdr-cell"><div class="fdr-chip ${tier.cls}">
+            <div class="match-head"><span class="dgw-badge">DGW</span><strong>${escape(headVal)}</strong></div>
+            <div class="dgw-splits">${splits}</div>
+          </div></td>`;
+        }
+        const m = g.matches[0];
+        return `<td class="fdr-cell"><div class="fdr-chip ${tier.cls}">
+          <div class="match-head"><span>${escape(m.label)}</span><strong>${escape(headVal)}</strong></div>
+          <span class="match-sub">${number(m.exp_xg, 2)} · ${number(m.exp_xga, 2)}</span>
+          <small>FDR ${fdrTier(m.fdr).label}</small>
+        </div></td>`;
       }).join("");
+
       return `<tr>
-        <td class="sticky-col"><strong>${escape(r.clubFull)}</strong><br><small class="muted">${escape(r.club)}</small></td>
-        <td style="text-align:center"><span class="fdr-pill ${avgTier.cls}">${number(r.avg, 2)}</span></td>
+        <td class="sticky-col"><strong>${escape(r.club_full)}</strong>${matchBadge}<br><small class="muted">${escape(r.club)}</small>${baseLine}</td>
+        ${summaryCells}
         ${cells}
       </tr>`;
     }).join("");
+
+    const summaryHeaders = hasXg
+      ? `${thBtn("net_xgd", "Net xGD")}${thBtn("exp_xg", "Exp xG")}${thBtn("exp_xga", "Exp xGA")}${thBtn("avg_fdr", "Avg FDR")}`
+      : thBtn("avg_fdr", "Avg FDR");
+
     wrap.innerHTML = `<div class="table-wrap matrix-wrap fdr-matrix" tabindex="0"><table>
-      <thead><tr>${thBtn("club", "Club", "sticky-col")}${thBtn("avg", "Avg FDR")}${weeks.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
+      <thead><tr>${thBtn("club", "Club", "sticky-col")}${summaryHeaders}${weeks.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
       <tbody>${body}</tbody>
     </table></div>`;
   }
+
+  root.querySelectorAll("[data-mmode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextMode = btn.dataset.mmode;
+      if (!MATCHUP_MODE_META[nextMode]) return;
+      uiState.matchupMode = nextMode;
+      uiState.fdrSort = { key: MATCHUP_MODE_META[nextMode].sortKey, dir: MATCHUP_MODE_META[nextMode].sortDir };
+      root.querySelectorAll("[data-mmode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mmode === nextMode)));
+      draw();
+    });
+  });
 
   wrap.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-fsort]");
     if (!btn) return;
     const next = btn.dataset.fsort;
-    uiState.fdrSort = uiState.fdrSort.key === next ? { key: next, dir: -uiState.fdrSort.dir } : { key: next, dir: 1 };
+    const modeMeta = MATCHUP_MODE_META[uiState.matchupMode] ?? MATCHUP_MODE_META.overall;
+    const defaultDir = (next === "net_xgd" || next === "exp_xg" || (next.startsWith("gw:") && hasXg))
+      ? (next.startsWith("gw:") ? modeMeta.sortDir : -1)
+      : 1;
+    uiState.fdrSort = uiState.fdrSort.key === next ? { key: next, dir: -uiState.fdrSort.dir } : { key: next, dir: defaultDir };
     draw();
   });
   draw();
