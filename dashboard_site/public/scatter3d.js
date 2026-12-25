@@ -129,7 +129,7 @@ export function playersAtPoint(points, x, y, radius) {
     .sort((a, b) => playerName(a).localeCompare(playerName(b)) || a.id - b.id);
 }
 
-export function sceneSvg(scene, yKey, selected, dreamRoles, watchlist, focus = false, yLabel = null) {
+export function sceneSvg(scene, yKey, selected, dreamRoles, selectedIds = [], focus = false, yLabel = null) {
   const resolvedYLabel = yLabel || (yKey === "rate" ? "xP / 90" : "xP / GW");
   const axisNames = ["Price (£m)", resolvedYLabel, "Ownership (%)"];
   const { points, project, ranges } = scene;
@@ -180,16 +180,16 @@ export function sceneSvg(scene, yKey, selected, dreamRoles, watchlist, focus = f
     }
     return line(origin, end, "scatter-axis") + ticks + labelMarkup;
   }).join("");
-  const watched = new Set(watchlist);
+  const selectedSet = new Set(selectedIds);
   const dots = points
     .filter(({ x, y }) => x >= -24 && x <= width + 24 && y >= -24 && y <= height + 24)
     .map(({ x, y, player }) => {
       const role = dreamRoles.get(player.id);
       const radius = dotRadius(player, zoom);
       const title = [playerName(player), playerValues(player, yKey, resolvedYLabel), role].filter(Boolean).join(" · ");
-      return { role, markup: `<g opacity="${focus && !role && player.id !== selected ? .18 : 1}">
+      return { role, markup: `<g opacity="${focus && !role && !selectedSet.has(player.id) ? .18 : 1}">
       <circle data-point="${player.id}" cx="${x}" cy="${y}" r="${radius}" fill="${COLORS[player.pos] || "#ababb3"}"
-        stroke="${watched.has(player.id) ? "#64ddd9" : "#29292d"}" stroke-width="1.25"><title>${escape(title)}</title></circle>
+        stroke="${selectedSet.has(player.id) ? "#64ddd9" : "#29292d"}" stroke-width="1.25"><title>${escape(title)}</title></circle>
       ${role ? `<circle cx="${x}" cy="${y}" r="${radius + 2.5}" class="dream-outline" data-dream-role="${role}" aria-hidden="true"/>` : ""}
     </g>` };
     }).sort((a, b) => Number(Boolean(a.role)) - Number(Boolean(b.role))).map(({ markup }) => markup).join("");
@@ -214,7 +214,6 @@ export function sceneSvg(scene, yKey, selected, dreamRoles, watchlist, focus = f
 
 export function mountExplorerScatter(root, { onSelect, onDetails }) {
   const canvas = root.querySelector("[data-scatter-canvas]");
-  const picker = root.querySelector("[data-scatter-picker]");
   const preview = root.querySelector("[data-scatter-preview]");
   const matches = root.querySelector("[data-scatter-matches]");
   const details = root.querySelector("[data-scatter-details]");
@@ -223,7 +222,7 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
   const viewButtons = [...root.querySelectorAll("[data-view]")];
   let camera = { ...CAMERA };
   let viewport = { width: WIDTH, height: HEIGHT };
-  let data = { players: [], yKey: "perGameweek", yLabel: null, dreamRoles: new Map(), focus: false, watchlist: [] };
+  let data = { players: [], yKey: "perGameweek", yLabel: null, dreamRoles: new Map(), focus: false, selectedIds: [] };
   let selected = null;
   let hovered = null;
   let scene;
@@ -309,7 +308,7 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
 
   function draw() {
     scene = projectionScene(data.players, data.yKey, camera, viewport);
-    canvas.innerHTML = sceneSvg(scene, data.yKey, selected, data.dreamRoles, data.watchlist, data.focus, data.yLabel);
+    canvas.innerHTML = sceneSvg(scene, data.yKey, selected, data.dreamRoles, data.selectedIds, data.focus, data.yLabel);
   }
 
   function animateTo(target, name) {
@@ -360,7 +359,6 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
   function select(id) {
     selected = id;
     hovered = null;
-    picker.value = id ?? "";
     details.disabled = id === null;
     clearMatches();
     draw();
@@ -567,12 +565,8 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
   canvas.addEventListener("pointerup", endPointer);
   matches.addEventListener("click", (event) => {
     const option = event.target.closest("[data-candidate]");
-    if (option) {
-      select(Number(option.dataset.candidate));
-      picker.focus();
-    }
+    if (option) select(Number(option.dataset.candidate));
   });
-  picker.addEventListener("change", () => select(picker.value ? Number(picker.value) : null));
   details.addEventListener("click", () => { if (selected !== null) onDetails(selected); });
   viewButtons.forEach((button) => button.addEventListener("click", () => {
     const preset = CAMERA_PRESETS[button.dataset.view];
@@ -599,10 +593,10 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
   }));
 
   return {
-    update({ rows, yKey, yLabel = null, includeNoAppearances, dreamRoles, watchlist, playerId, focus }) {
+    update({ rows, yKey, yLabel = null, includeNoAppearances, dreamRoles, selectedIds = [], playerId, focus }) {
       syncViewport();
       const { plotted, unavailable } = chartPlayers(rows, yKey, includeNoAppearances, dreamRoles);
-      data = { players: plotted, yKey, yLabel, dreamRoles, watchlist, focus };
+      data = { players: plotted, yKey, yLabel, dreamRoles, selectedIds, focus };
       selected = plotted.some((player) => player.id === playerId) ? playerId : null;
       hovered = null;
       const hidden = rows.length - plotted.length - unavailable;
@@ -612,14 +606,6 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
         unavailable ? `${unavailable} missing a chart value` : "",
         playerId != null && selected === null && rows.some((player) => player.id === playerId) ? "Selected player available in the table" : "",
       ].filter(Boolean).join(" · ");
-      const sorted = [...plotted].sort((a, b) => playerName(a).localeCompare(playerName(b)) || a.id - b.id);
-      const names = sorted.map(playerName);
-      const duplicates = new Set(names.filter((name, index) => names[index - 1] === name));
-      picker.innerHTML = '<option value="">Select player</option>' + sorted.map((player, index) => {
-        const name = names[index];
-        return `<option value="${player.id}">${escape(duplicates.has(name) ? `${name} · #${player.id}` : name)}</option>`;
-      }).join("");
-      picker.value = selected ?? "";
       details.disabled = selected === null;
       clearMatches();
       draw();
