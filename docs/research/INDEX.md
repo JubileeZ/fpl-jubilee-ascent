@@ -4,6 +4,8 @@
 
 ## Active Topics (`docs/research/`)
 
+- **`xG -> FPL Assists` Spillover (Stage A `Do Not Advance`; `inconclusive`; `0` `S-2` looks, 2026-12-25):** [Note](xg-assist-spillover/xg-assist-spillover.md) · [Summary CSV](xg-assist-spillover/s1_stage_a_projection_summary.csv) `points_mse_delta` · `assists_points_mse_delta` · `xi_blend50_delta` · [Guards CSV](xg-assist-spillover/s1_stage_a_guards.csv) · [Pos CSV](xg-assist-spillover/s1_stage_a_pos_breakdown.csv) · [Lead CSV](xg-assist-spillover/s1_stage_a_lead_breakdown.csv)
+
 - **Transfer Planner V2 minutes (2026-12-23, shadow)** — [Research plan](transfer-planner-v2/transfer-planner-v2.md) · [Discovery replay](transfer-planner-v2/discovery-replay.md) · [Shadow discovery map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411)
 
 - **Goalkeeper Rare-Event & Save-Rate Shrinkage (`A2` `open` Bundle Pool; `A1` `inconclusive`; `0` `S-2` looks, `#397–#399`, 2026-12-21):** [Note](gk-rare-event-save-shrinkage/gk-rare-event-save-shrinkage.md) · [Summary CSV](gk-rare-event-save-shrinkage/s1_standalone_summary.csv) `sum_delta_blend50` · `points_mse_delta` · [Decision Diffs](gk-rare-event-save-shrinkage/s1_decision_diffs.csv)
