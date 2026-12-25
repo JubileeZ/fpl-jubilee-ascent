@@ -48,13 +48,14 @@ test("retired preferences endpoint returns 401 unauthenticated and 404 authentic
   assert.equal((await worker.fetch(new Request(url, { method: "POST", headers, body: JSON.stringify({ playerId: 5, watched: true }) }), { BUCKET: bucket })).status, 404);
 });
 
-test("snapshot age shows an overdue refresh after twelve hours", () => {
+test("snapshot age shows an overdue refresh after twenty-four hours", () => {
   const ageAt = (now) => snapshotAge(meta.projection_generated_at, Date.parse(now));
   assert.deepEqual(ageAt("2026-12-20T06:22:59Z"), { label: "Snapshot age unavailable", overdue: false });
   assert.deepEqual(snapshotAge(null), { label: "Snapshot age unavailable", overdue: false });
   assert.deepEqual(ageAt("2026-12-20T06:23:30Z"), { label: "Snapshot age less than 1 min", overdue: false });
-  assert.deepEqual(ageAt("2026-12-20T18:22:59Z"), { label: "Snapshot age 11h 59m", overdue: false });
-  assert.deepEqual(ageAt("2026-12-20T18:23:00Z"), { label: "Snapshot age 12h 0m", overdue: true });
+  assert.deepEqual(ageAt("2026-12-20T18:23:00Z"), { label: "Snapshot age 12h 0m", overdue: false });
+  assert.deepEqual(ageAt("2026-12-21T06:22:59Z"), { label: "Snapshot age 23h 59m", overdue: false });
+  assert.deepEqual(ageAt("2026-12-21T06:23:00Z"), { label: "Snapshot age 1d 0h", overdue: true });
   assert.deepEqual(ageAt("2026-12-21T07:23:00Z"), { label: "Snapshot age 1d 1h", overdue: true });
 });
 

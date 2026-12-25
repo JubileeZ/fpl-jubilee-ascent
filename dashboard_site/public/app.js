@@ -627,10 +627,10 @@ async function dreamTeam(root) {
         const isV = p.id === xi.viceId;
         const badge = isC ? `<span class="cap-badge" title="Captain">C</span>` : isV ? `<span class="cap-badge vc" title="Vice-Captain">V</span>` : "";
         return `<button type="button" class="pitch-card pos-border-${escape(p.pos)}" data-player="${p.id}" aria-label="${escape(`${position[p.pos] || p.pos} ${p.name}, ${p.team}, £${number(p.price, 1)}m, ${number(totals(p, selected).xp, 1)} xP`)}">
-          ${badge}
           <span class="pc-top">
             ${slot ? `<span class="pc-slot">${escape(slot)}</span>` : ""}
             <span class="pc-pos pos-${escape(p.pos)}">${escape(position[p.pos] || p.pos)}</span>
+            ${badge}
           </span>
           <span class="pc-name">${escape(p.name)}</span>
           <span class="pc-meta">${escape(p.team)} · £${number(p.price, 1)}m</span>
@@ -768,7 +768,6 @@ async function clubFixture(root) {
 async function explorer(root) {
   const snapshot = await request("/projections.json");
   const data = await snapshot.json();
-  const published = snapshot.headers.get("Last-Modified");
   const { players, meta } = data;
   let sort = "perGameweek";
   let direction = -1;
@@ -913,11 +912,7 @@ async function explorer(root) {
       </div>
       <div id="workspace-body"></div>
       <div id="paging" class="paging-bar"></div>
-    </section>
-    <details class="card"><summary>Projection snapshot</summary>
-      ${published ? `<p>Published to Site ${escape(stamp(published))}.</p>` : "<p>Bundled snapshot.</p>"}
-      <p>FPL inputs updated ${escape(stamp(meta.inputs_updated_at))}.</p>
-    </details>`;
+    </section>`;
 
   mountSnapshotAge(root, meta);
   const horizon = el("#horizon", root);
