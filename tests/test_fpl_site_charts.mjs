@@ -7,8 +7,10 @@ import {
   deltaComboChartSvg,
   fdrTier,
   gwProjectionBarsSvg,
+  matchupTier,
   normalizeChip,
   pickStartingXI,
+  summarizeScheduleAnomalies,
   trajectoryChartSvg,
   xpHeatClass,
 } from "../dashboard_site/public/charts.js";
@@ -222,4 +224,38 @@ test("projectionScene and sceneSvg adapt viewBox, scale, pan offsets, and vertic
   const panned = projectionScene(players, "perGameweek", { ...CAMERA_PRESETS["3d"], panX: 45, panY: -25 }, { width: 800, height: 500 });
   assert.equal(Math.round(panned.points[0].x - base.points[0].x), 45);
   assert.equal(Math.round(panned.points[0].y - base.points[0].y), -25);
+});
+
+test("matchupTier applies fixed thresholds across overall, attack, and defence modes", () => {
+  assert.deepEqual(matchupTier(0.40, "overall"), { label: "+0.40", cls: "fdr-easy" });
+  assert.deepEqual(matchupTier(0.39, "overall"), { label: "+0.39", cls: "fdr-mid" });
+  assert.deepEqual(matchupTier(-0.40, "overall"), { label: "-0.40", cls: "fdr-mid" });
+  assert.deepEqual(matchupTier(-0.41, "overall"), { label: "-0.41", cls: "fdr-hard" });
+  assert.deepEqual(matchupTier(null, "overall"), { label: "—", cls: "fdr-mid" });
+
+  assert.deepEqual(matchupTier(1.70, "attack"), { label: "1.70", cls: "fdr-easy" });
+  assert.deepEqual(matchupTier(1.20, "attack"), { label: "1.20", cls: "fdr-mid" });
+  assert.deepEqual(matchupTier(1.19, "attack"), { label: "1.19", cls: "fdr-hard" });
+
+  assert.deepEqual(matchupTier(1.20, "defence"), { label: "1.20", cls: "fdr-easy" });
+  assert.deepEqual(matchupTier(1.70, "defence"), { label: "1.70", cls: "fdr-mid" });
+  assert.deepEqual(matchupTier(1.71, "defence"), { label: "1.71", cls: "fdr-hard" });
+});
+
+test("summarizeScheduleAnomalies reports empty state and detects BGW/DGW clubs", () => {
+  const normalClubs = [
+    { club: "ARS", weeks: { 16: { count: 1 }, 17: { count: 1 } } },
+    { club: "MCI", weeks: { 16: { count: 1 }, 17: { count: 1 } } },
+  ];
+  assert.deepEqual(summarizeScheduleAnomalies(normalClubs, [16, 17]), { bgws: [], dgws: [] });
+
+  const anomalyClubs = [
+    { club: "ARS", weeks: { 26: { count: 2 }, 31: { count: 0 } } },
+    { club: "MCI", weeks: { 26: { count: 1 }, 31: { count: 0 } } },
+    { club: "WOL", weeks: { 26: { count: 2 }, 31: { count: 1 } } },
+  ];
+  assert.deepEqual(summarizeScheduleAnomalies(anomalyClubs, [26, 31]), {
+    bgws: [{ gw: 31, clubs: ["ARS", "MCI"] }],
+    dgws: [{ gw: 26, clubs: ["ARS", "WOL"] }],
+  });
 });

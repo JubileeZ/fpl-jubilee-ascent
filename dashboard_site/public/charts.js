@@ -30,6 +30,51 @@ export function fdrTier(difficulty) {
   return { label: value % 1 === 0 ? String(value) : value.toFixed(1), cls: "fdr-hard" };
 }
 
+export function matchupTier(value, mode = "overall") {
+  if (value == null || value === "") return { label: "—", cls: "fdr-mid" };
+  const num = Number(value);
+  if (!Number.isFinite(num)) return { label: "—", cls: "fdr-mid" };
+  if (mode === "attack") {
+    const label = num.toFixed(2);
+    if (num >= 1.70) return { label, cls: "fdr-easy" };
+    if (num < 1.20) return { label, cls: "fdr-hard" };
+    return { label, cls: "fdr-mid" };
+  }
+  if (mode === "defence") {
+    const label = num.toFixed(2);
+    if (num <= 1.20) return { label, cls: "fdr-easy" };
+    if (num > 1.70) return { label, cls: "fdr-hard" };
+    return { label, cls: "fdr-mid" };
+  }
+  const label = `${num >= 0 ? "+" : ""}${num.toFixed(2)}`;
+  if (num >= 0.40) return { label, cls: "fdr-easy" };
+  if (num < -0.40) return { label, cls: "fdr-hard" };
+  return { label, cls: "fdr-mid" };
+}
+
+export function summarizeScheduleAnomalies(clubs, weeks) {
+  const bgwMap = new Map();
+  const dgwMap = new Map();
+  for (const club of clubs ?? []) {
+    const code = club.club || club.club_full || "UNK";
+    for (const gw of weeks ?? []) {
+      const cell = club.weeks?.[String(gw)] ?? club.weeks?.[gw];
+      const count = cell ? Number(cell.count ?? (cell.matches ? cell.matches.length : 1)) : 0;
+      if (count === 0) {
+        if (!bgwMap.has(gw)) bgwMap.set(gw, []);
+        bgwMap.get(gw).push(code);
+      } else if (count >= 2) {
+        if (!dgwMap.has(gw)) dgwMap.set(gw, []);
+        dgwMap.get(gw).push(code);
+      }
+    }
+  }
+  const toList = (map) => [...map.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([gw, codes]) => ({ gw, clubs: [...codes].sort() }));
+  return { bgws: toList(bgwMap), dgws: toList(dgwMap) };
+}
+
 export function xpHeatClass(xpPerGw) {
   if (xpPerGw == null || xpPerGw === "") return "";
   const value = Number(xpPerGw);

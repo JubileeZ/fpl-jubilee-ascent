@@ -59,8 +59,12 @@ Player Explorer workspace tab: GW-by-GW projection matrix across active Planning
 _Avoid_: Schedule Heatmap (retired Watchlist view), Watchlist matrix, full-season GW38 matrix when snapshot horizon is 10 GWs
 
 **Club & Fixture**:
-Standalone Site tab labeled **Club & Fixture**. 20-club sortable Modified FDR Matrix across snapshot Planning Horizon (Official difficulty −0.25 home / +0.25 away, averaged across DGWs).
-_Avoid_: Team Explorer placeholder, mixing individual player projections into the club FDR table
+Standalone Site tab labeled **Club & Fixture**. 20-club sortable Matchup Rating Matrix across snapshot Planning Horizon with BGW/DGW tracking and split DGW match display; falls back to Modified FDR when no current-season xG history exists.
+_Avoid_: Team Explorer placeholder, mixing individual player projections into the club fixture table
+
+**Matchup Rating**:
+Head-to-head fixture strength metric pairing Club venue-blended attacking and defensive xG rates against opponent opposing-venue rates across three lenses: Overall (Net xGD = expected xG − expected xGA), Attack (expected xG), and Defence (expected xGA). Distinct from opponent-only Modified FDR and player-level Matchup Share.
+_Avoid_: Modified FDR, Matchup Share, Club Strength Vector, Dual-Vector Strength
 
 **Reality Check Triad**:
 Comparison of observed season Actuals, Opta Underlying Expected metrics, Forward Model Projections. **Overview** provides Reality Check preset; **Details & Compare** provides full breakdown.

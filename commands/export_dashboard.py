@@ -45,6 +45,7 @@ from projections.explorer_slice import (
     planning_horizon_slice,
 )
 from features.fdr import modified_fdr, official_fdr
+from projections.club_matchups import build_club_matchup_ratings
 from projections.expected_gw_score import appearance_probability
 from models.champion_trust import load_champion_trust
 from commands.price_report import build_price_change_report
@@ -484,6 +485,11 @@ def build_dashboard_dataset(
 
     gw_ids = sorted(all_gw_ids) if all_gw_ids else planning_gw_ids
     club_fixtures = load_club_gw_fixtures(processed_dir, club_map)
+    fixtures_path = processed_dir / "fixtures.parquet"
+    perf_path = processed_dir / "player_performances.parquet"
+    df_fixtures_raw = pd.read_parquet(fixtures_path) if fixtures_path.exists() else pd.DataFrame()
+    df_perf_raw = pd.read_parquet(perf_path) if perf_path.exists() else pd.DataFrame()
+    club_matchups = build_club_matchup_ratings(clubs_df, df_fixtures_raw, df_perf_raw, unfinished_gws)
     player_clubs = (
         players_df.set_index("id")["club_id"].dropna().astype(int).to_dict()
         if "id" in players_df.columns and "club_id" in players_df.columns
@@ -848,6 +854,7 @@ def build_dashboard_dataset(
             "global_gameweeks": global_gw_benchmarks,
         },
         "players": players_data,
+        "club_matchups": club_matchups,
     }
     return dataset
 
