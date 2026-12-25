@@ -6,7 +6,6 @@ const mime = {
   md: "text/plain; charset=utf-8",
 };
 const snapshotKey = "dashboard/projections.json";
-const watchLimit = 15;
 const json = (value, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
 const validId = (id) => Number.isSafeInteger(id) && id > 0;
 const gitSha = (sha) => typeof sha === "string" && /^[a-f0-9]{40}$/.test(sha);
@@ -26,34 +25,6 @@ async function snapshotMeta(bucket) {
   if (current?.customMetadata?.meta) return JSON.parse(current.customMetadata.meta);
   const file = current ? await bucket.get(snapshotKey) : null;
   return file ? (await file.json()).meta : JSON.parse(files["/projections.json"]).meta;
-}
-
-async function preferences(request, bucket, key) {
-  if (request.method === "GET") {
-    const record = await bucket.get(key);
-    const { watchlist = [] } = record ? await record.json() : {};
-    return json({ watchlist });
-  }
-  const change = await request.json().catch(() => null);
-  if (!change || !validId(change.playerId) || typeof change.watched !== "boolean") {
-    return json({ error: "Invalid preference update." }, 400);
-  }
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const record = await bucket.get(key);
-    const { watchlist = [] } = record ? await record.json() : {};
-    const state = { watchlist };
-    if (!change.watched) {
-      state.watchlist = state.watchlist.filter((id) => id !== change.playerId);
-    } else if (!state.watchlist.includes(change.playerId)) {
-      if (state.watchlist.length >= watchLimit) return json({ error: "Your Watchlist is full." }, 409);
-      state.watchlist.push(change.playerId);
-    }
-    const result = await bucket.put(key, JSON.stringify(state), {
-      onlyIf: record ? { etagMatches: record.etag } : { etagDoesNotMatch: "*" },
-    });
-    if (result) return json(state);
-  }
-  return json({ error: "Another device updated your dashboard. Try again." }, 409);
 }
 
 function snapshotValid(snapshot) {
@@ -209,9 +180,6 @@ export default {
     if (!user) return new Response("Sign in with ChatGPT to open this private dashboard.", { status: 401 });
     if (method !== "GET" && (method !== "POST" || request.headers.get("Origin") !== url.origin)) {
       return json({ error: "Request not allowed." }, 403);
-    }
-    if (pathname === "/api/preferences") {
-      return preferences(request, env.BUCKET, `preferences/${encodeURIComponent(user)}.json`);
     }
     if (pathname === "/projections.json") {
       if (method === "POST") return json({ error: "Projection snapshots are updated by GitHub Actions." }, 405);

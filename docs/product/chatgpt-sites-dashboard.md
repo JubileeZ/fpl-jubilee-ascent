@@ -2,12 +2,14 @@
 
 [Open FPL Jubilee Ascent](https://fpl-jubilee-ascent.jubileez.chatgpt.site) with owning ChatGPT account.
 
-- **My Season** — default landing page. Enter FPL Team ID to track rank, points, hits, bench points, chips, value and bank. View Gameweek attribution, Classic Mini-League standings, and up to three rival trajectories. Field starts blank on each visit. Site preferences store Watchlist only. The `#performance` link still opens My Season.
-- **Player Explorer** — browse without a Team ID. Search and filters, interactive 3D plot, sortable Player Pool and synced Watchlist metrics, Schedule Heatmap, Player Details, and Dream Team Pitch/Table View.
+- **My Season** — default landing. Enter FPL Team ID for rank, points, hits, bench points, chips, value, bank, Gameweek attribution, Classic Mini-League standings, ≤3 rival trajectories. Blank input per visit. `#performance` still opens My Season.
+- **Dream Team** — standalone tab: £100m legal 15 per Planning Horizon. Pitch View (non-wrapping single row per formation line, color-coded `GKP`/`DEF`/`MID`/`FWD` pills on XI + bench cards, bench auto-sub order `GKP`, `1`, `2`, `3`) and Table View. Player click opens **Player Explorer → Details & Compare**.
+- **Player Explorer** — browse without Team ID. Unified top rail (filters, Planning Horizon, shared metric preset + `/ GW` vs `/ 90`, searchable multi-select ≤4 players), interactive 3D plot, 3-tab workspace: **Overview**, **By Gameweek**, **Details & Compare**.
+- **Club & Fixture** — 20-club sortable Modified FDR Matrix across snapshot Planning Horizon (default easiest first; sort any GW).
 - **More → Research** — search and download research notes and open companion CSVs.
 - **More → How Projections Work** — read the projection pipeline, model formulas, and Candidate Ledger summary.
 
-Desktop header with Ascent brand mark, two primary links and **More**. Narrow screens retain bottom tabs. Black dashboard theme with Inter typography (Google Fonts CSP-allowed), 3D-axis My Season hero, and reduced-motion support. My Season Team ID instructions expand on demand.
+Desktop header with Ascent brand mark, four primary links (**My Season**, **Dream Team**, **Player Explorer**, **Club & Fixture**) and **More**. Narrow screens retain 4-column bottom tabs. Black dashboard theme with Inter typography (Google Fonts CSP-allowed), 3D-axis My Season hero, and reduced-motion support. My Season Team ID instructions expand on demand.
 
 ### Find your FPL Team ID
 
@@ -18,14 +20,17 @@ Desktop header with Ascent brand mark, two primary links and **More**. Narrow sc
 
 ## Explorer metrics and chart
 
-- Plot axes — X Price (£m), Y selectable scoring metric on `/ GW` or `/ 90`, Z Official Ownership (%). Metric selector offers `Total xP`, `Attacking`, `Defensive`, and `Custom` (multi-select across the 8 scoring components, inheriting the current selection). Y-axis and tooltip labels update to match.
-- Chart default — Players with season minutes. Optional inclusion of zero-minute Players. Full eligible pool retained in table. Chart reports excluded rows and unavailable coordinates.
-- Dot area scales with projected minutes per Gameweek up to 90. Saved Dream Team XI uses solid outlines, bench uses dashed outlines. Focus Dream Team dims other players and retains their coordinates and selection.
-- Chart navigation — four animated 3D camera presets (`3D`, `Value vs Price`, `Value vs Own`, `Own vs Price`) that hide depth-collapsed axes while flat, responsive full-width stage with fullscreen expand, scroll/pinch zoom, pan (Shift/middle/right-drag or two-finger drag), double-click/double-tap reset, drag/rotate buttons, keyboard controls, and player picker. Point or picker selection pins name and synchronizes table row by FPL Player ID. Overlapping points open Player list with full names, clubs, positions and exact values.
-- One-way chart → table sync — changing the chart's metric preset switches the Player Pool view and sort (`Total xP` → Overview, `Attacking` → Attacking sorted by `xP GI`, `Defensive` → Defensive sorted by `Def xP`, `Custom` → All Components sorted by `Selected / GW` or `Selected / 90`). Table-only views (`Reality Check`, `Underlying Attack`, `Underlying Defence`) stay independent of the 3D chart.
-- Table views — Overview, Reality Check, Attacking, Defensive, All Components, Underlying Attack, Underlying Defence. Season totals, per-appearance and per-90 rates, and forward xP labeled by scope. Match-based actuals use completed current-club fixtures where available. Recent history includes earlier-club fixtures from the same season.
-- Defensive table — average Official contributions per appearance. Player Details — threshold hits, appearances and DefCon Hit Rate. Separate observed values from projected DefCon points. Missing and inapplicable metrics display `—`.
-- Player Details — Goal and assist event rates separated from projected FPL points rates, all scoring components by Gameweek, last six completed fixture rows, and FPL season points, minutes, starts and ICT rates. Component bar shows share of positive xP. Signed component table includes deductions and net xP.
+- Shared Explorer rail — structural filters (`Position`, `Club`, `Max £m`, `Min xMins`, `Hide unavailable`, `Planning Horizon`), shared metric preset (`Total xP`, `Attacking`, `Defensive`, `Custom` multi-select across 8 components, `/ GW` or `/ 90`), searchable multi-select picker (≤4 players; cyan rings on 3D plot, full pool retained).
+- Plot axes — X Price (£m), Y shared scoring metric (`/ GW` or `/ 90`), Z Official Ownership (%).
+- Chart default — players with season minutes; optional zero-minute toggle; full eligible pool retained in tables; reports excluded rows and unavailable coordinates.
+- Dot area — scales with projected mins / GW (≤90). Dream Team XI uses solid outlines, bench dashed. Focus Dream Team dims other players while keeping coordinates and all selected compare players visible.
+- Chart navigation — four animated camera presets (`3D`, `Value vs Price`, `Value vs Own`, `Own vs Price`), fullscreen expand, scroll/pinch zoom, pan, double-click reset, orbit buttons, keyboard controls, clickable points (toggle multi-select ID; overlapping points open picker list).
+- One-way metric sync — shared metric updates 3D chart, **By Gameweek** matrix values/ranking, and **Overview** preset/sort (`Total xP` → `Summary`, `Attacking` → `Attacking` sorted by `Attack / GW` or `/ 90`, `Defensive` → `Defensive` sorted by `Def / GW` or `/ 90`, `Custom` → `All Components` sorted by `Selected / GW` or `/ 90`). Table-only presets (`Reality Check`, `Underlying Attack`, `Underlying Defence`) stay independent.
+- Workspace tabs:
+  - **Overview** — presets `Summary`, `Reality Check`, `Attacking`, `Defensive`, `All Components`, `Underlying Attack`, `Underlying Defence`. Season totals, per-app/per-90 rates, forward xP labeled by scope.
+  - **By Gameweek** — GW-by-GW matrix across active Planning Horizon, sticky Player column, `Horizon Total` / `Horizon / 90`, opponent/Modified FDR pills. Click any GW header to rank week.
+  - **Details & Compare** — 1 player: full breakdown (availability banner, verdict badges, component share bar, signed component table by GW, GW xP bars + Modified FDR table, Reality Check event vs FPL-point rates, DefCon hit rate, season totals, last 6 completed fixtures). 2–4 players: side-by-side cards, best-per-row highlighted metrics/all-8-components table, GW-by-GW comparison synced to shared metric.
+- Defensive table — average Official contributions per appearance. Details — threshold hits, appearances and DefCon Hit Rate. Separate observed values from projected DefCon points. Missing and inapplicable metrics display `—`.
 - My Season Chip Swing — chip-week net-point delta versus FPL average, less regular-week mean delta times benchmark-covered chip weeks. Chip-week delta also visible independently.
 
 ## Git refresh and Dream Team setup
@@ -34,7 +39,7 @@ Desktop header with Ascent brand mark, two primary links and **More**. Narrow sc
 
 Player Explorer shows age since projection generation and flags **Refresh overdue** after 12 hours. Age follows the displayed snapshot. Reload to check for newer projections. **Projection snapshot** shows R2 upload time as **Published to Site** and the FPL input timestamp. FPL deadline comes from the active snapshot.
 
-Explorer offers default next ten unfinished Gameweeks and each individual Gameweek in that window. GitHub Actions runs existing HiGHS solver for those options (up to 11), using the same forecast CSV and public Official inputs. Budget £100m. Explorer shows saved Dream Team when Planning Horizon changes. Projection and Dream Team coverage publish together; failed solver batch leaves previous snapshot active. Watchlist persists separately.
+Dream Team tab offers default next ten unfinished Gameweeks and each individual Gameweek in that window. GitHub Actions runs existing HiGHS solver for those options (up to 11), using the same forecast CSV and public Official inputs. Budget £100m. Dream Team and Player Explorer show saved Dream Team data for the selected Planning Horizon. Projection and Dream Team coverage publish together; failed solver batch leaves previous snapshot active.
 
 Selection change on `main` triggers refresh; next completed batch supplies current model to Player Explorer and all saved Dream Teams. How Projections Work content updates on Site publication. Credentialed User Squad ingest and Transfer Planner continue through [local CLI](../../README.md#weekly-loop).
 

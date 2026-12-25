@@ -38,21 +38,14 @@ function memoryBucket() {
   };
 }
 
-test("preferences protect legacy Team IDs and preserve the Watchlist", async () => {
+test("retired preferences endpoint returns 401 unauthenticated and 404 authenticated", async () => {
   const bucket = memoryBucket();
   const origin = "https://dashboard.example";
   const url = origin + "/api/preferences";
   const headers = { "oai-authenticated-user-id": "fixture-owner", Origin: origin };
-  const visit = (options = {}) => worker.fetch(new Request(url, { headers, ...options }), { BUCKET: bucket });
-  const update = (value) => visit({ method: "POST", body: JSON.stringify(value) });
-  const key = "preferences/fixture-owner.json";
-  await bucket.put(key, JSON.stringify({ entryId: 1234567, watchlist: [4] }));
-
-  assert.equal((await visit({ headers: {} })).status, 401);
-  assert.deepEqual(await (await visit()).json(), { watchlist: [4] });
-  assert.equal((await update({ entryId: 7654321 })).status, 400);
-  assert.deepEqual(await (await update({ playerId: 5, watched: true })).json(), { watchlist: [4, 5] });
-  assert.deepEqual(await (await bucket.get(key)).json(), { watchlist: [4, 5] });
+  assert.equal((await worker.fetch(new Request(url), { BUCKET: bucket })).status, 401);
+  assert.equal((await worker.fetch(new Request(url, { headers }), { BUCKET: bucket })).status, 404);
+  assert.equal((await worker.fetch(new Request(url, { method: "POST", headers, body: JSON.stringify({ playerId: 5, watched: true }) }), { BUCKET: bucket })).status, 404);
 });
 
 test("snapshot age shows an overdue refresh after twelve hours", () => {

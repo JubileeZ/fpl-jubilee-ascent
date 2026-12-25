@@ -46,6 +46,10 @@ _Avoid_: explorer Assume 90 toggle, Component Profile dual xMins|Assume 90 colum
 Retired label for the pre-ADR-0066 5% four-Gameweek lead rule. [Current active-season superiority and guard requirements](../adr/0070-weekly-planner-selection-and-champion-adoption.md) · [Certified checkpoint alphas and advisory settings](../testing/champion-adoption-pilot-report.md) · [Historical qualification rules](../adr/0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md#decisions).
 _Avoid_: Single-week win, 5% live promotion threshold, uncentered MBB `OR` gate, hardcoded point/guard tables, automatic promotion threshold
 
+**Player Watchlist**:
+Retired Site scouting list (≤15 players synced via `/api/preferences`). Replaced by **By Gameweek** matrix and multi-select **Details & Compare** (≤4 players) in **Player Explorer**.
+_Avoid_: Watchlist, Wishlist, `/api/preferences` sync, Schedule Heatmap sub-tab, Watchlist cyan ring
+
 ### Retired local dashboard and planner
 
 Historical definitions for the UI retired by [ADR 0084](../adr/0084-private-chatgpt-sites-dashboard.md). Current usage: [private Site](../product/chatgpt-sites-dashboard.md) and [local Transfer Planner](../../README.md#weekly-loop).
