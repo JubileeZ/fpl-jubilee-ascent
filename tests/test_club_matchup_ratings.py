@@ -186,3 +186,89 @@ def test_projection_snapshot_trims_club_matchups_and_recomputes_summary() -> Non
     assert ars["summary"] == summarize_club_horizon(ars["weeks"], [2], True)
     assert ars["summary"]["bgw_gws"] == []
     assert ars["summary"]["dgw_gws"] == [2]
+
+
+def test_past_fixtures_and_attacking_share_with_departed_player() -> None:
+    clubs = _synthetic_clubs()
+    fixtures = pd.DataFrame([
+        {"id": 1, "gameweek_id": 1, "kickoff_time": "2026-08-15T14:00:00Z", "home_club_id": 1, "away_club_id": 2, "finished": True, "team_h_score": 2, "team_a_score": 1, "team_h_difficulty": 2, "team_a_difficulty": 4},
+        {"id": 2, "gameweek_id": 2, "kickoff_time": "2026-08-22T14:00:00Z", "home_club_id": 3, "away_club_id": 1, "finished": True, "team_h_score": 1, "team_a_score": 1, "team_h_difficulty": 4, "team_a_difficulty": 2},
+        {"id": 3, "gameweek_id": 3, "kickoff_time": "2026-08-29T14:00:00Z", "home_club_id": 1, "away_club_id": 3, "finished": True, "team_h_score": 0, "team_a_score": 1, "team_h_difficulty": 2, "team_a_difficulty": 4},
+        {"id": 4, "gameweek_id": 4, "kickoff_time": "2026-09-05T14:00:00Z", "home_club_id": 2, "away_club_id": 1, "finished": True, "team_h_score": 0, "team_a_score": 2, "team_h_difficulty": 4, "team_a_difficulty": 2},
+        {"id": 5, "gameweek_id": 5, "kickoff_time": "2026-09-12T14:00:00Z", "home_club_id": 1, "away_club_id": 2, "finished": True, "team_h_score": 3, "team_a_score": 0, "team_h_difficulty": 2, "team_a_difficulty": 4},
+        {"id": 6, "gameweek_id": 6, "kickoff_time": "2026-09-19T14:00:00Z", "home_club_id": 3, "away_club_id": 1, "finished": True, "team_h_score": 0, "team_a_score": 1, "team_h_difficulty": 4, "team_a_difficulty": 2},
+        {"id": 7, "gameweek_id": 7, "kickoff_time": "2026-09-26T14:00:00Z", "home_club_id": 1, "away_club_id": 3, "finished": True, "team_h_score": 2, "team_a_score": 0, "team_h_difficulty": 2, "team_a_difficulty": 4},
+        {"id": 8, "gameweek_id": 8, "kickoff_time": "2026-10-03T14:00:00Z", "home_club_id": 1, "away_club_id": 2, "finished": False, "team_h_difficulty": 2, "team_a_difficulty": 4},
+    ])
+    perf_rows = []
+    # GW1 includes player 99 (later departed ARS) with 1.0 xG / 1.0 xA
+    for gw in range(1, 8):
+        ars_home = gw in (1, 3, 5, 7)
+        perf_rows.append({"player_id": 10, "fixture_id": gw, "gameweek_id": gw, "was_home": ars_home, "minutes": 90, "goals_scored": 1, "assists": 0, "expected_goals": 0.6, "expected_assists": 0.2, "expected_goals_conceded": 0.7})
+        perf_rows.append({"player_id": 11, "fixture_id": gw, "gameweek_id": gw, "was_home": ars_home, "minutes": 90, "goals_scored": 0, "assists": 1, "expected_goals": 0.2, "expected_assists": 0.4, "expected_goals_conceded": 0.7})
+        perf_rows.append({"player_id": 20, "fixture_id": gw, "gameweek_id": gw, "was_home": not ars_home, "minutes": 90, "goals_scored": 0, "assists": 0, "expected_goals": 0.7, "expected_assists": 0.3, "expected_goals_conceded": 1.0})
+    perf_rows.append({"player_id": 99, "fixture_id": 1, "gameweek_id": 1, "was_home": True, "minutes": 90, "goals_scored": 1, "assists": 1, "expected_goals": 1.0, "expected_assists": 1.0, "expected_goals_conceded": 0.7})
+
+    players = pd.DataFrame([
+        {"id": 10, "club_id": 1},
+        {"id": 11, "club_id": 1},
+        {"id": 20, "club_id": 2},
+        # player 99 transferred out to club 2
+        {"id": 99, "club_id": 2},
+    ])
+
+    result = build_club_matchup_ratings(clubs, fixtures, pd.DataFrame(perf_rows), unfinished_gws=[8], df_players=players)
+    ars = next(c for c in result["clubs"] if c["club"] == "ARS")
+
+    assert len(ars["past_fixtures"]) == 7
+    assert ars["past_fixtures"][0]["result"] == "W"
+    assert ars["past_fixtures"][1]["result"] == "D"
+    assert ars["past_fixtures"][2]["result"] == "L"
+    assert ars["past_fixtures"][0]["goals_for"] == 2
+    assert ars["past_fixtures"][0]["goals_against"] == 1
+
+    # Season window includes departed player 99 in true club denominator, omits from current squad rows
+    season = ars["attacking_share"]["season"]
+    assert season["fixtures_count"] == 7
+    assert season["club_xg"] == pytest.approx(7 * 0.8 + 1.0, abs=0.01)
+    assert season["club_xa"] == pytest.approx(7 * 0.6 + 1.0, abs=0.01)
+    assert season["club_xgi"] == pytest.approx(season["club_xg"] + season["club_xa"], abs=0.01)
+    assert [p["player_id"] for p in season["players"]] == [10, 11]
+    assert season["players"][0]["xgi_share"] == pytest.approx(100.0 * (7 * 0.8) / season["club_xgi"], abs=0.1)
+    assert season["players"][0]["goals"] == 7
+    assert season["players"][1]["assists"] == 7
+
+    # Last 6 window covers GW2-GW7 (departed player 99 dropped naturally, shares sum to 100%)
+    last6 = ars["attacking_share"]["last_6"]
+    assert last6["fixtures_count"] == 6
+    assert last6["club_xg"] == pytest.approx(6 * 0.8, abs=0.01)
+    assert last6["club_xa"] == pytest.approx(6 * 0.6, abs=0.01)
+    assert sum(p["xgi_share"] for p in last6["players"]) == pytest.approx(100.0, abs=0.2)
+
+    # Cold-Start empty state
+    cold = build_club_matchup_ratings(clubs, fixtures, pd.DataFrame(), unfinished_gws=[8], df_players=players)
+    ars_cold = next(c for c in cold["clubs"] if c["club"] == "ARS")
+    assert ars_cold["past_fixtures"] == []
+    assert ars_cold["attacking_share"]["season"]["players"] == []
+    assert ars_cold["attacking_share"]["last_6"]["players"] == []
+
+    # projection_snapshot preserves past_fixtures and attacking_share
+    snap = projection_snapshot({
+        "meta": {
+            "default_model": "test_model",
+            "target_gw": 8,
+            "unfinished_gameweeks": [8],
+            "planning_gw_ids": [8],
+            "max_horizon": 1,
+            "projection_generated_at": "2026-10-01T00:00:00Z",
+            "inputs_updated_at": "2026-10-01T00:00:00Z",
+            "global_gameweeks": {},
+            "transfer_plan_deadline": None,
+        },
+        "players": [],
+        "club_matchups": result,
+    })
+    ars_snap = next(c for c in snap["club_matchups"]["clubs"] if c["club"] == "ARS")
+    assert len(ars_snap["past_fixtures"]) == 7
+    assert len(ars_snap["attacking_share"]["season"]["players"]) == 2
+

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   bulletBarHtml,
   chipAdoptionChartSvg,
+  clubXgHistoryChartSvg,
   componentStackHtml,
   deltaComboChartSvg,
   fdrTier,
@@ -258,4 +259,18 @@ test("summarizeScheduleAnomalies reports empty state and detects BGW/DGW clubs",
     bgws: [{ gw: 31, clubs: ["ARS", "MCI"] }],
     dgws: [{ gw: 26, clubs: ["ARS", "WOL"] }],
   });
+});
+
+test("clubXgHistoryChartSvg renders accessible grouped bars and handles empty input", () => {
+  assert.match(clubXgHistoryChartSvg([]), /No completed fixtures/);
+  const svg = clubXgHistoryChartSvg([
+    { gw: 1, opponent: "BRE", label: "BRE (H)", goals_for: 2, goals_against: 1, xg: 2.1, xga: 0.8 },
+    { gw: 2, opponent: "MCI", label: "MCI (A)", goals_for: 1, goals_against: 2, xg: 1.0, xga: 1.9 },
+  ]);
+  assert.match(svg, /<svg[^>]+role="img"/);
+  assert.match(svg, /#60e5b2/);
+  assert.match(svg, /#ff8078/);
+  assert.match(svg, /GW1 BRE \(H\) 2-1 · xG 2\.10 vs xGA 0\.80/);
+  assert.match(svg, /G1/);
+  assert.match(svg, /MCI/);
 });
