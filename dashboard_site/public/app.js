@@ -90,7 +90,107 @@ const uiState = {
   clubShareMetric: "xgi",
   clubShareWindow: "season",
   clubShareShowAll: false,
+  scrollToDetails: false,
 };
+const playerCatalog = new Map();
+let activeViewSync = null;
+let currentPage = "my-season";
+
+function indexPlayers(players) {
+  for (const p of players ?? []) {
+    if (p?.id != null) playerCatalog.set(p.id, p);
+  }
+}
+
+function getCompareDock() {
+  let dock = document.getElementById("compare-dock");
+  if (!dock) {
+    dock = document.createElement("aside");
+    dock.id = "compare-dock";
+    dock.className = "compare-dock";
+    dock.setAttribute("aria-label", "Player comparison tray");
+    dock.hidden = true;
+    dock.addEventListener("click", (event) => {
+      const removeBtn = event.target.closest("[data-dock-remove]");
+      if (removeBtn) {
+        const id = Number(removeBtn.dataset.dockRemove);
+        uiState.selectedIds = uiState.selectedIds.filter((x) => x !== id);
+        syncCompareDock();
+        activeViewSync?.();
+        return;
+      }
+      if (event.target.closest("[data-dock-clear]")) {
+        uiState.selectedIds = [];
+        syncCompareDock();
+        activeViewSync?.();
+        return;
+      }
+      if (event.target.closest("[data-dock-go]")) {
+        openCompareDetails();
+      }
+    });
+    document.body.appendChild(dock);
+  }
+  return dock;
+}
+
+function syncCompareDock() {
+  const dock = getCompareDock();
+  const count = uiState.selectedIds.length;
+  const hideOnDetails = currentPage === "explorer" && uiState.explorerTab === "details";
+  if (count === 0 || hideOnDetails) {
+    dock.hidden = true;
+    return;
+  }
+  const chips = uiState.selectedIds.map((id) => {
+    const p = playerCatalog.get(id);
+    const name = p?.name ?? `#${id}`;
+    const pos = p?.pos ? posPill(p.pos) : "";
+    return `<span class="player-chip">${pos}<span>${escape(name)}</span><button type="button" data-dock-remove="${id}" aria-label="Remove ${escape(name)}">×</button></span>`;
+  }).join("");
+  const ctaLabel = count === 1 ? "View Details →" : `Compare (${count}) →`;
+  dock.innerHTML = `<span class="compare-dock-label">Compare (${count}/${MAX_COMPARE})</span>
+    <div class="compare-dock-chips">${chips}</div>
+    <div class="compare-dock-actions">
+      <button type="button" class="chip-clear" data-dock-clear>Clear</button>
+      <button type="button" class="primary" data-dock-go>${ctaLabel}</button>
+    </div>`;
+  dock.hidden = false;
+}
+
+function scrollToWorkspaceDetails(card) {
+  if (!card) return;
+  uiState.scrollToDetails = false;
+  card.classList.remove("is-animating");
+  void card.offsetWidth;
+  card.classList.add("is-animating");
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  window.requestAnimationFrame(() => {
+    card.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  });
+}
+
+function inspectPlayerDetails(playerId) {
+  uiState.selectedIds = [Number(playerId)];
+  uiState.explorerTab = "details";
+  uiState.scrollToDetails = true;
+  if (currentPage === "explorer") {
+    activeViewSync?.();
+  } else {
+    location.hash = "#explorer";
+  }
+}
+
+function openCompareDetails() {
+  if (!uiState.selectedIds.length) return;
+  uiState.explorerTab = "details";
+  uiState.scrollToDetails = true;
+  if (currentPage === "explorer") {
+    activeViewSync?.();
+  } else {
+    location.hash = "#explorer";
+  }
+}
 
 function message(target, error) {
   target.classList.toggle("error", Boolean(error));
@@ -551,6 +651,7 @@ function toggleComparePlayer(id) {
     if (uiState.selectedIds.length >= MAX_COMPARE) uiState.selectedIds.shift();
     uiState.selectedIds.push(id);
   }
+  syncCompareDock();
 }
 
 function addComparePlayer(id) {
@@ -579,6 +680,7 @@ async function dreamTeam(root) {
   const snapshot = await request("/projections.json");
   const data = await snapshot.json();
   const { players, meta } = data;
+  indexPlayers(players);
   const allWeeks = meta.unfinished_gameweeks ?? [];
   const horizons = snapshotHorizons(data);
   if (uiState.horizonIndex >= horizons.length) uiState.horizonIndex = 0;
@@ -678,9 +780,7 @@ async function dreamTeam(root) {
   resultEl.addEventListener("click", (event) => {
     const target = event.target.closest("[data-player]");
     if (!target) return;
-    addComparePlayer(Number(target.dataset.player));
-    uiState.explorerTab = "details";
-    location.hash = "#explorer";
+    inspectPlayerDetails(Number(target.dataset.player));
   });
   draw();
 }
@@ -803,6 +903,7 @@ async function clubFixture(root) {
   const snapshot = await request("/projections.json");
   const data = await snapshot.json();
   const { players, meta } = data;
+  indexPlayers(players);
   const weeks = meta.unfinished_gameweeks ?? [];
   const matchups = data.club_matchups?.clubs?.length
     ? data.club_matchups
@@ -1188,12 +1289,11 @@ async function clubFixture(root) {
     }
     const playerBtn = event.target.closest("[data-player]");
     if (playerBtn) {
-      addComparePlayer(Number(playerBtn.dataset.player));
-      uiState.explorerTab = "details";
-      location.hash = "#explorer";
+      inspectPlayerDetails(Number(playerBtn.dataset.player));
     }
   });
 
+  activeViewSync = () => renderClubDetails(false);
   draw();
 }
 
@@ -1201,6 +1301,7 @@ async function explorer(root) {
   const snapshot = await request("/projections.json");
   const data = await snapshot.json();
   const { players, meta } = data;
+  indexPlayers(players);
   let sort = "perGameweek";
   let direction = -1;
   let preset = "summary";
@@ -1843,6 +1944,10 @@ async function explorer(root) {
     if (uiState.explorerTab === "overview") renderOverview(rows, selected, playersSet);
     else if (uiState.explorerTab === "by-gw") renderByGameweek(rows, selected);
     else renderDetailsCompare(selected);
+    syncCompareDock();
+    if (uiState.scrollToDetails && uiState.explorerTab === "details") {
+      scrollToWorkspaceDetails(el("#workspace-card", root));
+    }
   }
 
   function syncCustomChips() {
@@ -1980,9 +2085,7 @@ async function explorer(root) {
     }
     const playerBtn = event.target.closest("[data-player]");
     if (playerBtn) {
-      addComparePlayer(Number(playerBtn.dataset.player));
-      uiState.explorerTab = "details";
-      draw();
+      inspectPlayerDetails(Number(playerBtn.dataset.player));
       return;
     }
     const unpickBtn = event.target.closest("[data-unpick]");
@@ -2003,6 +2106,7 @@ async function explorer(root) {
     }
   });
 
+  activeViewSync = () => draw();
   draw();
 }
 
@@ -2094,6 +2198,8 @@ async function renderPage(moveFocus = false) {
   const startingFocus = document.activeElement;
   const hash = location.hash.slice(1);
   const page = Object.hasOwn(views, hash) ? hash : "my-season";
+  currentPage = page;
+  activeViewSync = null;
   document.title = `${pageTitles[page]} · FPL Jubilee Ascent`;
   for (const link of document.querySelectorAll(".site-chrome nav a")) {
     if (link.hash === `#${page}`) link.setAttribute("aria-current", "page");
@@ -2102,12 +2208,14 @@ async function renderPage(moveFocus = false) {
   const root = document.createElement("div");
   root.textContent = "Loading dashboard…";
   main.replaceChildren(root);
+  const willScrollToDetails = page === "explorer" && uiState.scrollToDetails;
   try {
     await views[page](root);
   } catch (error) {
     message(root, error);
   }
-  if (moveFocus && root.isConnected && (document.activeElement === startingFocus || document.activeElement === document.body)) {
+  syncCompareDock();
+  if (!willScrollToDetails && moveFocus && root.isConnected && (document.activeElement === startingFocus || document.activeElement === document.body)) {
     const target = el("h1", root) || root;
     target.tabIndex = -1;
     target.focus();
