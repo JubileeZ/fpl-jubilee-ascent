@@ -31,7 +31,7 @@ Scheduled or operator-triggered refresh of Site projections and saved Dream Team
 _Avoid_: In-page refresh job, credentialed User Squad ingest, Transfer Plan Solve.
 
 **Dream Team**:
-Legal projected 15 for a Planning Horizon. Site solves use a fixed £100m budget and publish the saved XI, bench, captain, and vice-captain with the projection snapshot. Explorer marks players and offers Pitch and Table views. [Site refresh and Dream Teams](../product/chatgpt-sites-dashboard.md#git-refresh-and-dream-team-setup)
+Standalone Site tab labeled **Dream Team**. Legal projected 15 for a Planning Horizon. Site solves use a fixed £100m budget and publish the saved XI, bench, captain, and vice-captain with the projection snapshot. Offers Pitch View (single non-wrapping row per formation line with color-coded position pills on XI and bench cards plus bench auto-sub slot order `GKP`, `1`, `2`, `3`) and Table View. [Site refresh and Dream Teams](../product/chatgpt-sites-dashboard.md#git-refresh-and-dream-team-setup)
 _Avoid_: FPL in_dreamteam, dreamteam_count, realized GW XI, Wildcard 15, WC badge, Transfer Plan as Dream Team, sandbox 15, Guide 15, Best 15, Load MILP Squad, Available Chip gate, --preseason £100.0m when a User Squad exists, Assume 90 in the MILP, xmin_lb 100, embedding IDs in the Dashboard Data Contract, concurrent Refresh
 
 **Official Captain**:
@@ -51,16 +51,20 @@ Event Component xP for the selected Player in Explorer. Player Details shows pro
 _Avoid_: treating Appearance xP as xMins
 
 **Explorer**:
-Site tab labeled **Player Explorer**. Shows the 3D Price × selected projection metric × Ownership chart, Player Pool, Watchlist, Schedule Heatmap, Player Details, and Dream Team. Default chart metric is Total xP per Gameweek. [Explorer views](../product/chatgpt-sites-dashboard.md#explorer-metrics-and-chart)
-_Avoid_: Ownership Explorer (legacy tab name), Ownership Value Explorer (research HTML), First-Half Horizon as the product band, Dual-Vector explorer xP, Official Fixture Difficulty as Explorer score, Expected Role as a rank field, Explorer-only as hiding the User Squad, live Mix vs Mix, Dream Team as the table filter, README-only legends, shipping Differentials Ranking on overall Own%, Assume 90 Explorer toggle, Top-10k EO crawl product
+Site tab labeled **Player Explorer**. Unified top rail (filters, Planning Horizon, shared metric preset + component selector, searchable multi-select ≤4 players), 3D Price × metric × Ownership chart, 3-tab workspace: **Overview** (sortable Player Pool, first preset `Summary`), **By Gameweek** (sortable GW matrix), **Details & Compare** (single-player breakdown for 1, side-by-side comparison for 2–4). Default metric: Total xP per Gameweek. [Explorer views](../product/chatgpt-sites-dashboard.md#explorer-metrics-and-chart)
+_Avoid_: Ownership Explorer (legacy tab name), Ownership Value Explorer (research HTML), Watchlist tab, Player Pool tab label, First-Half Horizon as the product band, Dual-Vector explorer xP, Official Fixture Difficulty as Explorer score, Expected Role as a rank field, Explorer-only as hiding the User Squad, live Mix vs Mix, Dream Team as the table filter, README-only legends, shipping Differentials Ranking on overall Own%, Assume 90 Explorer toggle, Top-10k EO crawl product
+
+**By Gameweek**:
+Player Explorer workspace tab: GW-by-GW projection matrix across active Planning Horizon, sticky Player column, `Horizon Total` / `Horizon / 90`, opponent/Modified FDR pills. Click any GW header to rank week via shared metric preset.
+_Avoid_: Schedule Heatmap (retired Watchlist view), Watchlist matrix, full-season GW38 matrix when snapshot horizon is 10 GWs
+
+**Club & Fixture**:
+Standalone Site tab labeled **Club & Fixture**. 20-club sortable Modified FDR Matrix across snapshot Planning Horizon (Official difficulty −0.25 home / +0.25 away, averaged across DGWs).
+_Avoid_: Team Explorer placeholder, mixing individual player projections into the club FDR table
 
 **Reality Check Triad**:
-Comparison of observed season Actuals, Opta Underlying Expected metrics, and Forward Model Projections. Player Explorer provides the Reality Check table view and separate underlying metrics.
+Comparison of observed season Actuals, Opta Underlying Expected metrics, Forward Model Projections. **Overview** provides Reality Check preset; **Details & Compare** provides full breakdown.
 _Avoid_: Form vs Fixture toggle, Actual / Expected string cell
-
-**Player Watchlist**:
-Account-synced scouting list on Player Explorer with up to 15 players. Supports projection and schedule views. [Site guide](../product/chatgpt-sites-dashboard.md)
-_Avoid_: Wishlist, Transfer Targets sandbox, treating Watchlist as an optimization constraint
 
 **My Season**:
 Dashboard workspace tracking one FPL Entry's realized Gameweek points, rank trajectory, chip usage, and Classic Mini-League standings. Entry History supplies results across finished Gameweeks.
