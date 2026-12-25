@@ -1,0 +1,13 @@
+{
+  "captured_at": "2026-12-25T01:53:37.078101Z",
+  "content_hash": "ac8b4a35420268229b4ec789eaabcb9e006b43aac0ead61fb2825cc63c09f734",
+  "deadline": "2026-12-26T11:00:00Z",
+  "schema_version": "1",
+  "season": "2026-27",
+  "snapshot_id": "2026-27-GW17-20261225T015337Z-ac8b4a354202",
+  "source_endpoint_versions": {
+    "bootstrap-static": "public",
+    "fixtures": "public"
+  },
+  "target_gameweek": 17
+}
