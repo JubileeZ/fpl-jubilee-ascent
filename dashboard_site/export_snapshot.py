@@ -9,6 +9,7 @@ from typing import Any
 
 from dashboard.content import PROJECT_ROOT, get_model_methodology, get_research_topics
 from features.expected_role_prior import LIVE_SEASON
+from projections.club_matchups import summarize_club_horizon
 from projections.explorer_slice import COMPONENT_KEYS
 
 PLAYER_FIELDS = (
@@ -69,7 +70,27 @@ def projection_snapshot(dataset: dict[str, Any]) -> dict[str, Any]:
                 "fixture_label": cell.get("fixture_label"), "difficulty": cell.get("difficulty"),
             }
         players.append(row)
-    return {"meta": meta, "players": players}
+    result: dict[str, Any] = {"meta": meta, "players": players}
+    raw_matchups = dataset.get("club_matchups")
+    if isinstance(raw_matchups, dict):
+        has_xg = bool(raw_matchups.get("has_xg_history"))
+        gws = meta["unfinished_gameweeks"]
+        gw_keys = {str(gw) for gw in gws}
+        trimmed_clubs: list[dict[str, Any]] = []
+        for club in raw_matchups.get("clubs") or ():
+            weeks = {k: v for k, v in (club.get("weeks") or {}).items() if k in gw_keys}
+            trimmed_clubs.append({
+                **club,
+                "weeks": weeks,
+                "summary": summarize_club_horizon(weeks, gws, has_xg),
+            })
+        result["club_matchups"] = {
+            "has_xg_history": has_xg,
+            "league_xg": raw_matchups.get("league_xg"),
+            "league_xgc": raw_matchups.get("league_xgc"),
+            "clubs": trimmed_clubs,
+        }
+    return result
 
 
 def write_json(path: Path, value: object) -> None:

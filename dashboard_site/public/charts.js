@@ -30,6 +30,51 @@ export function fdrTier(difficulty) {
   return { label: value % 1 === 0 ? String(value) : value.toFixed(1), cls: "fdr-hard" };
 }
 
+export function matchupTier(value, mode = "overall") {
+  if (value == null || value === "") return { label: "—", cls: "fdr-mid" };
+  const num = Number(value);
+  if (!Number.isFinite(num)) return { label: "—", cls: "fdr-mid" };
+  if (mode === "attack") {
+    const label = num.toFixed(2);
+    if (num >= 1.70) return { label, cls: "fdr-easy" };
+    if (num < 1.20) return { label, cls: "fdr-hard" };
+    return { label, cls: "fdr-mid" };
+  }
+  if (mode === "defence") {
+    const label = num.toFixed(2);
+    if (num <= 1.20) return { label, cls: "fdr-easy" };
+    if (num > 1.70) return { label, cls: "fdr-hard" };
+    return { label, cls: "fdr-mid" };
+  }
+  const label = `${num >= 0 ? "+" : ""}${num.toFixed(2)}`;
+  if (num >= 0.40) return { label, cls: "fdr-easy" };
+  if (num < -0.40) return { label, cls: "fdr-hard" };
+  return { label, cls: "fdr-mid" };
+}
+
+export function summarizeScheduleAnomalies(clubs, weeks) {
+  const bgwMap = new Map();
+  const dgwMap = new Map();
+  for (const club of clubs ?? []) {
+    const code = club.club || club.club_full || "UNK";
+    for (const gw of weeks ?? []) {
+      const cell = club.weeks?.[String(gw)] ?? club.weeks?.[gw];
+      const count = cell ? Number(cell.count ?? (cell.matches ? cell.matches.length : 1)) : 0;
+      if (count === 0) {
+        if (!bgwMap.has(gw)) bgwMap.set(gw, []);
+        bgwMap.get(gw).push(code);
+      } else if (count >= 2) {
+        if (!dgwMap.has(gw)) dgwMap.set(gw, []);
+        dgwMap.get(gw).push(code);
+      }
+    }
+  }
+  const toList = (map) => [...map.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([gw, codes]) => ({ gw, clubs: [...codes].sort() }));
+  return { bgws: toList(bgwMap), dgws: toList(dgwMap) };
+}
+
 export function xpHeatClass(xpPerGw) {
   if (xpPerGw == null || xpPerGw === "") return "";
   const value = Number(xpPerGw);
@@ -383,27 +428,35 @@ export function chipAdoptionChartSvg({ globalWeeks, userChips = [] }) {
   </svg>`;
 }
 
+export function percentBarSvg(pct, { cls = "bar-svg", fill = "#60e5b2", height = 8 } = {}) {
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  return `<svg class="${esc(cls)}" viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="${clamped.toFixed(1)}" height="${height}" rx="${(height / 2).toFixed(1)}" fill="${esc(fill)}"/></svg>`;
+}
+
 export function componentStackHtml(entries) {
   const positives = entries.filter((e) => e.key !== "xp_conceded" && Number.isFinite(e.value) && e.value > 0);
   const conceded = entries.find((e) => e.key === "xp_conceded");
   const totalPos = positives.reduce((sum, e) => sum + e.value, 0);
   if (totalPos <= 0) return `<p class="muted">No positive component projections in this horizon.</p>`;
 
+  let cursor = 0;
   const segments = positives.map((e) => {
-    const pct = (e.value / totalPos) * 100;
+    const share = (e.value / totalPos) * 100;
+    const width = (e.value / totalPos) * 1000;
+    const x = cursor;
+    cursor += width;
     const color = COMP_COLORS[e.key] || "#ababb3";
-    return `<span class="comp-seg" style="width:${pct.toFixed(2)}%;background:${color}" title="${esc(e.label)}: ${e.value.toFixed(2)} xP (${pct.toFixed(0)}%)"></span>`;
+    return `<rect x="${x.toFixed(2)}" y="0" width="${width.toFixed(2)}" height="22" fill="${color}"><title>${esc(e.label)}: ${e.value.toFixed(2)} xP (${share.toFixed(0)}%)</title></rect>`;
   }).join("");
   const legend = positives.map((e) => {
     const pct = (e.value / totalPos) * 100;
-    const color = COMP_COLORS[e.key] || "#ababb3";
-    return `<span class="comp-chip"><i style="background:${color}"></i>${esc(e.label)} <b>${e.value.toFixed(2)}</b> <small>(${pct.toFixed(0)}%)</small></span>`;
+    return `<span class="comp-chip"><i class="comp-dot comp-dot-${esc(e.key)}"></i>${esc(e.label)} <b>${e.value.toFixed(2)}</b> <small>(${pct.toFixed(0)}%)</small></span>`;
   }).join("");
   const negPill = conceded && Number.isFinite(conceded.value) && conceded.value < 0
     ? `<span class="comp-chip comp-neg">Conceded <b>${conceded.value.toFixed(2)}</b></span>` : "";
   const aria = positives.slice(0, 3).map((e) => `${e.label} ${((e.value / totalPos) * 100).toFixed(0)}%`).join(", ");
 
-  return `<div class="comp-bar" role="img" aria-label="${esc(`Share of positive xP: ${aria}`)}">${segments}</div><div class="comp-legend">${legend}${negPill}</div>`;
+  return `<svg class="comp-bar" viewBox="0 0 1000 22" preserveAspectRatio="none" role="img" aria-label="${esc(`Share of positive xP: ${aria}`)}">${segments}</svg><div class="comp-legend">${legend}${negPill}</div>`;
 }
 
 export function gwProjectionBarsSvg(gwRows) {
@@ -442,11 +495,62 @@ export function bulletBarHtml(actual, expected, label) {
   const e = expected;
   const max = Math.max(1, a, e);
   const delta = a - e;
+  const expW = ((e / max) * 100).toFixed(1);
+  const actW = ((a / max) * 100).toFixed(1);
   return `<div class="bullet-row">
     <div class="bullet-head"><span>${esc(label)}</span><span><b>${a}</b> vs ${e.toFixed(2)} <small class="${delta >= 0 ? "pos-text" : "neg-text"}">(${delta >= 0 ? "+" : ""}${delta.toFixed(2)})</small></span></div>
     <div class="bullet-track">
-      <div class="bullet-expected" style="width:${((e / max) * 100).toFixed(1)}%"></div>
-      <div class="bullet-actual" style="width:${((a / max) * 100).toFixed(1)}%"></div>
+      <svg class="bullet-track-svg" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="0" y="0" width="${expW}" height="14" rx="5" fill="#494950"/>
+        <rect x="0" y="3" width="${actW}" height="8" rx="4" fill="#68b6ff"/>
+      </svg>
     </div>
   </div>`;
+}
+
+export function clubXgHistoryChartSvg(fixtures) {
+  const rows = (fixtures ?? []).filter((f) => Number.isFinite(f?.xg) || Number.isFinite(f?.xga));
+  if (!rows.length) return `<p class="muted">No completed fixtures for this filter.</p>`;
+
+  const W = 720;
+  const H = 200;
+  const pad = { top: 20, right: 16, bottom: 38, left: 36 };
+  const innerW = W - pad.left - pad.right;
+  const innerH = H - pad.top - pad.bottom;
+  const maxVal = Math.max(1.5, ...rows.flatMap((r) => [Number(r.xg) || 0, Number(r.xga) || 0]));
+  const yMax = Math.ceil(maxVal * 2) / 2;
+  const ticks = niceTicks(0, yMax, 4);
+  const yScale = (v) => pad.top + innerH - (Math.max(0, v) / Math.max(0.1, yMax)) * innerH;
+
+  const grid = ticks.map((t) => {
+    const y = yScale(t);
+    return `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#333337" stroke-width="1"/>`
+      + `<text x="${pad.left - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#ababb3">${fmt(t, 1)}</text>`;
+  }).join("");
+
+  const step = innerW / rows.length;
+  const pairW = Math.max(8, Math.min(34, step * 0.72));
+  const barW = Math.max(3, (pairW - 2) / 2);
+
+  const bars = rows.map((r, i) => {
+    const cx = pad.left + i * step + step / 2;
+    const xg = Math.max(0, Number(r.xg) || 0);
+    const xga = Math.max(0, Number(r.xga) || 0);
+    const yXg = yScale(xg);
+    const yXga = yScale(xga);
+    const score = r.goals_for != null && r.goals_against != null ? ` ${r.goals_for}-${r.goals_against}` : "";
+    const tip = `GW${r.gw} ${r.label || ""}${score} · xG ${fmt(r.xg, 2)} vs xGA ${fmt(r.xga, 2)}`;
+    const showLabel = rows.length <= 16 || i % Math.ceil(rows.length / 12) === 0 || i === rows.length - 1;
+    const opp = String(r.opponent || "").slice(0, 3);
+    const lbl = showLabel
+      ? `<text x="${cx.toFixed(1)}" y="${H - 18}" text-anchor="middle" font-size="9.5" fill="#d7d7dc">G${r.gw}</text>`
+        + `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#ababb3">${esc(opp)}</text>`
+      : "";
+    return `<g><title>${esc(tip)}</title>`
+      + `<rect x="${(cx - pairW / 2).toFixed(1)}" y="${yXg.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, pad.top + innerH - yXg).toFixed(1)}" rx="2" fill="#60e5b2" fill-opacity="0.88"/>`
+      + `<rect x="${(cx - pairW / 2 + barW + 2).toFixed(1)}" y="${yXga.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, pad.top + innerH - yXga).toFixed(1)}" rx="2" fill="#ff8078" fill-opacity="0.85"/>`
+      + `</g>${lbl}`;
+  }).join("");
+
+  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Club past Gameweek xG versus xGA">${grid}${bars}</svg>`;
 }

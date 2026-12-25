@@ -1,12 +1,16 @@
 import {
   bulletBarHtml,
   chipAdoptionChartSvg,
+  clubXgHistoryChartSvg,
   componentStackHtml,
   deltaComboChartSvg,
   fdrTier,
   gwProjectionBarsSvg,
+  matchupTier,
   normalizeChip,
+  percentBarSvg,
   pickStartingXI,
+  summarizeScheduleAnomalies,
   trajectoryChartSvg,
   xpHeatClass,
 } from "./charts.js";
@@ -79,8 +83,115 @@ const uiState = {
   selectedIds: [],
   explorerTab: "overview",
   dreamMode: "pitch",
-  fdrSort: { key: "avg", dir: 1 },
+  matchupMode: "overall",
+  fdrSort: null,
+  lastMatchupHasXg: null,
+  selectedClubId: null,
+  clubVenueFilter: "all",
+  clubShareMetric: "xgi",
+  clubShareWindow: "season",
+  clubShareShowAll: false,
+  scrollToDetails: false,
 };
+const playerCatalog = new Map();
+let activeViewSync = null;
+let currentPage = "my-season";
+
+function indexPlayers(players) {
+  for (const p of players ?? []) {
+    if (p?.id != null) playerCatalog.set(p.id, p);
+  }
+}
+
+function getCompareDock() {
+  let dock = document.getElementById("compare-dock");
+  if (!dock) {
+    dock = document.createElement("aside");
+    dock.id = "compare-dock";
+    dock.className = "compare-dock";
+    dock.setAttribute("aria-label", "Player comparison tray");
+    dock.hidden = true;
+    dock.addEventListener("click", (event) => {
+      const removeBtn = event.target.closest("[data-dock-remove]");
+      if (removeBtn) {
+        const id = Number(removeBtn.dataset.dockRemove);
+        uiState.selectedIds = uiState.selectedIds.filter((x) => x !== id);
+        syncCompareDock();
+        activeViewSync?.();
+        return;
+      }
+      if (event.target.closest("[data-dock-clear]")) {
+        uiState.selectedIds = [];
+        syncCompareDock();
+        activeViewSync?.();
+        return;
+      }
+      if (event.target.closest("[data-dock-go]")) {
+        openCompareDetails();
+      }
+    });
+    document.body.appendChild(dock);
+  }
+  return dock;
+}
+
+function syncCompareDock() {
+  const dock = getCompareDock();
+  const count = uiState.selectedIds.length;
+  const hideOnDetails = currentPage === "explorer" && uiState.explorerTab === "details";
+  if (count === 0 || hideOnDetails) {
+    dock.hidden = true;
+    return;
+  }
+  const chips = uiState.selectedIds.map((id) => {
+    const p = playerCatalog.get(id);
+    const name = p?.name ?? `#${id}`;
+    const pos = p?.pos ? posPill(p.pos) : "";
+    return `<span class="player-chip">${pos}<span>${escape(name)}</span><button type="button" data-dock-remove="${id}" aria-label="Remove ${escape(name)}">×</button></span>`;
+  }).join("");
+  const ctaLabel = count === 1 ? "View Details →" : `Compare (${count}) →`;
+  dock.innerHTML = `<span class="compare-dock-label">Compare (${count}/${MAX_COMPARE})</span>
+    <div class="compare-dock-chips">${chips}</div>
+    <div class="compare-dock-actions">
+      <button type="button" class="chip-clear" data-dock-clear>Clear</button>
+      <button type="button" class="primary" data-dock-go>${ctaLabel}</button>
+    </div>`;
+  dock.hidden = false;
+}
+
+function scrollToWorkspaceDetails(card) {
+  if (!card) return;
+  uiState.scrollToDetails = false;
+  card.classList.remove("is-animating");
+  void card.offsetWidth;
+  card.classList.add("is-animating");
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  window.requestAnimationFrame(() => {
+    card.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  });
+}
+
+function inspectPlayerDetails(playerId) {
+  uiState.selectedIds = [Number(playerId)];
+  uiState.explorerTab = "details";
+  uiState.scrollToDetails = true;
+  if (currentPage === "explorer") {
+    activeViewSync?.();
+  } else {
+    location.hash = "#explorer";
+  }
+}
+
+function openCompareDetails() {
+  if (!uiState.selectedIds.length) return;
+  uiState.explorerTab = "details";
+  uiState.scrollToDetails = true;
+  if (currentPage === "explorer") {
+    activeViewSync?.();
+  } else {
+    location.hash = "#explorer";
+  }
+}
 
 function message(target, error) {
   target.classList.toggle("error", Boolean(error));
@@ -329,10 +440,10 @@ function mySeason(root) {
           ${buildChipInventoryHtml(chips, snapshot.meta.planning_gw_ids?.[0] ?? (latest?.gw === 38 ? 39 : null))}
           ${chipAdoptionChartSvg({ globalWeeks: globalGws, userChips: chips })}
           <div class="legend-row">
-            <span class="legend-item"><i class="legend-dot" style="background:#b29aff"></i>BB</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#ffba65"></i>TC</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#68b6ff"></i>WC</span>
-            <span class="legend-item"><i class="legend-dot" style="background:#60e5b2"></i>FH</span>
+            <span class="legend-item"><i class="legend-dot dot-purple"></i>BB</span>
+            <span class="legend-item"><i class="legend-dot dot-amber"></i>TC</span>
+            <span class="legend-item"><i class="legend-dot dot-blue"></i>WC</span>
+            <span class="legend-item"><i class="legend-dot dot-emerald"></i>FH</span>
             <span class="legend-item">Dashed lines = your chip weeks</span>
           </div>
         </section>
@@ -367,10 +478,10 @@ function mySeason(root) {
         el("#traj-chart", results).innerHTML = trajectoryChartSvg({
           weeks: enriched.map((w) => w.gw), series, metric, logScale, chips,
         });
-        el("#log-wrap", results).style.display = metric === "rank" ? "inline-flex" : "none";
-        const legendColors = ["#68b6ff", "#b29aff", "#60e5b2", "#ffba65"];
+        el("#log-wrap", results).hidden = metric !== "rank";
+        const legendClasses = ["dot-blue", "dot-purple", "dot-emerald", "dot-amber"];
         el("#rival-legend", results).innerHTML = series.map((s, idx) =>
-          `<span class="legend-item"><i class="legend-dot" style="background:${legendColors[idx % legendColors.length]}"></i>${escape(s.name)}</span>`).join("");
+          `<span class="legend-item"><i class="legend-dot ${legendClasses[idx % legendClasses.length]}"></i>${escape(s.name)}</span>`).join("");
       }
 
       results.querySelectorAll("[data-metric]").forEach((btn) => {
@@ -541,6 +652,7 @@ function toggleComparePlayer(id) {
     if (uiState.selectedIds.length >= MAX_COMPARE) uiState.selectedIds.shift();
     uiState.selectedIds.push(id);
   }
+  syncCompareDock();
 }
 
 function addComparePlayer(id) {
@@ -569,6 +681,7 @@ async function dreamTeam(root) {
   const snapshot = await request("/projections.json");
   const data = await snapshot.json();
   const { players, meta } = data;
+  indexPlayers(players);
   const allWeeks = meta.unfinished_gameweeks ?? [];
   const horizons = snapshotHorizons(data);
   if (uiState.horizonIndex >= horizons.length) uiState.horizonIndex = 0;
@@ -579,7 +692,7 @@ async function dreamTeam(root) {
     <p class="notice" id="snapshot-age"></p>
     <section class="card">
       <div class="title-row">
-        <label style="display:flex;align-items:center;gap:8px">Planning Horizon
+        <label class="horizon-inline">Planning Horizon
           <select id="dt-horizon" ${horizons.length ? "" : "disabled"}>${
             horizons.map(([start, end], index) => option(index, start === end
               ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`, index === uiState.horizonIndex)).join("")
@@ -618,7 +731,7 @@ async function dreamTeam(root) {
       ${tile("Formation", escape(xi.formation), `${xi.starters.length} XI + ${xi.bench.length} Bench`)}
       ${tile(`GW${firstWeek} XI xP (w/ C)`, number(xi.gw1XiXp, 1), "Starting XI + Captain bonus")}
       ${tile("Horizon Squad xP", number(result.total_xp ?? xi.horizonSquadXp, 1), `GW ${firstWeek}–${lastWeek}`)}
-      <div class="tile"><small>Budget Spent</small><b>£${number(xi.totalCost, 1)}m</b><span class="sub">£${number(result.leftover ?? Math.max(0, 100 - xi.totalCost), 1)}m ITB</span><div class="budget-bar"><span style="width:${spentPct.toFixed(0)}%"></span></div></div>
+      <div class="tile"><small>Budget Spent</small><b>£${number(xi.totalCost, 1)}m</b><span class="sub">£${number(result.leftover ?? Math.max(0, 100 - xi.totalCost), 1)}m ITB</span><div class="budget-bar">${percentBarSvg(spentPct, { fill: "#60e5b2", height: 7 })}</div></div>
     </div>`;
 
     if (uiState.dreamMode === "pitch") {
@@ -668,100 +781,520 @@ async function dreamTeam(root) {
   resultEl.addEventListener("click", (event) => {
     const target = event.target.closest("[data-player]");
     if (!target) return;
-    addComparePlayer(Number(target.dataset.player));
-    uiState.explorerTab = "details";
-    location.hash = "#explorer";
+    inspectPlayerDetails(Number(target.dataset.player));
   });
   draw();
+}
+
+function buildLegacyClubMatchups(players, weeks) {
+  const clubMap = new Map();
+  for (const p of players) {
+    if (!p.team) continue;
+    let entry = clubMap.get(p.team);
+    if (!entry) {
+      entry = {
+        club_id: p.team_id ?? p.team,
+        club: p.team,
+        club_full: p.team_full || p.team,
+        baseline_xg: null,
+        baseline_xga: null,
+        weeks: {},
+        summary: { matches_in_horizon: 0, bgw_gws: [], dgw_gws: [], total_net_xgd: null, total_exp_xg: null, avg_exp_xga: null, avg_fdr: null },
+      };
+      clubMap.set(p.team, entry);
+    }
+    for (const gw of weeks) {
+      const k = String(gw);
+      if (entry.weeks[k]?.fdr != null) continue;
+      const cell = p.weeks?.[gw];
+      if (!cell) continue;
+      const opp = shortFixture(cell);
+      const diff = Number.isFinite(cell?.difficulty) ? Number(cell.difficulty) : null;
+      if (opp && opp !== "—") {
+        entry.weeks[k] = {
+          count: 1,
+          matches: [{ opponent: opp, label: opp, fdr: diff, exp_xg: null, exp_xga: null, net_xgd: null }],
+          fdr: diff, exp_xg: null, exp_xga: null, net_xgd: null, avg_exp_xg: null, avg_net_xgd: null,
+        };
+      }
+    }
+  }
+  for (const entry of clubMap.values()) {
+    const fdrs = [];
+    let count = 0;
+    const bgws = [];
+    for (const gw of weeks) {
+      const cell = entry.weeks[String(gw)];
+      if (!cell || cell.count === 0) {
+        entry.weeks[String(gw)] = { count: 0, matches: [], fdr: null, exp_xg: null, exp_xga: null, net_xgd: null, avg_exp_xg: null, avg_net_xgd: null };
+        bgws.push(gw);
+      } else {
+        count += cell.count;
+        if (Number.isFinite(cell.fdr)) fdrs.push(cell.fdr);
+      }
+    }
+    entry.summary = {
+      matches_in_horizon: count,
+      bgw_gws: bgws,
+      dgw_gws: [],
+      total_net_xgd: null,
+      total_exp_xg: null,
+      avg_exp_xga: null,
+      avg_fdr: fdrs.length ? fdrs.reduce((a, b) => a + b, 0) / fdrs.length : null,
+    };
+  }
+  return { has_xg_history: false, league_xg: null, league_xgc: null, clubs: [...clubMap.values()] };
+}
+
+const MATCHUP_MODE_META = {
+  overall: {
+    label: "Overall (Net xGD)",
+    sortKey: "net_xgd",
+    sortDir: -1,
+    gwValue: (cell, forColor) => (forColor ? (cell.avg_net_xgd ?? cell.net_xgd) : cell.net_xgd),
+    headText: (cell) => signed(cell.net_xgd, 2),
+    matchText: (m) => signed(m.net_xgd, 2),
+    legend: [
+      ["fdr-easy", "Easy ≥ +0.40"],
+      ["fdr-mid", "Mid −0.40 to +0.40"],
+      ["fdr-hard", "Hard < −0.40"],
+    ],
+  },
+  attack: {
+    label: "Attack (Exp xG)",
+    sortKey: "exp_xg",
+    sortDir: -1,
+    gwValue: (cell, forColor) => (forColor ? (cell.avg_exp_xg ?? cell.exp_xg) : cell.exp_xg),
+    headText: (cell) => number(cell.exp_xg, 2),
+    matchText: (m) => number(m.exp_xg, 2),
+    legend: [
+      ["fdr-easy", "Easy ≥ 1.70"],
+      ["fdr-mid", "Mid 1.20–1.70"],
+      ["fdr-hard", "Hard < 1.20"],
+    ],
+  },
+  defence: {
+    label: "Defence (Exp xGA)",
+    sortKey: "exp_xga",
+    sortDir: 1,
+    gwValue: (cell) => cell.exp_xga,
+    headText: (cell) => number(cell.exp_xga, 2),
+    matchText: (m) => number(m.exp_xga, 2),
+    legend: [
+      ["fdr-easy", "Easy ≤ 1.20"],
+      ["fdr-mid", "Mid 1.20–1.70"],
+      ["fdr-hard", "Hard > 1.70"],
+    ],
+  },
+};
+
+function renderScheduleStrip(clubs, weeks) {
+  const { bgws, dgws } = summarizeScheduleAnomalies(clubs, weeks);
+  if (!bgws.length && !dgws.length) {
+    return `<div class="schedule-strip">No Blank or Double Gameweeks in GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"}.</div>`;
+  }
+  const rows = [
+    ...dgws.map(({ gw, clubs: list }) => `<div class="bgw-dgw-row"><span class="dgw-badge">DGW</span><strong>GW${gw}</strong><span>${list.map((c) => escape(c)).join(", ")}</span></div>`),
+    ...bgws.map(({ gw, clubs: list }) => `<div class="bgw-dgw-row"><span class="bgw-badge">BGW</span><strong>GW${gw}</strong><span>${list.map((c) => escape(c)).join(", ")}</span></div>`),
+  ].join("");
+  return `<div class="schedule-strip has-anomalies"><strong>Schedule alerts (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</strong><div class="bgw-dgw-list">${rows}</div></div>`;
 }
 
 async function clubFixture(root) {
   const snapshot = await request("/projections.json");
   const data = await snapshot.json();
   const { players, meta } = data;
+  indexPlayers(players);
   const weeks = meta.unfinished_gameweeks ?? [];
-  const clubMap = new Map();
-  for (const p of players) {
-    if (!p.team) continue;
-    let entry = clubMap.get(p.team);
-    if (!entry) {
-      entry = { club: p.team, clubFull: p.team_full || p.team, gws: {}, avg: null };
-      clubMap.set(p.team, entry);
-    }
-    for (const gw of weeks) {
-      if (entry.gws[gw]?.diff != null && entry.gws[gw]?.opp !== "—") continue;
-      const cell = p.weeks?.[gw];
-      if (!cell) continue;
-      const opp = shortFixture(cell);
-      const diff = Number.isFinite(cell?.difficulty) ? Number(cell.difficulty) : null;
-      if (!entry.gws[gw] || (entry.gws[gw].diff == null && diff !== null) || (entry.gws[gw].opp === "—" && opp !== "—")) {
-        entry.gws[gw] = { opp, diff };
-      }
-    }
+  const matchups = data.club_matchups?.clubs?.length
+    ? data.club_matchups
+    : buildLegacyClubMatchups(players, weeks);
+  const hasXg = Boolean(matchups.has_xg_history);
+  const clubRows = matchups.clubs ?? [];
+
+  if (!hasXg) {
+    uiState.fdrSort = { key: "avg_fdr", dir: 1 };
+  } else if (!uiState.fdrSort || uiState.lastMatchupHasXg === false) {
+    const modeMeta = MATCHUP_MODE_META[uiState.matchupMode] ?? MATCHUP_MODE_META.overall;
+    uiState.fdrSort = { key: modeMeta.sortKey, dir: modeMeta.sortDir };
   }
-  for (const entry of clubMap.values()) {
-    const diffs = weeks.map((gw) => entry.gws[gw]?.diff).filter(Number.isFinite);
-    entry.avg = diffs.length ? diffs.reduce((acc, value) => acc + value, 0) / diffs.length : null;
-  }
-  const clubRows = [...clubMap.values()];
+  uiState.lastMatchupHasXg = hasXg;
 
   root.innerHTML = `<h1>Club &amp; Fixture</h1>
-    <p class="muted">Modified FDR matrix across the snapshot Planning Horizon (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</p>
+    <p class="muted">${hasXg ? "Matchup Rating across the snapshot Planning Horizon" : "Modified FDR matrix across the snapshot Planning Horizon"} (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</p>
     <p class="notice" id="snapshot-age"></p>
+    ${renderScheduleStrip(clubRows, weeks)}
     <section class="card">
       <div class="title-row">
         <div>
-          <h2 style="margin-bottom:2px">Modified FDR Matrix</h2>
-          <p class="muted" style="margin:0;font-size:.82rem">Official difficulty shifted −0.25 at home or +0.25 away, averaged across Double Gameweeks. Lower FDR = easier run.</p>
-        </div>
-        <div class="legend-row" style="margin:0">
-          <span class="fdr-pill fdr-easy">Easy ≤ 2.25</span>
-          <span class="fdr-pill fdr-mid">Mid 2.25–3.5</span>
-          <span class="fdr-pill fdr-hard">Hard &gt; 3.5</span>
+          <h2 class="mb-2">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"}</h2>
+          <p class="muted sub-note">${hasXg
+            ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). Click any club to inspect past Gameweeks &amp; attacking share below.`
+            : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."}</p>
         </div>
       </div>
+      <div class="matchup-controls">
+        ${hasXg ? `<div class="seg" role="group" aria-label="Matchup Rating view">
+          ${Object.entries(MATCHUP_MODE_META).map(([mode, info]) => `<button type="button" data-mmode="${mode}" aria-pressed="${uiState.matchupMode === mode}">${escape(info.label)}</button>`).join("")}
+        </div>` : ""}
+        <div class="legend-row m-0" id="matchup-legend"></div>
+      </div>
       <div id="fdr-matrix-wrap"></div>
-    </section>`;
+    </section>
+    <section class="card club-details-panel" id="club-details"></section>`;
 
   mountSnapshotAge(root, meta);
   const wrap = el("#fdr-matrix-wrap", root);
+  const legendEl = el("#matchup-legend", root);
+  const detailsEl = el("#club-details", root);
+  const playersById = new Map(players.map((p) => [p.id, p]));
+  let lastSorted = clubRows;
+
+  const gwMetricValue = (cell, mode, forColor = false) => {
+    if (!cell || !cell.count) return null;
+    if (!hasXg) return cell.fdr;
+    const metaInfo = MATCHUP_MODE_META[mode] ?? MATCHUP_MODE_META.overall;
+    return metaInfo.gwValue(cell, forColor);
+  };
+
+  const matchValueText = (match, mode) => {
+    if (!hasXg) return `FDR ${fdrTier(match.fdr).label}`;
+    const metaInfo = MATCHUP_MODE_META[mode] ?? MATCHUP_MODE_META.overall;
+    return metaInfo.matchText(match);
+  };
+
+  const SHARE_META = {
+    xgi: { label: "xGI", valKey: "xgi", shareKey: "xgi_share" },
+    xg: { label: "xG", valKey: "xg", shareKey: "xg_share" },
+    xa: { label: "xA", valKey: "xa", shareKey: "xa_share" },
+  };
+
+  function getSelectedClub() {
+    if (!lastSorted.length) return null;
+    const match = lastSorted.find((c) => String(c.club_id) === String(uiState.selectedClubId));
+    if (match) return match;
+    uiState.selectedClubId = lastSorted[0].club_id;
+    return lastSorted[0];
+  }
+
+  function renderClubDetails(animate = false) {
+    const club = getSelectedClub();
+    if (!club) {
+      detailsEl.innerHTML = empty("No club data available.");
+      return;
+    }
+    const clubOptions = [...clubRows]
+      .sort((a, b) => String(a.club_full).localeCompare(String(b.club_full)))
+      .map((c) => option(String(c.club_id), c.club_full, String(c.club_id) === String(club.club_id)))
+      .join("");
+    const past = Array.isArray(club.past_fixtures) ? club.past_fixtures : [];
+    const wins = past.filter((f) => f.result === "W").length;
+    const draws = past.filter((f) => f.result === "D").length;
+    const losses = past.filter((f) => f.result === "L").length;
+    const gf = past.reduce((acc, f) => acc + (Number.isFinite(f.goals_for) ? f.goals_for : 0), 0);
+    const ga = past.reduce((acc, f) => acc + (Number.isFinite(f.goals_against) ? f.goals_against : 0), 0);
+    const totXg = past.reduce((acc, f) => acc + (Number.isFinite(f.xg) ? f.xg : 0), 0);
+    const totXga = past.reduce((acc, f) => acc + (Number.isFinite(f.xga) ? f.xga : 0), 0);
+
+    const recordPills = past.length
+      ? `<div class="club-record-pills">
+          <span class="record-pill"><b>${past.length}</b> P</span>
+          <span class="record-pill"><b>${wins}-${draws}-${losses}</b> W-D-L</span>
+          <span class="record-pill"><b>${gf}:${ga}</b> GF:GA</span>
+          <span class="record-pill"><b>${number(totXg, 1)} / ${number(totXga, 1)}</b> xG/xGA</span>
+        </div>`
+      : "";
+
+    const headHtml = `<div class="club-details-head">
+      <div class="club-details-title">
+        <h2 class="m-0">Club Details</h2>
+        <select id="club-detail-select" aria-label="Select club for details">${clubOptions}</select>
+      </div>
+      ${recordPills}
+    </div>`;
+
+    if (!past.length) {
+      detailsEl.innerHTML = `${headHtml}<p class="muted">No completed Gameweeks yet this season — past club performance and attacking shares appear after GW1.</p>`;
+    } else {
+      const venue = uiState.clubVenueFilter;
+      const filteredPast = past.filter((f) => venue === "all" || (venue === "home" ? f.is_home : !f.is_home));
+      const pastTableRows = [...filteredPast].reverse().map((f) => {
+        const score = f.goals_for != null && f.goals_against != null ? `${f.goals_for}–${f.goals_against}` : "—";
+        const res = f.result ? `<span class="result-pill res-${escape(f.result)}">${escape(f.result)}</span>` : "—";
+        return [
+          `GW${f.gw}`,
+          escape(f.label),
+          score,
+          res,
+          number(f.xg, 2),
+          number(f.xga, 2),
+          signed(f.net_xgd, 2),
+        ];
+      });
+
+      const shareMetric = SHARE_META[uiState.clubShareMetric] ? uiState.clubShareMetric : "xgi";
+      const shareWindow = uiState.clubShareWindow === "last_6" ? "last_6" : "season";
+      const sm = SHARE_META[shareMetric];
+      const windowData = club.attacking_share?.[shareWindow] ?? { club_xg: 0, club_xa: 0, club_xgi: 0, fixtures_count: 0, players: [] };
+      const rankedPlayers = [...(windowData.players ?? [])].sort((a, b) =>
+        (b[sm.valKey] - a[sm.valKey]) || (b.xgi - a.xgi) || (b.minutes - a.minutes));
+      const visiblePlayers = uiState.clubShareShowAll ? rankedPlayers : rankedPlayers.slice(0, 8);
+      const shareRows = visiblePlayers.map((entry) => {
+        const p = playersById.get(entry.player_id);
+        const name = p?.name ?? `#${entry.player_id}`;
+        const picked = uiState.selectedIds.includes(entry.player_id);
+        const horizon = p ? totals(p, weeks) : { xp: null, minutes: null };
+        const sharePct = Math.max(0, Math.min(100, Number(entry[sm.shareKey]) || 0));
+        const nameHtml = p
+          ? `<button type="button" class="link" data-player="${p.id}">${escape(name)}</button>${availFlag(p)}<button type="button" class="table-select-btn${picked ? " is-selected" : ""}" data-toggle-pick="${p.id}" aria-label="${picked ? "Remove" : "Compare"} ${escape(name)}">${picked ? "✓" : "+"}</button>`
+          : escape(name);
+        return [
+          nameHtml,
+          p ? posPill(p.pos) : "—",
+          p && Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "—",
+          `<div class="share-bar-cell"><div class="share-bar-track">${percentBarSvg(sharePct, { fill: "#68b6ff", height: 8 })}</div><span class="share-bar-val">${number(entry[sm.shareKey], 1)}%</span></div>`,
+          number(entry.xgi, 2),
+          number(entry.xg, 2),
+          number(entry.xa, 2),
+          `${entry.goals} / ${entry.assists}`,
+          number(horizon.minutes, 1),
+          number(horizon.xp, 1),
+        ];
+      });
+      const toggleBtn = rankedPlayers.length > 8
+        ? `<button type="button" id="share-show-all">${uiState.clubShareShowAll ? "Show top 8" : `Show all (${rankedPlayers.length})`}</button>`
+        : "";
+
+      detailsEl.innerHTML = `${headHtml}
+        <div class="club-subsection">
+          <div class="club-subsection-head">
+            <div>
+              <h3>Past Gameweek Performance</h3>
+              <div class="club-chart-legend"><span><i class="dot-emerald"></i>xG For</span><span><i class="dot-coral"></i>xGA Against</span></div>
+            </div>
+            <div class="seg" role="group" aria-label="Venue filter">
+              ${[["all", "All"], ["home", "Home"], ["away", "Away"]].map(([v, lbl]) => `<button type="button" data-cvenue="${v}" aria-pressed="${venue === v}">${lbl}</button>`).join("")}
+            </div>
+          </div>
+          ${clubXgHistoryChartSvg(filteredPast)}
+          <div class="past-results-wrap">${table(["GW", "Opponent", "Score", "Res", "xG", "xGA", "Net xGD"], pastTableRows)}</div>
+        </div>
+        <div class="club-subsection">
+          <div class="club-subsection-head">
+            <div>
+              <h3>Club Attacking Share</h3>
+              <p class="muted sub-note-sm">Club total: <b>${number(windowData.club_xgi, 2)}</b> xGI (${number(windowData.club_xg, 2)} xG · ${number(windowData.club_xa, 2)} xA) across ${windowData.fixtures_count} matches · % uses true club total</p>
+            </div>
+            <div class="share-controls">
+              <div class="seg" role="group" aria-label="Attacking share metric">
+                ${Object.entries(SHARE_META).map(([k, info]) => `<button type="button" data-cmetric="${k}" aria-pressed="${shareMetric === k}">${escape(info.label)}</button>`).join("")}
+              </div>
+              <div class="seg" role="group" aria-label="Attacking share window">
+                <button type="button" data-cwindow="season" aria-pressed="${shareWindow === "season"}">Season</button>
+                <button type="button" data-cwindow="last_6" aria-pressed="${shareWindow === "last_6"}">Last 6</button>
+              </div>
+            </div>
+          </div>
+          ${shareRows.length ? table(["Player", "Pos", "Price", `${sm.label} Share`, "xGI", "xG", "xA", "G / A", "xMins / GW", "Horizon xP"], shareRows) : empty("No attacking contributions recorded in this window.")}
+          <div class="share-footer"><small class="muted">Actual G / A shown for reality check beside expected metrics. Click a player name for Player Explorer → Details &amp; Compare.</small>${toggleBtn}</div>
+        </div>`;
+    }
+
+    if (animate) {
+      detailsEl.classList.remove("is-animating");
+      void detailsEl.offsetWidth;
+      detailsEl.classList.add("is-animating");
+    }
+  }
+
+  function highlightActiveRow() {
+    wrap.querySelectorAll("tbody tr[data-club-id]").forEach((tr) => {
+      tr.classList.toggle("club-row-active", String(tr.dataset.clubId) === String(uiState.selectedClubId));
+    });
+  }
 
   function draw() {
+    const mode = hasXg ? uiState.matchupMode : "fdr";
+    const legendItems = hasXg
+      ? (MATCHUP_MODE_META[mode] ?? MATCHUP_MODE_META.overall).legend
+      : [["fdr-easy", "Easy ≤ 2.25"], ["fdr-mid", "Mid 2.25–3.5"], ["fdr-hard", "Hard > 3.5"]];
+    legendEl.innerHTML = legendItems.map(([cls, text]) => `<span class="fdr-pill ${cls}">${escape(text)}</span>`).join("");
+
     const { key, dir } = uiState.fdrSort;
     const sorted = compareValues(clubRows, key, dir, (r) => {
-      if (key === "club") return r.clubFull;
-      if (key === "avg") return r.avg;
-      if (key.startsWith("gw:")) return r.gws[Number(key.slice(3))]?.diff;
-      return r.avg;
+      if (key === "club") return r.club_full;
+      if (key === "net_xgd") return r.summary?.total_net_xgd;
+      if (key === "exp_xg") return r.summary?.total_exp_xg;
+      if (key === "exp_xga") return r.summary?.avg_exp_xga;
+      if (key === "avg_fdr") return r.summary?.avg_fdr;
+      if (key.startsWith("gw:")) {
+        const cell = r.weeks?.[key.slice(3)];
+        return cell && cell.count > 0 ? gwMetricValue(cell, mode, false) : null;
+      }
+      return hasXg ? r.summary?.total_net_xgd : r.summary?.avg_fdr;
     });
+    lastSorted = sorted;
+    getSelectedClub();
+
     const icon = (k) => key === k ? (dir < 0 ? " ↓" : " ↑") : "";
     const thBtn = (k, label, cls = "") => `<th scope="col" class="${cls}${key === k ? " sorted-col" : ""}"><button type="button" class="sort-btn${key === k ? " is-sorted" : ""}" data-fsort="${k}">${escape(label)}${icon(k)}</button></th>`;
+
     const body = sorted.map((r) => {
-      const avgTier = fdrTier(r.avg);
+      const s = r.summary ?? {};
+      const bgwCount = s.bgw_gws?.length ?? 0;
+      const dgwCount = s.dgw_gws?.length ?? 0;
+      const hasScheduleDiff = weeks.length && (s.matches_in_horizon !== weeks.length || bgwCount > 0 || dgwCount > 0);
+      const matchBadge = hasScheduleDiff
+        ? `<span class="match-count-badge" title="${s.matches_in_horizon} matches in ${weeks.length} Gameweeks${bgwCount ? `, ${bgwCount} BGW` : ""}${dgwCount ? `, ${dgwCount} DGW` : ""}">${s.matches_in_horizon}G</span>`
+        : "";
+      const baseLine = hasXg && Number.isFinite(r.baseline_xg) && Number.isFinite(r.baseline_xga)
+        ? `<span class="club-base">${number(r.baseline_xg, 2)} / ${number(r.baseline_xga, 2)} xG</span>`
+        : "";
+      const fdrTierAvg = fdrTier(s.avg_fdr);
+      const summaryCells = hasXg
+        ? `<td class="ta-c"><span class="fdr-pill ${matchupTier(s.total_net_xgd != null && s.matches_in_horizon > 0 ? s.total_net_xgd / s.matches_in_horizon : null, "overall").cls}">${signed(s.total_net_xgd, 2)}</span></td>
+          <td class="ta-c"><span class="fdr-pill ${matchupTier(s.total_exp_xg != null && s.matches_in_horizon > 0 ? s.total_exp_xg / s.matches_in_horizon : null, "attack").cls}">${number(s.total_exp_xg, 2)}</span></td>
+          <td class="ta-c"><span class="fdr-pill ${matchupTier(s.avg_exp_xga, "defence").cls}">${number(s.avg_exp_xga, 2)}</span></td>
+          <td class="ta-c"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`
+        : `<td class="ta-c"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`;
+
       const cells = weeks.map((gw) => {
-        const g = r.gws[gw];
-        const tier = fdrTier(g?.diff);
-        return `<td class="fdr-cell"><span class="fdr-chip ${tier.cls}"><span>${escape(g?.opp || "—")}</span><small>FDR ${tier.label}</small></span></td>`;
+        const g = r.weeks?.[String(gw)];
+        if (!g || !g.count) {
+          return `<td class="fdr-cell"><span class="bgw-chip">BGW</span></td>`;
+        }
+        const fdrInfo = fdrTier(g.fdr);
+        if (!hasXg) {
+          const oppText = g.count >= 2 ? g.matches.map((m) => m.label).join(" / ") : (g.matches?.[0]?.label || "—");
+          return `<td class="fdr-cell"><span class="fdr-chip ${fdrInfo.cls}"><span>${escape(oppText)}</span><small>FDR ${fdrInfo.label}</small></span></td>`;
+        }
+        const modeMeta = MATCHUP_MODE_META[mode] ?? MATCHUP_MODE_META.overall;
+        const colorVal = gwMetricValue(g, mode, true);
+        const tier = matchupTier(colorVal, mode);
+        const headVal = modeMeta.headText(g);
+        if (g.count >= 2) {
+          const splits = g.matches.map((m) => `<div class="dgw-split-row" title="${number(m.exp_xg, 2)} xG · ${number(m.exp_xga, 2)} xGA · FDR ${fdrTier(m.fdr).label}"><span>${escape(m.label)}</span><span>${escape(matchValueText(m, mode))} · ${number(m.exp_xg, 1)}/${number(m.exp_xga, 1)} · F${fdrTier(m.fdr).label}</span></div>`).join("");
+          return `<td class="fdr-cell"><div class="fdr-chip ${tier.cls}">
+            <div class="match-head"><span class="dgw-badge">DGW</span><strong>${escape(headVal)}</strong></div>
+            <div class="dgw-splits">${splits}</div>
+          </div></td>`;
+        }
+        const m = g.matches[0];
+        return `<td class="fdr-cell"><div class="fdr-chip ${tier.cls}">
+          <div class="match-head"><span>${escape(m.label)}</span><strong>${escape(headVal)}</strong></div>
+          <span class="match-sub">${number(m.exp_xg, 2)} · ${number(m.exp_xga, 2)}</span>
+          <small>FDR ${fdrTier(m.fdr).label}</small>
+        </div></td>`;
       }).join("");
-      return `<tr>
-        <td class="sticky-col"><strong>${escape(r.clubFull)}</strong><br><small class="muted">${escape(r.club)}</small></td>
-        <td style="text-align:center"><span class="fdr-pill ${avgTier.cls}">${number(r.avg, 2)}</span></td>
+
+      const activeCls = String(r.club_id) === String(uiState.selectedClubId) ? " club-row-active" : "";
+      return `<tr data-club-id="${escape(r.club_id)}" class="${activeCls.trim()}">
+        <td class="sticky-col"><button type="button" class="club-pick-btn" data-club-pick="${escape(r.club_id)}">${escape(r.club_full)}</button>${matchBadge}<br><small class="muted">${escape(r.club)}</small>${baseLine}</td>
+        ${summaryCells}
         ${cells}
       </tr>`;
     }).join("");
+
+    const summaryHeaders = hasXg
+      ? `${thBtn("net_xgd", "Net xGD")}${thBtn("exp_xg", "Exp xG")}${thBtn("exp_xga", "Exp xGA")}${thBtn("avg_fdr", "Avg FDR")}`
+      : thBtn("avg_fdr", "Avg FDR");
+
     wrap.innerHTML = `<div class="table-wrap matrix-wrap fdr-matrix" tabindex="0"><table>
-      <thead><tr>${thBtn("club", "Club", "sticky-col")}${thBtn("avg", "Avg FDR")}${weeks.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
+      <thead><tr>${thBtn("club", "Club", "sticky-col")}${summaryHeaders}${weeks.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
       <tbody>${body}</tbody>
     </table></div>`;
+    renderClubDetails(false);
   }
 
-  wrap.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-fsort]");
-    if (!btn) return;
-    const next = btn.dataset.fsort;
-    uiState.fdrSort = uiState.fdrSort.key === next ? { key: next, dir: -uiState.fdrSort.dir } : { key: next, dir: 1 };
-    draw();
+  function selectClub(clubId, scroll = false) {
+    uiState.selectedClubId = clubId;
+    uiState.clubShareShowAll = false;
+    highlightActiveRow();
+    renderClubDetails(true);
+    if (scroll) {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      detailsEl.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    }
+  }
+
+  root.querySelectorAll("[data-mmode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextMode = btn.dataset.mmode;
+      if (!MATCHUP_MODE_META[nextMode]) return;
+      uiState.matchupMode = nextMode;
+      uiState.fdrSort = { key: MATCHUP_MODE_META[nextMode].sortKey, dir: MATCHUP_MODE_META[nextMode].sortDir };
+      root.querySelectorAll("[data-mmode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mmode === nextMode)));
+      draw();
+    });
   });
+
+  wrap.addEventListener("click", (event) => {
+    const sortBtnEl = event.target.closest("[data-fsort]");
+    if (sortBtnEl) {
+      const next = sortBtnEl.dataset.fsort;
+      const modeMeta = MATCHUP_MODE_META[uiState.matchupMode] ?? MATCHUP_MODE_META.overall;
+      const defaultDir = (next === "net_xgd" || next === "exp_xg" || (next.startsWith("gw:") && hasXg))
+        ? (next.startsWith("gw:") ? modeMeta.sortDir : -1)
+        : 1;
+      uiState.fdrSort = uiState.fdrSort.key === next ? { key: next, dir: -uiState.fdrSort.dir } : { key: next, dir: defaultDir };
+      draw();
+      return;
+    }
+    const pickBtn = event.target.closest("[data-club-pick]");
+    if (pickBtn) {
+      selectClub(pickBtn.dataset.clubPick, true);
+      return;
+    }
+    const clubRow = event.target.closest("tbody tr[data-club-id]");
+    if (clubRow) {
+      selectClub(clubRow.dataset.clubId, true);
+    }
+  });
+
+  detailsEl.addEventListener("change", (event) => {
+    if (event.target.id === "club-detail-select") {
+      selectClub(event.target.value, false);
+    }
+  });
+
+  detailsEl.addEventListener("click", (event) => {
+    const venueBtn = event.target.closest("[data-cvenue]");
+    if (venueBtn) {
+      uiState.clubVenueFilter = venueBtn.dataset.cvenue;
+      renderClubDetails(false);
+      return;
+    }
+    const metricBtn = event.target.closest("[data-cmetric]");
+    if (metricBtn) {
+      uiState.clubShareMetric = metricBtn.dataset.cmetric;
+      renderClubDetails(false);
+      return;
+    }
+    const windowBtn = event.target.closest("[data-cwindow]");
+    if (windowBtn) {
+      uiState.clubShareWindow = windowBtn.dataset.cwindow;
+      uiState.clubShareShowAll = false;
+      renderClubDetails(false);
+      return;
+    }
+    if (event.target.closest("#share-show-all")) {
+      uiState.clubShareShowAll = !uiState.clubShareShowAll;
+      renderClubDetails(false);
+      return;
+    }
+    const pickBtn = event.target.closest("[data-toggle-pick]");
+    if (pickBtn) {
+      toggleComparePlayer(Number(pickBtn.dataset.togglePick));
+      renderClubDetails(false);
+      return;
+    }
+    const playerBtn = event.target.closest("[data-player]");
+    if (playerBtn) {
+      inspectPlayerDetails(Number(playerBtn.dataset.player));
+    }
+  });
+
+  activeViewSync = () => renderClubDetails(false);
   draw();
 }
 
@@ -769,6 +1302,7 @@ async function explorer(root) {
   const snapshot = await request("/projections.json");
   const data = await snapshot.json();
   const { players, meta } = data;
+  indexPlayers(players);
   let sort = "perGameweek";
   let direction = -1;
   let preset = "summary";
@@ -819,7 +1353,7 @@ async function explorer(root) {
             <button type="button" data-sy="rate" aria-pressed="false">/ 90</button>
           </div>
         </div>
-        <div id="scatter-custom-panel" class="comp-chips" role="group" aria-label="Custom scoring components" style="margin:0;width:100%" hidden>
+        <div id="scatter-custom-panel" class="comp-chips custom-comp-panel" role="group" aria-label="Custom scoring components" hidden>
           ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
         </div>
       </div>
@@ -839,7 +1373,7 @@ async function explorer(root) {
       <div class="title-row scatter-head">
         <div>
           <h2>Value &amp; Differential Landscape</h2>
-          <p class="muted" style="margin:0;font-size:.82rem">Y-axis synced to shared metric: <strong id="scatter-metric-note">Total xP / GW</strong></p>
+          <p class="muted sub-note">Y-axis synced to shared metric: <strong id="scatter-metric-note">Total xP / GW</strong></p>
         </div>
       </div>
       <div class="scatter-viewbar">
@@ -871,7 +1405,7 @@ async function explorer(root) {
         </div>
         <div class="scatter-matches" data-scatter-matches hidden></div>
       </div>
-      <div class="scatter-dock" style="align-items:center">
+      <div class="scatter-dock align-center">
         <p class="scatter-preview" data-scatter-preview></p>
         <button type="button" class="primary" data-scatter-details disabled>Details &amp; Compare</button>
       </div>
@@ -883,10 +1417,10 @@ async function explorer(root) {
         <p class="notice" data-scatter-status role="status"></p>
       </div>
       <div class="legend-row">
-        <span class="legend-item"><i class="legend-dot" style="background:#ffba65"></i>GKP</span>
-        <span class="legend-item"><i class="legend-dot" style="background:#60e5b2"></i>DEF</span>
-        <span class="legend-item"><i class="legend-dot" style="background:#68b6ff"></i>MID</span>
-        <span class="legend-item"><i class="legend-dot" style="background:#ff8078"></i>FWD</span>
+        <span class="legend-item"><i class="legend-dot dot-amber"></i>GKP</span>
+        <span class="legend-item"><i class="legend-dot dot-emerald"></i>DEF</span>
+        <span class="legend-item"><i class="legend-dot dot-blue"></i>MID</span>
+        <span class="legend-item"><i class="legend-dot dot-coral"></i>FWD</span>
         <span class="legend-item"><i class="legend-ring legend-ring-xi"></i>Dream Team XI</span>
         <span class="legend-item"><i class="legend-ring legend-ring-bench"></i>Dream Team bench</span>
         <span class="legend-item"><i class="legend-ring legend-ring-selected"></i>Selected / Compare</span>
@@ -894,7 +1428,7 @@ async function explorer(root) {
       </div>
     </section>
     <section class="card" id="workspace-card">
-      <div class="title-row" style="margin-bottom:14px">
+      <div class="title-row mb-14">
         <div class="workspace-tabs" role="group" aria-label="Explorer workspace view">
           <button type="button" data-wtab="overview" aria-pressed="true">Overview</button>
           <button type="button" data-wtab="by-gw" aria-pressed="false">By Gameweek</button>
@@ -1054,7 +1588,7 @@ async function explorer(root) {
         <span>${posPill(p.pos)} <strong>${escape(p.name)}</strong> <small class="muted">${escape(p.team)} · £${number(p.price, 1)}m</small></span>
         <small>${picked ? "✓ Selected" : "Add"}</small>
       </button>`;
-    }).join("") || `<div class="muted" style="padding:8px 10px;font-size:.82rem">No players found</div>`;
+    }).join("") || `<div class="muted picker-empty">No players found</div>`;
     pickerDropdown.hidden = false;
   }
 
@@ -1168,16 +1702,16 @@ async function explorer(root) {
         <td class="sticky-col">
           <span class="rank-badge">#${rank}</span>
           <button type="button" class="link" data-player="${p.id}">${escape(p.name)}</button>
-          <div style="margin-top:2px;margin-left:26px;display:flex;align-items:center;gap:4px">
+          <div class="matrix-player-meta">
             ${posPill(p.pos)}<small class="muted">${escape(p.team)} · £${number(p.price, 1)}m</small>${availFlag(p)}
             <button type="button" class="table-select-btn${picked ? " is-selected" : ""}" data-toggle-pick="${p.id}" aria-label="${picked ? "Remove" : "Compare"} ${escape(p.name)}">${picked ? "✓" : "+"}</button>
           </div>
         </td>
-        <td style="text-align:center;font-weight:750">${number(p.matrixTotal, 2)}</td>
+        <td class="ta-c-bold">${number(p.matrixTotal, 2)}</td>
         ${cells}
       </tr>`;
     }).join("");
-    workspaceBody.innerHTML = `<p class="muted" style="font-size:.82rem;margin-bottom:8px">Ranked by <strong>${escape(metricLabel())}</strong> · Click any Gameweek header to rank players for that week</p>
+    workspaceBody.innerHTML = `<p class="muted sub-note mb-8">Ranked by <strong>${escape(metricLabel())}</strong> · Click any Gameweek header to rank players for that week</p>
       <div class="table-wrap matrix-wrap" tabindex="0"><table>
         <thead><tr>${thBtn("name", "Player", "sticky-col")}${thBtn("horizon", scatterY === "rate" ? "Horizon / 90" : "Horizon Total", "gw-th")}${selected.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
         <tbody>${body || `<tr><td colspan="${selected.length + 2}" class="muted">No matching players.</td></tr>`}</tbody>
@@ -1191,7 +1725,7 @@ async function explorer(root) {
     paging.innerHTML = "";
     const picked = uiState.selectedIds.map((id) => lookup.get(id)).filter(Boolean);
     if (!picked.length) {
-      workspaceBody.innerHTML = `<div style="padding:12px 0">
+      workspaceBody.innerHTML = `<div class="details-empty">
         <h3>Details &amp; Compare</h3>
         <p class="muted">Select 1 player for the full projection &amp; Reality Check breakdown, or 2–${MAX_COMPARE} players for side-by-side comparison. Use the searchable picker above or click <strong>+</strong> / any player name.</p>
         <button type="button" id="sample-compare">Compare top 2 players</button>
@@ -1251,13 +1785,13 @@ async function explorer(root) {
 
       workspaceBody.innerHTML = `<div class="detail-head">
           <div>
-            <h2 style="margin-bottom:4px">${escape(p.full_name || p.name)} ${posPill(p.pos)}</h2>
+            <h2 class="mb-4">${escape(p.full_name || p.name)} ${posPill(p.pos)}</h2>
             <small>${escape(p.team_full || p.team)} · ${Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "Price unavailable"} · Own ${percent(p.ownership_pct)}</small>
           </div>
           <button type="button" data-unpick="${p.id}">Remove selection</button>
         </div>
         ${banner}
-        ${badges ? `<div class="row-center" style="margin-bottom:8px">${badges}</div>` : ""}
+        ${badges ? `<div class="row-center mb-8">${badges}</div>` : ""}
         <div class="tiles">
           ${tile("Horizon xP", number(t.xp, 2), `${number(t.perGameweek, 2)} / GW`)}
           ${tile("xMins / GW", number(t.minutes, 1))}
@@ -1370,7 +1904,7 @@ async function explorer(root) {
       }).join("")}</tr>`;
     }).join("");
     workspaceBody.innerHTML = `<div class="detail-head">
-        <div><h2 style="margin-bottom:2px">Comparing ${enriched.length} Players</h2><p class="muted" style="margin:0;font-size:.82rem">Green highlights best value per row · GW ${selected[0]}–${selected.at(-1)}</p></div>
+        <div><h2 class="mb-2">Comparing ${enriched.length} Players</h2><p class="muted sub-note">Green highlights best value per row · GW ${selected[0]}–${selected.at(-1)}</p></div>
         <button type="button" data-clear-picks>Clear comparison</button>
       </div>
       <div class="compare-grid">${cards}</div>
@@ -1411,6 +1945,10 @@ async function explorer(root) {
     if (uiState.explorerTab === "overview") renderOverview(rows, selected, playersSet);
     else if (uiState.explorerTab === "by-gw") renderByGameweek(rows, selected);
     else renderDetailsCompare(selected);
+    syncCompareDock();
+    if (uiState.scrollToDetails && uiState.explorerTab === "details") {
+      scrollToWorkspaceDetails(el("#workspace-card", root));
+    }
   }
 
   function syncCustomChips() {
@@ -1548,9 +2086,7 @@ async function explorer(root) {
     }
     const playerBtn = event.target.closest("[data-player]");
     if (playerBtn) {
-      addComparePlayer(Number(playerBtn.dataset.player));
-      uiState.explorerTab = "details";
-      draw();
+      inspectPlayerDetails(Number(playerBtn.dataset.player));
       return;
     }
     const unpickBtn = event.target.closest("[data-unpick]");
@@ -1571,6 +2107,7 @@ async function explorer(root) {
     }
   });
 
+  activeViewSync = () => draw();
   draw();
 }
 
@@ -1648,10 +2185,10 @@ async function methodology(root) {
     ${data.pipeline_layers.map((layer) => `<details class="card" open><summary>${escape(layer.name)}</summary>
       <p>${escape(layer.summary)}</p><pre>${escape(layer.formula)}</pre><p>${escape(layer.details)}</p></details>`).join("")}
     <section class="card"><h2>Candidate policy</h2><p>${escape(ledger.policy)}</p>
-      <div class="ratio-bar" role="img" aria-label="${ledger.shipped_count} shipped levers vs ${ledger.dead_count} dead levers">
-        <span class="ratio-shipped" style="width:${shippedPct.toFixed(1)}%"></span>
-        <span class="ratio-dead" style="width:${(100 - shippedPct).toFixed(1)}%"></span>
-      </div>
+      <svg class="ratio-bar" viewBox="0 0 100 18" preserveAspectRatio="none" role="img" aria-label="${ledger.shipped_count} shipped levers vs ${ledger.dead_count} dead levers">
+        <rect x="0" y="0" width="${shippedPct.toFixed(1)}" height="18" fill="#60e5b2"/>
+        <rect x="${shippedPct.toFixed(1)}" y="0" width="${(100 - shippedPct).toFixed(1)}" height="18" fill="#94a3b8"/>
+      </svg>
       <div class="tiles">${tile("Shipped levers", ledger.shipped_count)}${tile("Dead levers", ledger.dead_count)}</div>
       <details><summary>Comparison Slate</summary><p>${escape(ledger.slate.join(", "))}</p></details></section>`;
 }
@@ -1662,6 +2199,8 @@ async function renderPage(moveFocus = false) {
   const startingFocus = document.activeElement;
   const hash = location.hash.slice(1);
   const page = Object.hasOwn(views, hash) ? hash : "my-season";
+  currentPage = page;
+  activeViewSync = null;
   document.title = `${pageTitles[page]} · FPL Jubilee Ascent`;
   for (const link of document.querySelectorAll(".site-chrome nav a")) {
     if (link.hash === `#${page}`) link.setAttribute("aria-current", "page");
@@ -1670,12 +2209,14 @@ async function renderPage(moveFocus = false) {
   const root = document.createElement("div");
   root.textContent = "Loading dashboard…";
   main.replaceChildren(root);
+  const willScrollToDetails = page === "explorer" && uiState.scrollToDetails;
   try {
     await views[page](root);
   } catch (error) {
     message(root, error);
   }
-  if (moveFocus && root.isConnected && (document.activeElement === startingFocus || document.activeElement === document.body)) {
+  syncCompareDock();
+  if (!willScrollToDetails && moveFocus && root.isConnected && (document.activeElement === startingFocus || document.activeElement === document.body)) {
     const target = el("h1", root) || root;
     target.tabIndex = -1;
     target.focus();
