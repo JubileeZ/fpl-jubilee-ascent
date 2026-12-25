@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   bulletBarHtml,
   chipAdoptionChartSvg,
+  clubXgHistoryChartSvg,
   componentStackHtml,
   deltaComboChartSvg,
   fdrTier,
   gwProjectionBarsSvg,
+  matchupTier,
   normalizeChip,
   pickStartingXI,
+  summarizeScheduleAnomalies,
   trajectoryChartSvg,
   xpHeatClass,
 } from "../dashboard_site/public/charts.js";
@@ -141,8 +145,12 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
     { key: "xp_goals", label: "Goals", value: 3.0 },
     { key: "xp_conceded", label: "Conceded", value: -0.5 },
   ]);
-  assert.match(stack, /comp-bar/);
+  assert.match(stack, /<svg class="comp-bar"/);
+  assert.match(stack, /<rect[^>]+fill="#ababb3"/);
+  assert.match(stack, /<rect[^>]+fill="#68b6ff"/);
+  assert.match(stack, /comp-dot-xp_goals/);
   assert.match(stack, /Conceded <b>-0\.50<\/b>/);
+  assert.doesNotMatch(stack, /style="/);
 
   const bars = gwProjectionBarsSvg([{ gw: 16, fixture: "WOL (H)", difficulty: 2, xp: 7.2 }]);
   assert.match(bars, /WOL/);
@@ -150,6 +158,8 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
 
   const bullet = bulletBarHtml(5, 3.8, "Goals vs xG");
   assert.match(bullet, /\+1\.20/);
+  assert.match(bullet, /<svg class="bullet-track-svg"/);
+  assert.doesNotMatch(bullet, /style="/);
 });
 
 test("camera presets hide collapsed depth axes and keep Ownership vs Price oriented properly", () => {
@@ -222,4 +232,59 @@ test("projectionScene and sceneSvg adapt viewBox, scale, pan offsets, and vertic
   const panned = projectionScene(players, "perGameweek", { ...CAMERA_PRESETS["3d"], panX: 45, panY: -25 }, { width: 800, height: 500 });
   assert.equal(Math.round(panned.points[0].x - base.points[0].x), 45);
   assert.equal(Math.round(panned.points[0].y - base.points[0].y), -25);
+});
+
+test("matchupTier applies fixed thresholds across overall, attack, and defence modes", () => {
+  assert.deepEqual(matchupTier(0.40, "overall"), { label: "+0.40", cls: "fdr-easy" });
+  assert.deepEqual(matchupTier(0.39, "overall"), { label: "+0.39", cls: "fdr-mid" });
+  assert.deepEqual(matchupTier(-0.40, "overall"), { label: "-0.40", cls: "fdr-mid" });
+  assert.deepEqual(matchupTier(-0.41, "overall"), { label: "-0.41", cls: "fdr-hard" });
+  assert.deepEqual(matchupTier(null, "overall"), { label: "—", cls: "fdr-mid" });
+
+  assert.deepEqual(matchupTier(1.70, "attack"), { label: "1.70", cls: "fdr-easy" });
+  assert.deepEqual(matchupTier(1.20, "attack"), { label: "1.20", cls: "fdr-mid" });
+  assert.deepEqual(matchupTier(1.19, "attack"), { label: "1.19", cls: "fdr-hard" });
+
+  assert.deepEqual(matchupTier(1.20, "defence"), { label: "1.20", cls: "fdr-easy" });
+  assert.deepEqual(matchupTier(1.70, "defence"), { label: "1.70", cls: "fdr-mid" });
+  assert.deepEqual(matchupTier(1.71, "defence"), { label: "1.71", cls: "fdr-hard" });
+});
+
+test("summarizeScheduleAnomalies reports empty state and detects BGW/DGW clubs", () => {
+  const normalClubs = [
+    { club: "ARS", weeks: { 16: { count: 1 }, 17: { count: 1 } } },
+    { club: "MCI", weeks: { 16: { count: 1 }, 17: { count: 1 } } },
+  ];
+  assert.deepEqual(summarizeScheduleAnomalies(normalClubs, [16, 17]), { bgws: [], dgws: [] });
+
+  const anomalyClubs = [
+    { club: "ARS", weeks: { 26: { count: 2 }, 31: { count: 0 } } },
+    { club: "MCI", weeks: { 26: { count: 1 }, 31: { count: 0 } } },
+    { club: "WOL", weeks: { 26: { count: 2 }, 31: { count: 1 } } },
+  ];
+  assert.deepEqual(summarizeScheduleAnomalies(anomalyClubs, [26, 31]), {
+    bgws: [{ gw: 31, clubs: ["ARS", "MCI"] }],
+    dgws: [{ gw: 26, clubs: ["ARS", "WOL"] }],
+  });
+});
+
+test("clubXgHistoryChartSvg renders accessible grouped bars and handles empty input", () => {
+  assert.match(clubXgHistoryChartSvg([]), /No completed fixtures/);
+  const svg = clubXgHistoryChartSvg([
+    { gw: 1, opponent: "BRE", label: "BRE (H)", goals_for: 2, goals_against: 1, xg: 2.1, xga: 0.8 },
+    { gw: 2, opponent: "MCI", label: "MCI (A)", goals_for: 1, goals_against: 2, xg: 1.0, xga: 1.9 },
+  ]);
+  assert.match(svg, /<svg[^>]+role="img"/);
+  assert.match(svg, /#60e5b2/);
+  assert.match(svg, /#ff8078/);
+  assert.match(svg, /GW1 BRE \(H\) 2-1 · xG 2\.10 vs xGA 0\.80/);
+  assert.match(svg, /G1/);
+  assert.match(svg, /MCI/);
+});
+
+test("dashboard_site JS modules emit zero inline style attributes for strict production CSP", async () => {
+  for (const name of ["app.js", "charts.js", "scatter3d.js", "table.js", "snapshot.js"]) {
+    const source = await readFile(new URL(`../dashboard_site/public/${name}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /style="/, `${name} must not emit inline style="..." attributes under strict CSP`);
+  }
 });

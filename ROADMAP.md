@@ -9,8 +9,6 @@ Active work and deferred decisions only. Shipped system truth → [current-state
 
 ## Deferred work
 
-- **Club & Fixture status modules** — Site v1 ships 20-club sortable Modified FDR Matrix; past form / rolling xG–xGA, BGW/DGW tracker, and attack-vs-defence split FDR deferred until snapshot wiring.
-
 - **Transfer Planner V2** — [all five maps closed](docs/product/transfer-planner-v2.md#wayfinder-decision-index). Optional Phase 2 blinded audit and Actions wiring deferred. [Rotation study](docs/archive/rotation-option-a/rotation.md) closed. Retain 0.65 for verified player-specific risk only.
 
 - [Champion adoption and season rollover](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/416) — A1 evidence gaps, A2 season and slate, A3 checkpoint PRs, A4 GW38 carryover, A5 GW1 readiness. [Plan](docs/research/transfer-planner-v2/transfer-planner-v2.md#champion-adoption-and-season-rollover). Human approval.
