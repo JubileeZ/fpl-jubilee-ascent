@@ -1,5 +1,6 @@
 import json
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Optional
 import httpx
@@ -12,6 +13,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_CACHE_DIR = PROJECT_ROOT / "data" / "raw"
 
 BASE_URL = "https://fantasy.premierleague.com/api"
+
+
+def is_purchase_eligible(element: Mapping[str, Any]) -> bool:
+    """Resolve purchase eligibility independently of injury and hold/sell rights."""
+    can_select = element.get("can_select")
+    selectable = bool(can_select) if can_select is not None else element.get("status") != "u"
+    return selectable and not bool(element.get("removed", False))
 
 
 def save_raw_cache(filename: str, data: Any, *, strict: bool = False) -> None:

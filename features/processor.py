@@ -4,6 +4,7 @@ import pandas as pd
 from pathlib import Path
 from typing import Optional
 
+from clients.fpl_api import is_purchase_eligible
 from features.contracts import assert_operational_processed_dir
 from solver.planning import CHIP_SET_1_END, chip_set_from_row, chip_status_from_row, normalize_chip_key
 
@@ -99,6 +100,7 @@ def process_directory(input_dir: Path, output_dir: Path):
     elements = bootstrap.get("elements", [])
     if elements:
         df_players = pd.DataFrame(elements)
+        df_players["purchase_eligible"] = [is_purchase_eligible(element) for element in elements]
         # Rename FPL element fields to data dictionary fields
         df_players = df_players.rename(columns={
             "team": "club_id",
@@ -106,7 +108,7 @@ def process_directory(input_dir: Path, output_dir: Path):
         })
         keep_player_cols = [
             "id", "code", "first_name", "second_name", "web_name", "club_id", "position_id",
-            "now_cost", "status", "chance_of_playing_next_round", "chance_of_playing_this_round",
+            "now_cost", "purchase_eligible", "status", "chance_of_playing_next_round", "chance_of_playing_this_round",
             "news", "news_added", "selected_by_percent",
             "corners_and_indirect_freekicks_order", "direct_freekicks_order", "penalties_order",
             # Season Totals

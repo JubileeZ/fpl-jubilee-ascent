@@ -28,6 +28,7 @@ from backtesting.input_evidence import (
     validate_schedule_inputs,
 )
 from backtesting.season_rules import load_season_lifecycle
+from clients.fpl_api import is_purchase_eligible
 
 FPLCACHE_REPO = "Randdalf/fplcache"
 FPLCACHE_URL = "https://github.com/Randdalf/fplcache"
@@ -198,13 +199,6 @@ def extract_max_news_added(payload: Mapping[str, Any]) -> datetime | None:
             if max_news_added is None or news_dt > max_news_added:
                 max_news_added = news_dt
     return max_news_added
-
-
-def is_purchase_eligible(element: Mapping[str, Any]) -> bool:
-    """Resolve purchase eligibility from FPL element payload without mutating hold/sell rights."""
-    can_select = element.get("can_select")
-    selectable = bool(can_select) if can_select is not None else (element.get("status") != "u")
-    return selectable and not bool(element.get("removed", False))
 
 
 def _sanitize_bootstrap(
