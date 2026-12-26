@@ -44,12 +44,12 @@ function memoryBucket() {
   };
 }
 
-test("retired preferences endpoint returns 401 unauthenticated and 404 authenticated", async () => {
+test("retired preferences endpoint returns 404 for signed-out visitors", async () => {
   const bucket = memoryBucket();
   const origin = "https://dashboard.example";
   const url = origin + "/api/preferences";
   const headers = { "oai-authenticated-user-id": "fixture-owner", Origin: origin };
-  assert.equal((await worker.fetch(new Request(url), { BUCKET: bucket })).status, 401);
+  assert.equal((await worker.fetch(new Request(url), { BUCKET: bucket })).status, 404);
   assert.equal((await worker.fetch(new Request(url, { headers }), { BUCKET: bucket })).status, 404);
   assert.equal((await worker.fetch(new Request(url, { method: "POST", headers, body: JSON.stringify({ playerId: 5, watched: true }) }), { BUCKET: bucket })).status, 404);
 });
@@ -79,7 +79,7 @@ test("publishes the new timestamp and Dream Teams together", async () => {
   const send = (action, body, run = "123-1", key = "fixture") => visit(`/api/automation/${action}?run=${run}`, {
     method: "POST", headers: { "X-FPL-Publish-Key": key }, body: JSON.stringify(body),
   });
-  const active = (headers = owner) => visit("/projections.json", { headers });
+  const active = (headers = {}) => visit("/projections.json", { headers });
   const result = (start, horizon, offset = 0, extra = {}) => ({
     model: meta.default_model, horizon_start: start, horizon, budget: 100, leftover: 0.5,
     player_ids: players.slice(offset, offset + 15).map((p) => p.id),
@@ -90,9 +90,8 @@ test("publishes the new timestamp and Dream Teams together", async () => {
   assert.equal((await send("stage", { snapshot, solver: inputs, parts: 2 })).status, 200);
   assert.equal((await visit("/api/automation/inputs?run=123-1", { headers: owner })).status, 403);
   assert.deepEqual(await (await visit("/api/automation/inputs?run=123-1", { headers: service })).json(), inputs);
-  assert.equal((await active({})).status, 401);
-  assert.equal((await active(service)).status, 401);
-  assert.equal((await visit("/api/preferences", { headers: service })).status, 401);
+  assert.equal((await active()).status, 200);
+  assert.equal((await visit("/api/preferences", { headers: service })).status, 404);
   await send("shard", { part: 0, results: [
     result(17, 1, 0, {
       lineup_ids: players.slice(0, 11).map((p) => p.id),
@@ -136,10 +135,9 @@ test("publishes the new timestamp and Dream Teams together", async () => {
   assert.deepEqual(await (await active()).json(), published);
 });
 
-test("static asset CSP allows Inter font stylesheet and files from Google Fonts", async () => {
+test("signed-out homepage loads and CSP allows Inter font stylesheet and files from Google Fonts", async () => {
   const env = { BUCKET: memoryBucket() };
-  const headers = { "oai-authenticated-user-id": "fixture-owner" };
-  const response = await worker.fetch(new Request("https://dashboard.example/", { headers }), env);
+  const response = await worker.fetch(new Request("https://dashboard.example/"), env);
   assert.equal(response.status, 200);
   const csp = response.headers.get("Content-Security-Policy") ?? "";
   assert.match(csp, /default-src 'self'/);
