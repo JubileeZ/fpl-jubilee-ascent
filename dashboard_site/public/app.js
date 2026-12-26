@@ -83,6 +83,7 @@ const uiState = {
   selectedIds: [],
   explorerTab: "overview",
   dreamMode: "pitch",
+  dreamPeriod: "actual",
   matchupMode: "overall",
   fdrSort: null,
   lastMatchupHasXg: null,
@@ -682,21 +683,22 @@ async function dreamTeam(root) {
   const data = await snapshot.json();
   const { players, meta } = data;
   indexPlayers(players);
-  const allWeeks = meta.unfinished_gameweeks ?? [];
   const horizons = snapshotHorizons(data);
-  if (uiState.horizonIndex >= horizons.length) uiState.horizonIndex = 0;
+  const projectedPeriods = new Map(horizons.map(([start, end]) => [`${start}-${end}`, [start, end]]));
+  if (uiState.dreamPeriod !== "actual" && !projectedPeriods.has(uiState.dreamPeriod)) {
+    uiState.dreamPeriod = "actual";
+  }
   const lookup = new Map(players.map((p) => [p.id, p]));
 
   root.innerHTML = `<h1>Dream Team</h1>
-    <p class="muted">One legal 15 for the selected Planning Horizon · £100m budget · Champion ${escape(meta.default_model)}</p>
+    <p class="muted" id="dream-description"></p>
     <p class="notice" id="snapshot-age"></p>
     <section class="card">
       <div class="title-row">
-        <label class="horizon-inline">Planning Horizon
-          <select id="dt-horizon" ${horizons.length ? "" : "disabled"}>${
-            horizons.map(([start, end], index) => option(index, start === end
-              ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`, index === uiState.horizonIndex)).join("")
-            || option("", "Waiting for refresh")
+        <label class="horizon-inline">Scoring Period
+          <select id="dt-horizon">${option("actual", "Season So Far", uiState.dreamPeriod === "actual")}${
+            [...projectedPeriods].map(([key, [start, end]]) => option(key, start === end
+              ? `Projected · GW ${start}` : `Projected · GW ${start}–${end}`, key === uiState.dreamPeriod)).join("")
           }</select>
         </label>
         <div class="seg" role="group" aria-label="Dream Team view">
@@ -711,26 +713,35 @@ async function dreamTeam(root) {
   mountSnapshotAge(root, meta);
   const statusEl = el("#dream-status", root);
   const resultEl = el("#dream-result", root);
+  const descriptionEl = el("#dream-description", root);
 
   function draw() {
-    const selected = horizonWeeks(allWeeks, horizons, uiState.horizonIndex);
-    const firstWeek = selected[0];
-    const lastWeek = selected.at(-1);
-    const result = data.dream_teams?.[`${firstWeek}-${lastWeek}`];
+    const actual = uiState.dreamPeriod === "actual";
+    const [firstWeek, lastWeek] = projectedPeriods.get(uiState.dreamPeriod) ?? [];
+    const selected = actual ? [] : (meta.unfinished_gameweeks ?? []).filter((gw) => gw >= firstWeek && gw <= lastWeek);
+    const result = actual ? data.dream_team_actual : data.dream_teams?.[uiState.dreamPeriod];
+    descriptionEl.textContent = actual
+      ? "Best £100m squad based on actual FPL points at the latest refresh."
+      : `Best £100m squad based on projected points · Champion ${meta.default_model}`;
     resultEl.replaceChildren();
     if (!result) {
-      statusEl.textContent = selected.length
-        ? "Dream Teams will appear after the first complete refresh."
-        : "No unfinished Gameweeks in this snapshot.";
+      statusEl.textContent = !actual ? "Projected Dream Teams will appear after the first complete refresh."
+        : Object.hasOwn(data, "dream_team_actual") ? "Season points will appear after the first Gameweek begins."
+        : "Season So Far will be available after the next refresh.";
       return;
     }
     const squad = result.player_ids.map((id) => lookup.get(id)).filter(Boolean);
     const xi = pickStartingXI(squad, selected, result);
     const spentPct = Math.min(100, (xi.totalCost / 100) * 100);
+    const periodLabel = firstWeek === lastWeek ? `GW ${firstWeek}` : `GW ${firstWeek}–${lastWeek}`;
+    const playerScore = (p, digits) => actual ? integer(p.total_points) : number(totals(p, selected).xp, digits);
+    const scoreUnit = actual ? "pts" : "xP";
     const summary = `<div class="tiles">
       ${tile("Formation", escape(xi.formation), `${xi.starters.length} XI + ${xi.bench.length} Bench`)}
-      ${tile(`GW${firstWeek} XI xP (w/ C)`, number(xi.gw1XiXp, 1), "Starting XI + Captain bonus")}
-      ${tile("Horizon Squad xP", number(result.total_xp ?? xi.horizonSquadXp, 1), `GW ${firstWeek}–${lastWeek}`)}
+      ${actual ? tile("Starting XI Points", integer(result.xi_points), "Includes captain bonus")
+        : tile(`GW${firstWeek} XI xP (w/ C)`, number(xi.gw1XiXp, 1), "Starting XI + Captain bonus")}
+      ${actual ? tile("Squad Points", integer(result.squad_points), "All 15 players")
+        : tile("Projected Squad xP", number(result.total_xp ?? xi.horizonSquadXp, 1), periodLabel)}
       <div class="tile"><small>Budget Spent</small><b>£${number(xi.totalCost, 1)}m</b><span class="sub">£${number(result.leftover ?? Math.max(0, 100 - xi.totalCost), 1)}m ITB</span><div class="budget-bar">${percentBarSvg(spentPct, { fill: "#60e5b2", height: 7 })}</div></div>
     </div>`;
 
@@ -739,7 +750,7 @@ async function dreamTeam(root) {
         const isC = p.id === xi.captainId;
         const isV = p.id === xi.viceId;
         const badge = isC ? `<span class="cap-badge" title="Captain">C</span>` : isV ? `<span class="cap-badge vc" title="Vice-Captain">V</span>` : "";
-        return `<button type="button" class="pitch-card pos-border-${escape(p.pos)}" data-player="${p.id}" aria-label="${escape(`${position[p.pos] || p.pos} ${p.name}, ${p.team}, £${number(p.price, 1)}m, ${number(totals(p, selected).xp, 1)} xP`)}">
+        return `<button type="button" class="pitch-card pos-border-${escape(p.pos)}" data-player="${p.id}" aria-label="${escape(`${position[p.pos] || p.pos} ${p.name}, ${p.team}, £${number(p.price, 1)}m, ${playerScore(p, 1)} ${scoreUnit}`)}">
           <span class="pc-top">
             ${slot ? `<span class="pc-slot">${escape(slot)}</span>` : ""}
             <span class="pc-pos pos-${escape(p.pos)}">${escape(position[p.pos] || p.pos)}</span>
@@ -747,7 +758,7 @@ async function dreamTeam(root) {
           </span>
           <span class="pc-name">${escape(p.name)}</span>
           <span class="pc-meta">${escape(p.team)} · £${number(p.price, 1)}m</span>
-          <span class="pc-xp">${number(totals(p, selected).xp, 1)} xP</span>
+          <span class="pc-xp">${playerScore(p, 1)} ${scoreUnit}</span>
         </button>`;
       };
       const rowLabels = { G: "Goalkeeper", D: "Defenders", M: "Midfielders", F: "Forwards" };
@@ -760,17 +771,17 @@ async function dreamTeam(root) {
         <div class="bench-tray"><small class="bench-label">Bench (Auto-sub order)</small><div class="pitch-row">${xi.bench.map((p, i) => card(p, benchSlots[i] || String(i + 1))).join("")}</div></div>`;
     } else {
       const ordered = [...xi.starters, ...xi.bench];
-      resultEl.innerHTML = `${summary}${table(["Role", "Player", "Pos", "Club", "Price", "Horizon xP"], ordered.map((p) => {
+      resultEl.innerHTML = `${summary}${table(["Role", "Player", "Pos", "Club", "Price", actual ? "Points" : "Projected xP"], ordered.map((p) => {
         const benchIdx = xi.bench.indexOf(p);
         const role = p.id === xi.captainId ? "C" : p.id === xi.viceId ? "VC" : benchIdx >= 0 ? (benchIdx === 0 ? "Bench GKP" : `Bench ${benchIdx}`) : "XI";
-        return [role, `<button type="button" class="link" data-player="${p.id}">${escape(p.name)}</button>`, posPill(p.pos), escape(p.team), `£${number(p.price, 1)}m`, number(totals(p, selected).xp, 2)];
+        return [role, `<button type="button" class="link" data-player="${p.id}">${escape(p.name)}</button>`, posPill(p.pos), escape(p.team), `£${number(p.price, 1)}m`, playerScore(p, 2)];
       }))}`;
     }
-    statusEl.textContent = `GW ${firstWeek}–${lastWeek}${result.leftover != null ? ` · £${number(result.leftover, 1)}m remaining` : ""}`;
+    statusEl.textContent = `${actual ? "Season So Far" : periodLabel}${result.leftover != null ? ` · £${number(result.leftover, 1)}m remaining` : ""}`;
   }
 
   el("#dt-horizon", root).addEventListener("change", (event) => {
-    uiState.horizonIndex = Number(event.target.value);
+    uiState.dreamPeriod = event.target.value;
     draw();
   });
   root.querySelectorAll("[data-dmode]").forEach((btn) => btn.addEventListener("click", () => {

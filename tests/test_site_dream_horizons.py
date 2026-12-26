@@ -17,12 +17,49 @@ def test_site_snapshot_bundles_research_and_methodology(tmp_path: Path, monkeypa
 
     main()
 
+    assert json.loads((snapshot / "projections.json").read_text(encoding="utf-8"))["dream_team_actual"] is None
     methodology = json.loads((snapshot / "methodology.json").read_text(encoding="utf-8"))
     assert methodology["champion"]
     assert len(methodology["pipeline_layers"]) == 4
     topics = json.loads((snapshot / "research.json").read_text(encoding="utf-8"))
     topic = next(topic for topic in topics if topic["slug"] == "ml-adaptive-champion")
     assert (snapshot / "research" / topic["slug"] / topic["file"]).read_text(encoding="utf-8")
+
+
+def test_actual_dream_team_prioritizes_xi_then_squad_points_then_price(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    players = [
+        {"id": i, "pos": pos, "price": 6, "team_id": i % 5, "total_points": -i, "minutes": 90}
+        for i, pos in enumerate("GGDDDDDMMMMMFFF", 1)
+    ]
+    players.extend([
+        {**players[0], "id": 16, "price": 17, "total_points": 90},  # Exceeds budget.
+        {**players[0], "id": 17, "price": 5, "total_points": 30},
+        {**players[0], "id": 18, "price": 4, "total_points": 30, "status": "i"},
+        {**players[1], "id": 19, "total_points": 15},
+        {**players[0], "id": 20, "total_points": 100, "status": "u"},
+        {**players[0], "id": 21, "total_points": 101, "purchase_eligible": False, "status": "a"},
+    ])
+    dataset = tmp_path / "dashboard_data.json"
+    meta = {"unfinished_gameweeks": [], "planning_gw_ids": [], "max_horizon": 0}
+    dataset.write_text(json.dumps({"meta": meta, "players": [dict(p, projections={}) for p in players]}), encoding="utf-8")
+    snapshot = tmp_path / "snapshot"
+    monkeypatch.setattr("sys.argv", ["export_snapshot", str(dataset), str(snapshot), "--projection-only"])
+    main()
+
+    exported = json.loads((snapshot / "projections.json").read_text(encoding="utf-8"))
+    assert exported["meta"]["dream_team_horizons"] == []
+    result = exported["dream_team_actual"]
+    assert result is not None
+    assert result["captain_id"] == 18
+    assert result["bench_ids"][0] == 19
+    squad = {p["id"]: p for p in players if p["id"] in result["player_ids"]}
+    assert len(squad) == 15
+    assert len(result["lineup_ids"]) == 11
+    assert all(sum(p["team_id"] == club for p in squad.values()) <= 3 for club in range(5))
+    assert result["leftover"] == 100 - sum(p["price"] for p in squad.values())
+    assert result["xi_points"] == 30 + sum(squad[i]["total_points"] for i in result["lineup_ids"])
+    assert result["squad_points"] == sum(p["total_points"] for p in squad.values())
+    assert not {16, 17, 20, 21} & squad.keys()
 
 
 def test_default_horizon_stops_at_a_gap_but_single_weeks_remain_available() -> None:

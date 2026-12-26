@@ -53,6 +53,7 @@ This document maps fields fetched from the raw FPL API endpoints to the clean fl
     *   `club_id` (`int`): Reference to Club ID (maps to `team` in raw API).
     *   `position_id` (`int`): 1=GKP, 2=DEF, 3=MID, 4=FWD (maps to `element_type` in raw API).
     *   `now_cost` (`int`): Current FPL cost in £0.1m increments (e.g. 100 = £10.0m).
+    *   `purchase_eligible` (`bool`): Derived from official `can_select` and `removed`, with `status != "u"` fallback when `can_select` is missing.
     *   `status` (`str`): 'a' (available), 'i' (injured), 'd' (doubtful), etc.
     *   `chance_of_playing_next_round` (`int`, nullable), `chance_of_playing_this_round` (`int`, nullable).
     *   `news` (`str`), `news_added` (`datetime`, nullable).
