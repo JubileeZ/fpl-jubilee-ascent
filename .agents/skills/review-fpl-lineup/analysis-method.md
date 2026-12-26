@@ -1,8 +1,47 @@
 # Lineup review methods
 
-## Build or replay evidence
+## Refresh and verification
 
-- **First open deadline** — run `uv run python -m commands.review_lineup`. Apply the [credential and browser preflight](../transfer-planner/squad-fallback.md#credential-preflight) first. The command refreshes and verifies authenticated picks against the processed rows. If authentication fails, use the documented squad fallback and pass the resulting player IDs.
+For authenticated live reviews follow the [credential preflight](../transfer-planner/squad-fallback.md#credential-preflight). Run from repo root or reuse equivalent refresh verified during current review. Keep account data local. On sync failure use the linked fallback.
+
+```bash
+uv run python - <<'PYTHON'
+from datetime import UTC, datetime
+from pathlib import Path
+import subprocess
+import sys
+from commands.review_lineup import authenticated_squad
+
+started = datetime.now(UTC)
+subprocess.run([sys.executable, "-m", "commands.refresh_data"], check=True)
+ids, saved, chip, pulled, gw = authenticated_squad(Path("data/raw"), Path("data/processed"), started)
+print(ids, saved, chip, pulled, gw)
+PYTHON
+```
+
+For supplied or planner squads refresh public data only if needed with `uv run python -m commands.refresh_data --official-only`. Check the deadline again after retrieval. Reuse completed histories only for matching season, IDs, completed fixtures and cutoff. Refresh flags, training, press reports, projected lineups, odds and congestion each time. Keep historical reviews isolated from later news.
+
+## Independent investigation
+
+Use official histories and fixtures or the standalone `projections.lineup_review_form.build_form_evidence` for season and last 3, 5 and 8 completed Gameweeks. Include blanks and all double fixtures. Keep a compact row per player with the evidence, source date, uncertainty and provisional verdict. Screen by fixture to cover both sides. Investigate any of these signals even for a clear favorite or deep reserve.
+
+- Reconstruct minutes chronologically across league and cups. Explain zeros, early exits and abrupt changes using injury, suspension, selection, fatigue and substitutions. Check training, manager comments, rest, teammate absences, competition, new roles and set pieces. For returning players compare a normal start, managed start, cameo and absence. Consider whether a cameo blocks a better sub.
+- Flag concentrated returns, finishing outliers, penalties, unusual opposition and distorted game states. Check dismissals on **both** teams, score, keeper changes and event timing relative to the player's minutes and returns using match reports. Compare the full window with and without an influential match, recalculating rates from totals and minutes. Distinguish removing a whole match from isolating eleven-a-side play. Show both samples, minutes and impact on selection or confidence. Avoid causal claims from small samples.
+- Check player-specific advantages against the likely opponent XI. Look for replacement defenders, aerial and set-piece weaknesses, space behind a high line, defensive contribution opportunities and goalkeeper shot quality versus volume. Only use tactical explanations with supporting evidence.
+- Rank sources by relevance and recency. Prefer confirmed teams and official updates, then managers and credible beat reporters, independent predicted XIs, match reports, underlying metrics and markets, then analyst speculation. Use primary event reports for past events. Trace syndicated claims to one origin. Date claims, surface conflicts and explain which evidence carries more weight. Availability does not guarantee selection. Exclude post-deadline team sheets from live decisions.
+
+## Reconcile with the model
+
+After the provisional selection, reuse matching dated review evidence or planner projections. Verify season, GW, player IDs, fixtures, chip, timestamp, changed inputs and minutes source. Changed saved order invalidates old scenario comparisons. Distinguish individual forecasts from an optimized lineup. If missing or stale, disclose the gap and proceed with available evidence. Give verdict without requiring optimization.
+
+Investigate surprising minutes, forecast gaps and market disagreements even for provisional bench picks. Trace relevant features, model documentation or actual inputs when needed, including recovery curves, suspension rules and planner overrides. Classify coverage as missing, captured but possibly misestimated, adequately represented or unknown. Verify actual feature activation where possible. Avoid counting the same signal twice.
+
+Record the verdict as likely underestimation, likely overestimation, misleading form, already accounted for, unresolved or independently supported. Explain why, including the strongest competing case. Override even a large gap when evidence warrants it. Preserve original values and avoid invented start probabilities, adjusted scores or precise gains. If evidence conflicts, still choose and state what would change the choice.
+
+## Optional quantitative audit
+
+Only use the optimizer or replay for a requested numerical audit or explicitly requested fresh optimization. The following options belong to `uv run python -m commands.review_lineup`, which can run optimization even on replay. Default authenticated mode also refreshes the squad.
+
 - **Supplied squad** — pass `--squad <15 official IDs>` and optionally `--target-gw <GW>`. Resolve names to IDs before running. To compare a saved assignment, pass `--baseline <JSON>`. Assignment JSON contains `lineup_ids`, `bench_ids` (reserve GK first), `captain_id` and `vice_id`. Use `--chip` for the verified active chip.
 - **Planner handoff** — pass `--planner-run <snapshot path>` and `--target-gw <GW>`. Use `--squad` and optionally `--baseline` for verified actual picks when the snapshot cannot establish them. The command reads the final planner forecast and reverses opening transfers when deriving membership. The snapshot needs `gameweeks.parquet`, `players.parquet`, `fixture_projections.parquet` and `solution.json`. Supply `--forecast-at` if only the dated receipt is missing. For an older snapshot with missing identity or deadline tables, independently verify its season, squad and timestamp, then use the saved solver CSV and supplied-squad options.
 - **Retrospective or imported forecast** — use a verified pre-deadline solver CSV with `--forecast-file`, `--forecast-at` (ISO 8601 with offset), `--forecast-model` and `--forecast-revision` when known. Use the matching season's tables with `--season` and `--processed-dir`. Verify dated roster information before presenting historical availability.
@@ -20,7 +59,7 @@
 - Compare opponents faced using their defensive or attacking record at the relevant venue and available at the evidence cutoff. Use this as context for opponent adjustment. Compare minutes and role, per-90 involvement and goals versus xG to distinguish finishing variance from a change in opportunity. Cite direct evidence for tactical explanations.
 - Calculate team goals, concessions, clean sheets, xG and xGA per fixture, with season, home, away and recent splits. When reconstructing team xG from player histories, join by fixture and side, check coverage, sum player xG, and take opponent xG for xGA. Use final scores for goals and clean sheets. Report sample sizes and treat gaps between realized and expected outcomes as regression signals.
 
-## Same-forecast comparison
+## Same-forecast comparison for requested audits
 
 1. Freeze one unrounded forecast for all scenarios. Record season, GW, cutoff, model revision and whether minutes are native Champion or planner overrides. Keep the active chip fixed and compare gross scores before any already-incurred hits.
 2. Score the saved setup and the optimizer result. For each suggested swap, exchange starter and reserve in place, preserving other slots and armbands. Also test bench reorder, captain and vice changes individually against the saved setup. If changes depend on each other for legality, group the minimum required changes and label them. Test the combined recommendation directly. Never sum isolated gains or borrow an earlier run's sensitivity.
