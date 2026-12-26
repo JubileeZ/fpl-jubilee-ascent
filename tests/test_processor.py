@@ -18,7 +18,7 @@ def test_process_directory(tmp_path):
             {"id": 1, "name": "Gameweek 1", "deadline_time": "2026-08-11T17:30:00Z", "finished": True, "is_current": True, "is_next": False}
         ],
         "elements": [
-            {"id": 1, "code": 99, "first_name": "Martin", "second_name": "Odegaard", "web_name": "Odegaard", "team": 1, "element_type": 3, "now_cost": 85, "status": "a"}
+            {"id": 1, "code": 99, "first_name": "Martin", "second_name": "Odegaard", "web_name": "Odegaard", "team": 1, "element_type": 3, "now_cost": 85, "status": "a", "can_select": False}
         ]
     }
     with open(input_dir / "bootstrap_static.json", "w") as f:
@@ -49,6 +49,7 @@ def test_process_directory(tmp_path):
     assert len(df_players) == 1
     assert df_players.loc[0, "club_id"] == 1
     assert df_players.loc[0, "position_id"] == 3
+    assert not df_players.loc[0, "purchase_eligible"]
     df_fix = pd.read_parquet(output_dir / "fixtures.parquet")
     assert bool(df_fix.loc[0, "finished"]) is True
 

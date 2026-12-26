@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from dashboard.content import PROJECT_ROOT, get_model_methodology, get_research_topics
+from dashboard_site.actual_dream_team import actual_dream_team
 from features.expected_role_prior import LIVE_SEASON
 from projections.club_matchups import summarize_club_horizon
 from projections.explorer_slice import COMPONENT_KEYS
@@ -108,6 +109,7 @@ def main() -> None:
     dataset = json.loads(args.dataset.read_text(encoding="utf-8"))
     args.destination.mkdir(parents=True, exist_ok=True)
     snapshot = projection_snapshot(dataset)
+    snapshot["dream_team_actual"] = actual_dream_team(dataset["players"])
     if args.source_sha:
         snapshot["meta"]["source_sha"] = args.source_sha
         snapshot["meta"]["source_run"] = args.source_run

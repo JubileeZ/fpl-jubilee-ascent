@@ -11,8 +11,14 @@ const meta = {
   source_sha: "a".repeat(40), source_run: 20,
 };
 const players = Array.from({ length: 16 }, (_, index) => ({ id: index + 1, name: `Player ${index + 1}`, weeks: {} }));
-const snapshot = { meta, players };
-const seed = { ...snapshot, meta: { ...meta, source_run: 19, projection_generated_at: "2026-12-19T06:23:00Z" } };
+const actual = {
+  player_ids: players.slice(0, 15).map((p) => p.id),
+  lineup_ids: players.slice(0, 11).map((p) => p.id),
+  bench_ids: players.slice(11, 15).map((p) => p.id),
+  captain_id: 1, vice_captain_id: 2, xi_points: 1104, squad_points: 1306, leftover: 0.1,
+};
+const snapshot = { meta, players, dream_team_actual: actual };
+const seed = { players, meta: { ...meta, source_run: 19, projection_generated_at: "2026-12-19T06:23:00Z" } };
 const source = await readFile(new URL("../dashboard_site/worker.mjs", import.meta.url), "utf8");
 const bootstrap = "const files = " + JSON.stringify({ "/index.html": "<!doctype html>", "/projections.json": JSON.stringify(seed) }) + ";\n";
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(bootstrap + source).toString("base64"));
@@ -111,6 +117,7 @@ test("publishes the new timestamp and Dream Teams together", async () => {
   assert.equal(live.headers.get("Last-Modified"), (await env.BUCKET.head("dashboard/projections.json")).uploaded.toUTCString());
   assert.equal(published.meta.projection_generated_at, meta.projection_generated_at);
   assert.equal(published.meta.source_run, meta.source_run);
+  assert.deepEqual(published.dream_team_actual, actual);
   assert.deepEqual(Object.keys(published.dream_teams).sort(), ["17-17", "17-18", "18-18", "20-20"]);
   assert.equal(published.dream_teams["17-17"].player_ids[0], 1);
   assert.deepEqual(published.dream_teams["17-17"].lineup_ids, players.slice(0, 11).map((p) => p.id));
