@@ -60,6 +60,13 @@ captaincy for the next deadline. The skill uses a squad you supply, reuses the
 verified squad from a matching `$transfer-planner` run, or pulls your current
 FPL squad with configured credentials. FPL access is read-only. Apply any
 recommended changes yourself in FPL.
+
+Review all 15 players against current team news, injury returns, rotation,
+tactical matchups and unusual match events before comparing existing forecasts.
+See where saved picks, model and final XI differ, plus deadline news that
+would change each close call. Request numerical audit for fresh optimization
+or replay. Default review skips solver runs.
+
 See the [lineup review skill](.agents/skills/review-fpl-lineup/SKILL.md).
 
 ### Weekly loop
