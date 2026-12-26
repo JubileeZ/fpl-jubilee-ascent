@@ -16,6 +16,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 SNAPSHOT_SCHEMA_VERSION = "1"
 SNAPSHOT_ENTITIES = ("players", "clubs", "fixtures")
@@ -153,6 +155,17 @@ def write_availability_snapshot(
     return package_path
 
 
+def _read_snapshot_frame(path: Path) -> pd.DataFrame:
+    """Restore nested FPL JSON values before recomputing the stored digest."""
+    table = pq.read_table(path)
+    frame = table.to_pandas()
+    for field in table.schema:
+        if pa.types.is_nested(field.type):
+            # Arrow restores Python lists even inside structs. Pandas produces NumPy arrays.
+            frame[field.name] = table[field.name].to_pylist()
+    return frame
+
+
 def resolve_latest_snapshot(
     snapshot_root: Path,
     season: str,
@@ -181,9 +194,9 @@ def resolve_latest_snapshot(
         package_path = metadata_path.parent
         if not all((package_path / f"{entity}.parquet").exists() for entity in SNAPSHOT_ENTITIES):
             continue
-        players = pd.read_parquet(package_path / "players.parquet")
-        clubs = pd.read_parquet(package_path / "clubs.parquet")
-        fixtures = pd.read_parquet(package_path / "fixtures.parquet")
+        players = _read_snapshot_frame(package_path / "players.parquet")
+        clubs = _read_snapshot_frame(package_path / "clubs.parquet")
+        fixtures = _read_snapshot_frame(package_path / "fixtures.parquet")
         if metadata.get("content_hash") != canonical_content_hash(players, clubs, fixtures):
             continue
         candidates.append((captured_at, package_path, metadata, players, clubs, fixtures))
