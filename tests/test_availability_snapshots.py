@@ -80,12 +80,12 @@ def test_writer_skips_unchanged_content_and_resolver_uses_latest_before_deadline
     assert resolve_latest_snapshot(tmp_path, "2026-27", 1, DEADLINE - timedelta(hours=25)) is None
 
 
-def test_writer_hashes_nested_list_columns(tmp_path: Path):
+def test_snapshot_round_trips_nested_list_columns(tmp_path: Path) -> None:
     nested_players = PLAYERS.assign(
         price_change_projections=[[{"offset": 1, "likelihood": 0}, {"offset": 0, "likelihood": 1}]],
         scout_risks=[[]],
     )
-    nested_fixtures = FIXTURES.assign(stats=[[]])
+    nested_fixtures = FIXTURES.assign(stats=[[{"identifier": "goals_scored", "a": [], "h": [{"value": 1, "element": 1}]}]])
     package = write_availability_snapshot(
         tmp_path,
         "2026-27",
@@ -97,6 +97,10 @@ def test_writer_hashes_nested_list_columns(tmp_path: Path):
         nested_fixtures,
     )
     assert package is not None
+    resolved = resolve_latest_snapshot(tmp_path, "2026-27", 1, DEADLINE)
+    assert resolved is not None
+    assert resolved["path"] == package
+
     unchanged = write_availability_snapshot(
         tmp_path,
         "2026-27",
