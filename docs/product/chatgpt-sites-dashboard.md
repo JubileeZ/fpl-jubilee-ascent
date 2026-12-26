@@ -1,6 +1,6 @@
-# Private ChatGPT Sites dashboard
+# Public ChatGPT Sites dashboard
 
-[Open FPL Jubilee Ascent](https://fpl-jubilee-ascent.jubileez.chatgpt.site) with owning ChatGPT account.
+[Open FPL Jubilee Ascent](https://fpl-jubilee-ascent.jubileez.chatgpt.site) without signing in to ChatGPT. Snapshot publishing requires the publishing key.
 
 - **My Season** — default landing. Enter FPL Team ID for rank, points, hits, bench points, chips, value, bank, Gameweek attribution, Classic Mini-League standings, ≤3 rival trajectories. Blank input per visit. `#performance` still opens My Season.
 - **Dream Team** — legal 15-player squad within £100m for the selected Scoring Period. Pitch View (non-wrapping single row per formation line, color-coded `GKP`/`DEF`/`MID`/`FWD` pills on XI + bench cards, bench auto-sub order `GKP`, `1`, `2`, `3`) and Table View. Player click opens **Player Explorer → Details & Compare**.
@@ -43,18 +43,18 @@ Dream Team defaults to **Season So Far** under **Scoring Period**. Snapshot expo
 
 Selection change on `main` triggers refresh; next completed batch supplies current model to Player Explorer and all saved Dream Teams. How Projections Work content updates on Site publication. Credentialed User Squad ingest and Transfer Planner continue through [local CLI](../../README.md#weekly-loop).
 
-Initial setup requires workflow on `main`, owner-private Site deployment, and these settings:
+Initial setup requires workflow on `main`, public Site deployment, and these settings:
 
 | Location | Setting | Purpose |
 | --- | --- | --- |
 | GitHub Actions variable | `FPL_SITE_ORIGIN` | Private Site origin |
-| GitHub Actions secret | `FPL_SITE_SERVICE_TOKEN` | Sites service access for private URL |
+| GitHub Actions secret | `FPL_SITE_SERVICE_TOKEN` | Sites service access credential used by the refresh workflow |
 | GitHub Actions and Site secrets | `FPL_SITE_WRITE_KEY` | Same dedicated publishing key on both sides |
 
 To verify immediately on main, dispatch `check` with overdue snapshot, verify newer Explorer timestamp and saved Dream Teams, then repeat `check` and confirm prepare, solve and publish skipped. For a manual live refresh, run the workflow with task `daily`. Verify new projection timestamp and saved Dream Teams for multiple horizons in Player Explorer. If a batch fails, rerun all jobs. Task `refresh` replays the current Git pin with no FPL fetch. My Season fetches Entry History on load. Research and How Projections Work update on Site publication.
 
 ## Publish UI or bundled content changes
 
-Site source lives under `dashboard_site/`. Open existing Site source with Sites source workflow, preserve project identity and `r2: BUCKET` binding, and copy `build.mjs`, `worker.mjs`, and `public/` into Site checkout. Run `uv run python -m commands.export_dashboard`, then `uv run python -m dashboard_site.export_snapshot dashboard/dashboard_data.json <site-checkout>/snapshot`. Full snapshot includes Research and Model Methodology. Run `node build.mjs` from Site checkout, package, and publish owner-private. Existing stored snapshot takes precedence over bundled seed.
+Site source lives under `dashboard_site/`. Open existing Site source with Sites source workflow, preserve project identity and `r2: BUCKET` binding, and copy `build.mjs`, `worker.mjs`, and `public/` into Site checkout. Run `uv run python -m commands.export_dashboard`, then `uv run python -m dashboard_site.export_snapshot dashboard/dashboard_data.json <site-checkout>/snapshot`. Full snapshot includes Research and Model Methodology. Run `node build.mjs` from Site checkout, package, and publish public. Existing stored snapshot takes precedence over bundled seed.
 
 Local `dashboard/dashboard_data.json` is gitignored and reflects the last export in that checkout. Its model and timestamp can be stale. Regenerate it before packaging a fresh bundled snapshot. For the model and timestamp currently served, sign in and check `meta.default_model` and `meta.projection_generated_at` in the [live projection snapshot](https://fpl-jubilee-ascent.jubileez.chatgpt.site/projections.json).

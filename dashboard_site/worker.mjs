@@ -176,8 +176,6 @@ export default {
       if (!canPublish(request, env)) return json({ error: "Publishing access required." }, 403);
       return automation(request, url, env.BUCKET);
     }
-    const user = request.headers.get("oai-authenticated-user-id");
-    if (!user) return new Response("Sign in with ChatGPT to open this private dashboard.", { status: 401 });
     if (method !== "GET" && (method !== "POST" || request.headers.get("Origin") !== url.origin)) {
       return json({ error: "Request not allowed." }, 403);
     }

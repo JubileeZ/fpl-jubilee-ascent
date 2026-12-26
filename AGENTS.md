@@ -3,7 +3,7 @@
 
 ## Project Identity
 
-FPL score projection and optimization engine. Ingests FPL API data, evaluates models using backtesting, and generates transfer plans via MILP. Weekly workflow: [owner-private Site](docs/product/chatgpt-sites-dashboard.md) for My Season, Player Explorer, Dream Teams, Watchlist, and research. Local CLI for credentialed Transfer Plans, ingest, models, and evaluation.
+FPL score projection and optimization engine. Ingests FPL API data, evaluates models using backtesting, and generates transfer plans via MILP. Weekly workflow: [public Site](docs/product/chatgpt-sites-dashboard.md) for My Season, Player Explorer, Dream Teams, Watchlist, and research. Local CLI for credentialed Transfer Plans, ingest, models, and evaluation.
 
 **Stack:** Python 3.14 · uv · pandas · pyarrow · highspy · pytest · playwright
 
@@ -22,7 +22,7 @@ solver/        # Vendored open-fpl-solver + planning/scenarios
 backtesting/   # Backtest evaluation engine and metrics
 commands/      # CLI commands, projection exports, and scenario execution
 dashboard/     # Site content and planner helpers, generated dashboard export
-dashboard_site/ # Private ChatGPT Site frontend, Worker, and snapshot exporter
+dashboard_site/ # Public ChatGPT Site frontend, Worker, and snapshot exporter
 config/        # Model Champion selection
 tests/         # pytest suite
 data/          # Raw API cache, season snapshots, solver reports
