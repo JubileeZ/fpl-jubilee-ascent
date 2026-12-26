@@ -1,0 +1,17 @@
+{
+  "assists_points_mse": 0.01476946975944076,
+  "bonus_points_mse": 0.00902875664466831,
+  "clean_sheet_points_mse": 0.024084085427407163,
+  "conceded_points_mse": 0.002532504389580388,
+  "defcon_points_mse": 0.007833755756515574,
+  "goals_points_mse": 0.04298295593794804,
+  "minutes_mae": 0.7481279341785839,
+  "minutes_points_mse": 0.01876567469616933,
+  "own_goals_points_mse": 0.0009789456850428009,
+  "penalties_missed_points_mse": 0.0005116884369485702,
+  "penalties_saved_points_mse": 0.002704389209377873,
+  "points_mse": 0.20643114512953353,
+  "red_cards_points_mse": 0.0019078552390506718,
+  "saves_points_mse": 0.0006318621385895979,
+  "yellow_cards_points_mse": 0.0021925537701240803
+}

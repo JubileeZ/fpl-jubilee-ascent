@@ -1,0 +1,57 @@
+{
+  "season": "2025-26",
+  "gate1_data_availability": {
+    "status": "PASS",
+    "origins": 38,
+    "bootstrap_files": 38
+  },
+  "gate2_data_quality": {
+    "status": "PASS",
+    "gws_with_avail": 37,
+    "total_unavail_le25_gw38": 8989,
+    "total_unavail_le50_gw38": 9188,
+    "tsw_default_parity_gw10_max_diff": 0.0
+  },
+  "gate3_historical_causality": {
+    "status": "PASS",
+    "all_history_lt_gw": true,
+    "all_avail_lt_gw": true
+  },
+  "gate4_baseline_replay": {
+    "status": "PASS",
+    "ref": {
+      "t0_active_mae": 17.0511,
+      "t05_active_mae": 20.4913,
+      "t0_false_start_pct": 15.99,
+      "t0_brier": 0.2341,
+      "t0_xp_rmse": 1.9261
+    },
+    "actual": {
+      "t0_active_mae": 17.0511,
+      "t05_active_mae": 20.4913,
+      "t0_false_start_pct": 15.99,
+      "t0_brier": 0.2341,
+      "t0_xp_rmse": 1.9261
+    },
+    "abs_diffs": {
+      "t0_active_mae": 0.0,
+      "t05_active_mae": 0.0,
+      "t0_false_start_pct": 0.0,
+      "t0_brier": 0.0,
+      "t0_xp_rmse": 0.0
+    }
+  },
+  "gate5_experimental_feasibility": {
+    "status": "PASS",
+    "t0_cohort_rows": 4557,
+    "t0_cohort_active_rows": 4446,
+    "t0_cohort_players": 264,
+    "t05_cohort_rows": 23760,
+    "t05_cohort_active_rows": 23342,
+    "gws_with_cohort": 37,
+    "thresholds": {
+      "min_t0_active_rows": 200,
+      "min_gws_with_cohort": 20
+    }
+  }
+}

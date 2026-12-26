@@ -1,0 +1,78 @@
+{
+  "GW20": {
+    "l1_healthy_frac": {
+      "intercept": -1.606019,
+      "s_lag1": -0.150454,
+      "s_lag2": -0.554826,
+      "s_lag3": -0.710767,
+      "s_lag4": -0.063304,
+      "s_lag5": 0.119255,
+      "s_lag6": 0.090879,
+      "min3": 2.530461,
+      "starts6": -0.263562,
+      "since_start": -0.705358,
+      "pos_gk": -0.054079,
+      "pos_def": 0.011426,
+      "pos_mid": -0.021534,
+      "healthy_club_frac": 0.529626
+    },
+    "l1_unavail_lags": {
+      "intercept": -0.605785,
+      "s_lag1": -0.037381,
+      "s_lag2": -0.451431,
+      "s_lag3": -0.615942,
+      "s_lag4": -0.074265,
+      "s_lag5": 0.104507,
+      "s_lag6": 0.093664,
+      "min3": 2.28113,
+      "starts6": -0.206823,
+      "since_start": -0.263643,
+      "pos_gk": -0.072668,
+      "pos_def": 0.055693,
+      "pos_mid": 0.01143,
+      "healthy_club_frac": 0.624219,
+      "unavail_lag1": 0.005303,
+      "unavail_lag2": -0.019185,
+      "unavail_last3": 0.142178,
+      "since_healthy_start": -0.264589
+    }
+  },
+  "GW38": {
+    "l1_healthy_frac": {
+      "intercept": -1.733079,
+      "s_lag1": -0.18381,
+      "s_lag2": -0.63318,
+      "s_lag3": -0.678874,
+      "s_lag4": 0.016861,
+      "s_lag5": 0.047378,
+      "s_lag6": 0.083537,
+      "min3": 2.579731,
+      "starts6": -0.273502,
+      "since_start": -0.704473,
+      "pos_gk": -0.052465,
+      "pos_def": -0.013323,
+      "pos_mid": -0.037698,
+      "healthy_club_frac": 0.644117
+    },
+    "l1_unavail_lags": {
+      "intercept": -0.651606,
+      "s_lag1": -0.083775,
+      "s_lag2": -0.520012,
+      "s_lag3": -0.590302,
+      "s_lag4": 0.020861,
+      "s_lag5": 0.041749,
+      "s_lag6": 0.066288,
+      "min3": 2.376852,
+      "starts6": -0.220834,
+      "since_start": -0.132671,
+      "pos_gk": -0.052557,
+      "pos_def": 0.035751,
+      "pos_mid": 0.010701,
+      "healthy_club_frac": 0.699307,
+      "unavail_lag1": -0.04187,
+      "unavail_lag2": -0.020456,
+      "unavail_last3": 0.168478,
+      "since_healthy_start": -0.384247
+    }
+  }
+}
