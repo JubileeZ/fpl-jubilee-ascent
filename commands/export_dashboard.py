@@ -698,6 +698,7 @@ def build_dashboard_dataset(
 
         raw_chance = p.get("chance_of_playing_next_round")
         chance_val = None if pd.isna(raw_chance) or raw_chance is None else int(raw_chance)
+        purchase_eligible = p.get("purchase_eligible")
 
         player_dict = {
             "id": pid,
@@ -711,6 +712,7 @@ def build_dashboard_dataset(
             "team_full": team_full,
             "team_id": club_id,
             "price": _clean_json_obj(_rate(_safe_float(p.get("now_cost"), math.nan), 10.0, 1)),
+            "purchase_eligible": None if pd.isna(purchase_eligible) else bool(purchase_eligible),
             "status": str(p.get("status", "a")),
             "chance": chance_val,
             "news": str(p.get("news", "") or ""),
