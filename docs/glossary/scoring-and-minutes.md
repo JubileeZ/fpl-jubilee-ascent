@@ -211,6 +211,10 @@ _Avoid_: Full-pool `M4` outfield inflation, blind `M2` absence recovery, enablin
 Point-in-time FPL availability timeline used to distinguish documented injury or suspension from tactical benching. [Fields, strict `< target_gw` boundary, cache, and empirical mirrors](../adr/0073-internal-minutes-baseline-v2-and-causal-availability-history.md#decisions).
 _Avoid_: Future/terminal `status` leakage, conflating unflagged benchings with injury recovery
 
+**Unavailable GW**:
+A completed Club Fixture where causal pre-deadline Causal Availability History recorded `status` in `{'i', 's', 'u', 'n'}` or `chance_of_playing_next_round <= 25`. Excluded from healthy-only start-rate denominators to separate documented unavailability from tactical benching.
+_Avoid_: Unflagged 0-minute DNP as unavailable, hindsight injury label, doubtful 75% knock as unavailable
+
 **Downward Overflow Cap**:
 Opt-in Layer 2 ablation that trims surplus above 900 outfield minutes per Club Fixture from lower-tenure same-Position stand-ins. [Cap rule, default-off setting, and Track B results](../adr/0073-internal-minutes-baseline-v2-and-causal-availability-history.md#decisions).
 _Avoid_: Upward `M4` `890m` club inflation, hard 11-start conservation (`pos_cap_*`), enabling without Q1 Dual-Win proof
