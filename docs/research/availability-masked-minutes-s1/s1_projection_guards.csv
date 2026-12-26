@@ -1,0 +1,16 @@
+season,metric_name,tier,status,passed,estimate,ci_lower,ci_upper,margin
+2025-26,points_mse,hard_core,PASS,True,-0.001916,-0.003066,-0.000765,0.206431
+2025-26,minutes_mae,hard_core,PASS,True,-0.009491,-0.012938,-0.006044,0.748128
+2025-26,goals_points_mse,hard_core,PASS,True,-0.000116,-0.000293,6.2e-05,0.042983
+2025-26,assists_points_mse,hard_core,PASS,True,-1e-05,-3.1e-05,1.2e-05,0.014769
+2025-26,clean_sheet_points_mse,hard_core,PASS,True,-5.4e-05,-0.000141,3.3e-05,0.024084
+2025-26,saves_points_mse,hard_core,PASS,True,-0.0,-0.0,0.0,0.000632
+2025-26,bonus_points_mse,hard_core,PASS,True,-6.2e-05,-0.0001,-2.4e-05,0.009029
+2025-26,minutes_points_mse,hard_core,PASS,True,-0.000473,-0.000629,-0.000317,0.018766
+2025-26,conceded_points_mse,hard_core,PASS,True,0.0,-1.3e-05,1.4e-05,0.002533
+2025-26,defcon_points_mse,hard_core,PASS,True,-8e-06,-3.8e-05,2.2e-05,0.007834
+2025-26,yellow_cards_points_mse,micro_event_tail,PASS,True,-7e-06,-1.3e-05,-2e-06,0.002193
+2025-26,red_cards_points_mse,micro_event_tail,PASS,True,2e-06,1e-06,2e-06,0.001908
+2025-26,penalties_saved_points_mse,micro_event_tail,PASS,True,0.0,-0.0,0.0,0.002704
+2025-26,penalties_missed_points_mse,micro_event_tail,PASS,True,-0.0,-0.0,0.0,0.000512
+2025-26,own_goals_points_mse,micro_event_tail,PASS,True,-0.0,-0.0,0.0,0.000979

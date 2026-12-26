@@ -4,6 +4,8 @@
 
 ## Active Topics (`docs/research/`)
 
+- **Availability-Masked Minutes & Post-Return Recovery Screen (Closed `inconclusive`; `l1_healthy_frac` Stage 1 & `15/15` guards `PASS`, `S-1` paired MILP `-12.225` `reject`; 0 `S-2` looks, `ADR 0085`, 2026-12-27):** [Note](availability-masked-minutes-s1/availability-masked-minutes-s1.md) · [S-1 Paired](availability-masked-minutes-s1/s1_paired_summary.json) `paired_delta_blend50` · [15 Guards](availability-masked-minutes-s1/s1_projection_guards.csv) · [L1 Stage 1](availability-masked-minutes-s1/l1_avail_stage1_summary.csv) · [Phase 1 Stage 1](availability-masked-minutes-s1/s1_stage1_summary.csv) · [Gates 1–5](availability-masked-minutes-s1/gates_1_5_summary.json)
+
 - **`xG -> FPL Assists` Spillover (Stage A `Do Not Advance`; `inconclusive`; `0` `S-2` looks, 2026-12-25):** [Note](xg-assist-spillover/xg-assist-spillover.md) · [Summary CSV](xg-assist-spillover/s1_stage_a_projection_summary.csv) `points_mse_delta` · `assists_points_mse_delta` · `xi_blend50_delta` · [Guards CSV](xg-assist-spillover/s1_stage_a_guards.csv) · [Pos CSV](xg-assist-spillover/s1_stage_a_pos_breakdown.csv) · [Lead CSV](xg-assist-spillover/s1_stage_a_lead_breakdown.csv)
 
 - **Transfer Planner V2 minutes (2026-12-23, shadow)** — [Research plan](transfer-planner-v2/transfer-planner-v2.md) · [Discovery replay](transfer-planner-v2/discovery-replay.md) · [Shadow discovery map](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/411)
