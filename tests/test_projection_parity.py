@@ -172,8 +172,9 @@ def test_dashboard_export_minutes_cascade_modes_tail_and_override_isolation(
 
     # Healthy outfielder (4) ignores decoy xmins_override.csv and preserves Layer 1
     assert on_players[4]["gw3"]["xmins"] == pytest.approx(off_players[4]["gw3"]["xmins"], abs=1e-6)
-    # In-play GW2 (before transfer_plan_start=GW3) retains Layer 1
-    assert on_players[1]["gw2"]["xmins"] == pytest.approx(off_players[1]["gw2"]["xmins"], abs=1e-6)
+    # In-play deadline-passed GW2 (before transfer_plan_start=GW3) is excluded
+    assert "gw2" not in on_players[1]
+    assert 2 not in on_doc["meta"]["unfinished_gameweeks"]
     # M1 GKP allocation active GW3..GW10
     assert on_players[1]["gw3"]["xmins"] == pytest.approx(89.0, abs=0.2)
     assert on_players[2]["gw3"]["xmins"] == pytest.approx(1.0, abs=0.2)
@@ -189,7 +190,8 @@ def test_dashboard_export_minutes_cascade_modes_tail_and_override_isolation(
 
     # Exact ADR 0052 parity with data/participation_state_hybrid.csv
     df_csv = pd.read_csv(tmp_path / "data" / "participation_state_hybrid.csv").set_index("ID")
-    for gw in range(2, 11):
+    assert "2_xMins" not in df_csv.columns
+    for gw in range(3, 11):
         assert float(df_csv.loc[1, f"{gw}_xMins"]) == pytest.approx(on_players[1][f"gw{gw}"]["xmins"], abs=0.1)
         assert float(df_csv.loc[3, f"{gw}_Pts"]) == pytest.approx(on_players[3][f"gw{gw}"]["total_xp"], abs=0.01)
 

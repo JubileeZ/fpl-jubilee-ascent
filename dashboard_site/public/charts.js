@@ -487,25 +487,184 @@ export function gwProjectionBarsSvg(gwRows) {
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gameweek expected points bars">${bars}</svg>`;
 }
 
-export function bulletBarHtml(actual, expected, label) {
-  if (!Number.isFinite(actual) || !Number.isFinite(expected)) {
-    return `<div class="bullet-head"><span>${esc(label)}</span><span><b>${fmt(actual, 0)}</b> vs ${fmt(expected, 2)}</span></div>`;
+function expectedPoissonFloor3(lambda) {
+  if (lambda <= 0) return 0;
+  let term = Math.exp(-lambda);
+  let sum = 0;
+  const limit = Math.max(30, Math.ceil(lambda + 6 * Math.sqrt(lambda) + 12));
+  for (let k = 0; k <= limit; k++) {
+    if (k >= 3) sum += Math.floor(k / 3) * term;
+    term *= lambda / (k + 1);
   }
-  const a = actual;
-  const e = expected;
-  const max = Math.max(1, a, e);
-  const delta = a - e;
-  const expW = ((e / max) * 100).toFixed(1);
-  const actW = ((a / max) * 100).toFixed(1);
-  return `<div class="bullet-row">
-    <div class="bullet-head"><span>${esc(label)}</span><span><b>${a}</b> vs ${e.toFixed(2)} <small class="${delta >= 0 ? "pos-text" : "neg-text"}">(${delta >= 0 ? "+" : ""}${delta.toFixed(2)})</small></span></div>
-    <div class="bullet-track">
-      <svg class="bullet-track-svg" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
-        <rect x="0" y="0" width="${expW}" height="14" rx="5" fill="#494950"/>
-        <rect x="0" y="3" width="${actW}" height="8" rx="4" fill="#68b6ff"/>
-      </svg>
+  return sum;
+}
+
+export function projectedSavesFromPts(savePtsPer90) {
+  if (!Number.isFinite(savePtsPer90) || savePtsPer90 <= 0) return savePtsPer90 === 0 ? 0 : null;
+  let lo = 0;
+  let hi = Math.max(6, savePtsPer90 * 3 + 6);
+  while (expectedPoissonFloor3(hi) < savePtsPer90 && hi < 60) hi *= 2;
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    if (expectedPoissonFloor3(mid) < savePtsPer90) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+function fmtDeltaPill(actual, expected, unitLabel) {
+  const okA = Number.isFinite(actual);
+  const okE = Number.isFinite(expected);
+  if (!okA && !okE) return `<span class="rc-pill"><b>${esc(unitLabel)}:</b> —</span>`;
+  if (!okA || !okE) return `<span class="rc-pill"><b>${esc(unitLabel)}:</b> ${fmt(actual, 0)} vs ${fmt(expected, 2)}</span>`;
+  const delta = actual - expected;
+  const cls = Math.abs(delta) < 0.05 ? "rc-delta-flat" : (delta > 0 ? "rc-delta-pos" : "rc-delta-neg");
+  const sign = delta > 0 ? "+" : "";
+  return `<span class="rc-pill"><b>${esc(unitLabel)}:</b> <span class="rc-pill-num">${actual}</span> vs ${expected.toFixed(2)} <span class="rc-delta ${cls}">${sign}${delta.toFixed(2)}</span></span>`;
+}
+
+function fmtMetricBadge(actual, expected, projected, expectedLabel) {
+  if (expectedLabel && Number.isFinite(actual) && Number.isFinite(expected)) {
+    const d = actual - expected;
+    const cls = Math.abs(d) < 0.02 ? "rc-delta-flat" : (d > 0 ? "rc-delta-pos" : "rc-delta-neg");
+    return `<span class="rc-delta ${cls}">${d > 0 ? "+" : ""}${d.toFixed(2)} vs ${esc(expectedLabel)}</span>`;
+  }
+  if (Number.isFinite(actual) && Number.isFinite(projected)) {
+    const d = projected - actual;
+    const cls = Math.abs(d) < 0.02 ? "rc-delta-flat" : (d > 0 ? "rc-delta-pos" : "rc-delta-neg");
+    return `<span class="rc-delta ${cls}">${d > 0 ? "+" : ""}${d.toFixed(2)} proj</span>`;
+  }
+  return "";
+}
+
+function renderRcBarRow(label, value, max, color, digits = 2) {
+  const W = 140;
+  const H = 8;
+  const ok = Number.isFinite(value);
+  const w = ok && max > 0 ? Math.max(value > 0 ? 3 : 0, Math.min(W, (Math.max(0, value) / max) * W)) : 0;
+  const fill = ok && w > 0 ? `<rect x="0" y="0" width="${w.toFixed(1)}" height="${H}" rx="4" fill="${color}"/>` : "";
+  return `<div class="rc-bar-row">
+    <span class="rc-bar-lbl">${esc(label)}</span>
+    <svg class="rc-bar-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <rect x="0" y="0" width="${W}" height="${H}" rx="4" fill="#1e1f24"/>
+      ${fill}
+    </svg>
+    <span class="rc-bar-val">${ok ? value.toFixed(digits) : "—"}</span>
+  </div>`;
+}
+
+function renderRcCard({ title, bars, badge, digits = 2 }) {
+  const finite = bars.map((b) => b.value).filter(Number.isFinite);
+  const max = finite.length ? Math.max(0.05, ...finite) * 1.08 : 1;
+  return `<div class="rc-card">
+    <div class="rc-card-head">
+      <span class="rc-card-title">${esc(title)}</span>
+      ${badge}
+    </div>
+    <div class="rc-bars">
+      ${bars.map((b) => renderRcBarRow(b.label, b.value, max, b.color, digits)).join("")}
     </div>
   </div>`;
+}
+
+export function realityCheckTriadHtml({
+  pos = "M",
+  actMins = 0,
+  seasonMins = 0,
+  actualGoals = null,
+  actualXg = null,
+  actualAssists = null,
+  actualXa = null,
+  actualCs = null,
+  actualSaves = null,
+  g90 = null,
+  xg90 = null,
+  projG90 = null,
+  a90 = null,
+  xa90 = null,
+  projA90 = null,
+  cs90 = null,
+  projCs90 = null,
+  defconPts90 = null,
+  projDefconPts90 = null,
+  saves90 = null,
+  projSaves90 = null,
+  bonus90 = null,
+  projBonus90 = null,
+  pts90 = null,
+  projXp90 = null,
+} = {}) {
+  const actMinsKnown = Number.isFinite(actMins);
+  const hasActMins = actMinsKnown && actMins > 0;
+  const smallSample = hasActMins && actMins < 450;
+  const hasSeason = hasActMins && Number.isFinite(seasonMins) && seasonMins > 0;
+
+  const sampleBadge = !actMinsKnown
+    ? `<span class="rc-pill rc-pill-muted"><b>Sample:</b> —</span>`
+    : !hasActMins
+      ? `<span class="rc-pill rc-pill-muted"><b>Sample:</b> 0 mins <span class="rc-delta rc-delta-flat">No actual mins</span></span>`
+      : `<span class="rc-pill"><b>Sample:</b> ${Math.round(actMins).toLocaleString()} mins${smallSample ? ` <span class="verdict-badge verdict-warn">Small sample</span>` : ""}</span>`;
+
+  const pillsHtml = pos === "G"
+    ? `<div class="rc-pills">
+        <span class="rc-pill"><b>Clean Sheets:</b> <span class="rc-pill-num">${fmt(actualCs, 0)}</span></span>
+        <span class="rc-pill"><b>Saves:</b> <span class="rc-pill-num">${fmt(actualSaves, 0)}</span></span>
+        ${sampleBadge}
+      </div>`
+    : `<div class="rc-pills">
+        ${fmtDeltaPill(actualGoals, actualXg, "Goals")}
+        ${fmtDeltaPill(actualAssists, actualXa, "Assists")}
+        ${sampleBadge}
+      </div>`;
+
+  const legendHtml = `<div class="legend-row rc-legend" aria-hidden="true">
+    <span class="legend-item"><span class="rc-swatch-bar rc-bar-actual"></span>Actual / 90</span>
+    ${pos === "G" ? "" : `<span class="legend-item"><span class="rc-swatch-bar rc-bar-opta"></span>Opta Expected / 90</span>`}
+    <span class="legend-item"><span class="rc-swatch-bar rc-bar-proj"></span>Projected / 90</span>
+  </div>`;
+
+  const mkTwo = (title, actual, projected, actualLabel = "Act") => ({
+    title,
+    badge: fmtMetricBadge(actual, null, projected, null),
+    bars: [
+      { label: actualLabel, value: actual, color: "#68b6ff" },
+      { label: "Proj", value: projected, color: "#ffba65" },
+    ],
+  });
+  const mkThree = (title, actual, expected, projected, expLabel) => ({
+    title,
+    badge: fmtMetricBadge(actual, expected, projected, expLabel),
+    bars: [
+      { label: "Act", value: actual, color: "#68b6ff" },
+      { label: "Opta", value: expected, color: "#8b8d98" },
+      { label: "Proj", value: projected, color: "#ffba65" },
+    ],
+  });
+
+  const ptsCard = mkTwo("FPL Pts / 90", hasSeason ? pts90 : null, projXp90, "Season");
+  const goalsCard = mkThree("Goals / 90", hasActMins ? g90 : null, hasActMins ? xg90 : null, projG90, "xG");
+  const assistsCard = mkThree("Assists / 90", hasActMins ? a90 : null, hasActMins ? xa90 : null, projA90, "xA");
+  const csCard = mkTwo("Clean Sheets / 90", hasActMins ? cs90 : null, projCs90);
+  const defconCard = mkTwo("DefCon Pts / 90", hasActMins ? defconPts90 : null, projDefconPts90);
+  const savesCard = mkTwo("Saves / 90", hasActMins ? saves90 : null, projSaves90);
+  const bonusCard = mkTwo("Bonus / 90", hasSeason ? bonus90 : null, projBonus90, "Season");
+
+  const cardSpecs = pos === "G"
+    ? [ptsCard, csCard, savesCard, bonusCard]
+    : pos === "D"
+      ? [ptsCard, csCard, defconCard, goalsCard, assistsCard, bonusCard]
+      : pos === "F"
+        ? [ptsCard, goalsCard, assistsCard, defconCard, bonusCard]
+        : [ptsCard, goalsCard, assistsCard, csCard, defconCard, bonusCard];
+
+  const gridCls = pos === "G" ? "rc-card-grid rc-grid-2" : "rc-card-grid";
+  const gridHtml = `<div class="${gridCls}">${cardSpecs.map(renderRcCard).join("")}</div>`;
+
+  const emptyNote = actMinsKnown && !hasActMins
+    ? `<p class="muted rc-note">No completed club minutes yet — showing forward projection only.</p>`
+    : "";
+
+  return `<div class="rc-triad">${pillsHtml}${legendHtml}${gridHtml}${emptyNote}</div>`;
 }
 
 export function clubXgHistoryChartSvg(fixtures) {

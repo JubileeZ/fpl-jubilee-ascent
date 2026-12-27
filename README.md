@@ -102,8 +102,7 @@ Full CLI recipes follow.
 - `features/`, `models/`, `projections/` — feature contracts, projection models, solver exports, Explorer slice metrics
 - `backtesting/` — walk-forward evaluation and decision-regret logic
 - `commands/` — runnable CLI entry points
-- `dashboard_site/` — private Site frontend, Worker, and snapshot export
-- `dashboard/` — snapshot content helpers, generated dashboard export, and planner helpers
+- `dashboard_site/` — public Site frontend, Worker, content, and snapshot export
 - `config/` — Model Champion selection
 - `solver/` — vendored MILP solver
 - `tests/` — automated checks
@@ -333,7 +332,7 @@ The command writes `data/reports/decision_regret.csv` by default.
 uv run python -m commands.export_dashboard
 ```
 
-Export writes `dashboard/dashboard_data.json` for Site snapshot packaging. The gitignored file reflects the last local export and can be stale. Use `--model` or `--models` to select models, or `--horizon` and `--target_gw` to configure the export. The Site refresh workflow publishes projections and Dream Teams together. [Site refresh and publishing guide](docs/product/chatgpt-sites-dashboard.md)
+Export writes `data/dashboard_data.json` for Site snapshot packaging. The gitignored file reflects the last local export and can be stale. Use `--model` or `--models` to select models, or `--horizon` and `--target_gw` to configure the export. The Site refresh workflow publishes projections and Dream Teams together. [Site refresh and publishing guide](docs/product/chatgpt-sites-dashboard.md)
 
 ### 9. Season Archiving
 

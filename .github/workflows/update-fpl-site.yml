@@ -89,7 +89,7 @@ jobs:
         id: plan
         run: |
           uv run --no-sync python -m commands.export_dashboard
-          uv run --no-sync python -m dashboard_site.export_snapshot dashboard/dashboard_data.json "$RUNNER_TEMP/fpl-site" --projection-only --source-sha "$GITHUB_SHA" --source-run "$GITHUB_RUN_NUMBER"
+          uv run --no-sync python -m dashboard_site.export_snapshot data/dashboard_data.json "$RUNNER_TEMP/fpl-site" --projection-only --source-sha "$GITHUB_SHA" --source-run "$GITHUB_RUN_NUMBER"
           shards=$(uv run --no-sync python -m dashboard_site.compute_dream_team "$RUNNER_TEMP/fpl-site/dream-inputs.json")
           printf 'shards=%s\nrun=%s-%s\n' "$shards" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Stage the snapshot on the private Site
