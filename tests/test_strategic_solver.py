@@ -5,8 +5,7 @@ from typing import Any
 from unittest.mock import patch
 
 from commands.solve import build_my_data_from_parent_state, main
-from dashboard.planner import Planner
-from dashboard.planner_service import PlannerPaths, solver_options
+from solver_fixtures import dataset, make_live_solver_options
 from solver.live_ft_policy import apply_live_scenario_arm
 from solver.scenarios import (
     ARM_STRATEGIC,
@@ -15,7 +14,6 @@ from solver.scenarios import (
 )
 from solver.solver import prep_data, solve_multi_period_fpl
 from solver.transfer_plan import format_strategic_audit_lines, serialize_transfer_plan
-from test_transfer_planner import dataset
 
 
 def test_format_strategic_audit_lines_clean_and_slacked() -> None:
@@ -118,14 +116,11 @@ def test_format_strategic_audit_lines_clean_and_slacked() -> None:
 
 def test_real_milp_strategic_audit_generated(tmp_path: Path) -> None:
     data = dataset()
-    planner = Planner(data)
-    planner.change_horizon(6, 6)
     processed = tmp_path / "processed"
     processed.mkdir()
     players = [{"id": row["id"], "position_id": row["pos_id"], "now_cost": 50} for row in data["players"]]
     pd.DataFrame(players).to_parquet(processed / "players.parquet")
-    paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
-    options = solver_options(planner, paths)
+    options = make_live_solver_options(data, start_gw=6, end_gw=6)
 
     projection_path = tmp_path / "projections.csv"
     pd.DataFrame([
@@ -328,14 +323,11 @@ def test_milp_rules_1_to_5_and_waivers(tmp_path: Path) -> None:
             "projections": {"gw6": {"total_xp": 8.0, "xmins": 90.0, "p_appear": 1.0}},
         }
     )
-    planner = Planner(data)
-    planner.change_horizon(6, 6)
     processed = tmp_path / "processed"
     processed.mkdir()
     players = [{"id": row["id"], "position_id": row["pos_id"], "now_cost": 50} for row in data["players"]]
     pd.DataFrame(players).to_parquet(processed / "players.parquet")
-    paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
-    base_options = solver_options(planner, paths)
+    base_options = make_live_solver_options(data, start_gw=6, end_gw=6)
 
     # Set up projections where:
     # - Owned players 8..15 have low xMins (45.0) so <12 nailed players exist (triggers Rule 2 & Rule 3)
@@ -455,83 +447,6 @@ def test_xmins_override_updates_egs_lookup_via_target_to_states(tmp_path: Path) 
     assert res["scenarios"][0]["horizon_egs"] == pytest.approx(12.0)
 
 
-def test_planner_update_and_reset_strategic_options_invalidates_recommendations() -> None:
-    data = dataset()
-    planner = Planner(data)
-    snap = planner.snapshot()
-    week_plan = {
-        "meta": {"next_gw": 6, "horizon": 1},
-        "weeks": [
-            {
-                "gw": gw,
-                "squad_ids": list(range(1, 16)),
-                "lineup_ids": [1, 3, 4, 5, 8, 9, 10, 11, 13, 14, 15],
-                "bench_ids": [2, 6, 7, 12],
-                "captain_id": 13,
-                "vice_id": 14,
-                "hits": 0,
-                "buy": [],
-                "sell": [],
-            }
-            for gw in range(planner.state["start"], planner.state["end"] + 1)
-        ],
-    }
-    accepted = planner.accept_recommendations(
-        {"strategic": week_plan, "unconstrained": week_plan, "no_hit": week_plan},
-        snap,
-        planner.data_digest,
-    )
-    assert accepted is True
-    assert planner.recommendation_valid() is True
-    assert planner.week(6)["needs_recalculation"] is False
-
-    assert planner.state["strategic_options"]["xmins_ramp_width"] == 30.0
-    planner.update_strategic_options({"hit_friction": 3.2, "def_stack_cap": 1, "xmins_ramp_width": 0.0})
-    assert planner.state["strategic_options"]["hit_friction"] == 3.2
-    assert planner.state["strategic_options"]["def_stack_cap"] == 1
-    assert planner.state["strategic_options"]["xmins_ramp_width"] == 0.0
-    assert planner.recommendation_valid() is False
-    assert planner.week(6)["needs_recalculation"] is True
-
-    planner.reset_strategic_options()
-    assert planner.state["strategic_options"] == DEFAULT_STRATEGIC_OPTIONS
-    assert planner.state["strategic_options"]["xmins_ramp_width"] == 30.0
-    assert planner.recommendation_valid() is True
-    assert planner.week(6)["needs_recalculation"] is False
-
-
-def test_solve_request_planner_service_runs_all_3_arms(tmp_path: Path) -> None:
-    from dashboard.planner_service import make_solve_request, solve_request
-
-    data = dataset()
-    planner = Planner(data)
-    processed = tmp_path / "processed"
-    processed.mkdir()
-    players = [{"id": row["id"], "position_id": row["pos_id"], "now_cost": 50} for row in data["players"]]
-    pd.DataFrame(players).to_parquet(processed / "players.parquet")
-    pd.DataFrame([{"player_id": 1, "gameweek_id": 1, "minutes": 90, "starts": 1}]).to_parquet(processed / "player_performances.parquet")
-    pd.DataFrame([
-        {
-            "player_id": pid,
-            "purchase_price": 50,
-            "selling_price": 50,
-            "lineup_index": i,
-            "multiplier": 1,
-            "is_captain": i == 1,
-            "is_vice_captain": i == 2,
-        }
-        for i, pid in enumerate(range(1, 16), 1)
-    ]).to_parquet(processed / "user_picks.parquet")
-    pd.DataFrame([{"entry_id": 1, "bank": 10, "free_transfers": 1, "value": 1000, "active_chip": None}]).to_parquet(processed / "user_state.parquet")
-    paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
-    req = make_solve_request(planner, paths)
-
-    with patch("commands.solve.execute_transfer_plan", return_value={"weeks": [{"gw": 6}]}):
-        result = solve_request(req, paths)
-    assert set(result["plans"].keys()) == {"strategic", "unconstrained", "no_hit"}
-    assert result["errors"] == {}
-
-
 def test_strategic_post_transfer_ft_valuation_and_roll_hurdle(tmp_path: Path) -> None:
     data = dataset()
     # Add two unowned forwards (id=16, id=17) on Club 0 at price 5.0 matching owned FWD id=15 (price 5.0)
@@ -579,10 +494,7 @@ def test_strategic_post_transfer_ft_valuation_and_roll_hurdle(tmp_path: Path) ->
     }
 
     def _solve_scenario(gw6_16: float, gw7_16: float, gw6_17: float = 6.0, gw7_17: float = 6.0, horizon: int = 1, ft: int = 1) -> dict[str, Any]:
-        planner = Planner(data)
-        planner.change_horizon(6, 6 + horizon - 1)
-        paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
-        opts = solver_options(planner, paths)
+        opts = make_live_solver_options(data, start_gw=6, end_gw=6 + horizon - 1)
         opts["parent_state"]["free_transfers"] = ft
 
         proj_rows = []
@@ -708,10 +620,7 @@ def test_strategic_chip_weeks_preserve_ft_zero_hold_credit_and_refund_fh(tmp_pat
     pd.DataFrame(proj_rows).to_csv(proj_path, index=False)
 
     def _run_chip_solve(chip_opt: str, extra_opts: dict[str, Any] | None = None, *, limit: int = 2, made: int = 1) -> dict[str, Any]:
-        planner = Planner(data)
-        planner.change_horizon(6, 7)
-        paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
-        opts = solver_options(planner, paths)
+        opts = make_live_solver_options(data, start_gw=6, end_gw=7)
         opts.update(
             fpl_bootstrap=bootstrap,
             fpl_fixtures=[],
@@ -1000,14 +909,11 @@ def test_live_milp_capped_xmins_risk_ramp_and_binary_fallback(tmp_path: Path) ->
     assert _is_strategic_solver_options({"xmins_ramp_width": 30.0}) is True
 
     data = dataset()
-    planner = Planner(data)
-    planner.change_horizon(6, 6)
     processed = tmp_path / "processed"
     processed.mkdir()
     players = [{"id": row["id"], "position_id": row["pos_id"], "now_cost": 50} for row in data["players"]]
     pd.DataFrame(players).to_parquet(processed / "players.parquet")
-    paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
-    base_options = solver_options(planner, paths)
+    base_options = make_live_solver_options(data, start_gw=6, end_gw=6)
 
     # Interior xMins on starters & bench (with num_transfers=0):
     # - DEFs 5..7 (3 required starters): 50m (ramp penalty = 5.0, cover = 0.5)
@@ -1128,14 +1034,11 @@ def _solve_f3_synthetic(
     data = dataset()
     if extra_players:
         data["players"].extend(extra_players)
-    planner = Planner(data)
-    planner.change_horizon(6, 6 + horizon - 1)
     processed = tmp_path / "processed"
     processed.mkdir(parents=True, exist_ok=True)
     players = [{"id": row["id"], "position_id": row["pos_id"], "now_cost": 50} for row in data["players"]]
     pd.DataFrame(players).to_parquet(processed / "players.parquet")
-    paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
-    base_options = solver_options(planner, paths)
+    base_options = make_live_solver_options(data, start_gw=6, end_gw=6 + horizon - 1)
 
     gws = list(range(6, 6 + horizon))
     proj_rows = []
@@ -1356,53 +1259,9 @@ def test_f3_chip_waivers_bb_and_fh_fixed_and_variable_windows(tmp_path: Path) ->
         assert gw6_cover[0]["penalty"] == pytest.approx(0.5, abs=1e-2)
 
 
-def test_f3_planner_accepts_two_hit_strategic_recommendation() -> None:
-    data = dataset()
-    for extra_id, pos_id, pos_code, team_id in ((17, 2, "D", 2), (18, 3, "M", 0)):
-        data["players"].append(
-            {
-                "id": extra_id,
-                "name": f"Player {extra_id}",
-                "pos_id": pos_id,
-                "pos": pos_code,
-                "team_id": team_id,
-                "price": 5.0,
-                "selling_price": 5.0,
-                "projections": {f"gw{gw}": {"total_xp": 8.0, "xmins": 90.0, "p_appear": 1.0} for gw in range(6, 12)},
-            }
-        )
-    planner = Planner(data)
-    planner.change_horizon(6, 6)
-    snap = planner.snapshot()
-    # 3 transfers with 1 FT = 2 paid hits in GW6; sell Club0 (5) + Club2 (7, 12), buy Club2 (16, 17) + Club0 (18)
-    two_hit_plan = {
-        "meta": {"next_gw": 6, "horizon": 1},
-        "weeks": [
-            {
-                "gw": 6,
-                "buy": [{"id": 16}, {"id": 17}, {"id": 18}],
-                "sell": [{"id": 5}, {"id": 7}, {"id": 12}],
-            }
-        ],
-    }
-    assert planner.accept_recommendations(
-        {"strategic": two_hit_plan, "unconstrained": two_hit_plan, "no_hit": two_hit_plan},
-        snap,
-        planner.data_digest,
-    )
-    w6_strat = planner.week(6)
-    assert w6_strat["hits"] == 2
-    assert w6_strat["complete"] is True
-    assert w6_strat["conflicts"] == []
-
-    planner.reset("unconstrained")
-    assert any("Unconstrained" in c for c in planner.week(6)["conflicts"])
-    planner.reset("no_hit")
-    assert any("No Hit" in c for c in planner.week(6)["conflicts"])
-
-
 def test_f3_promotion_replay_firewall_untouched() -> None:
     from backtesting.rolling_replay import get_strategic_replay_options
+    from solver.scenarios import normalize_strategic_options
     from solver.xmins_risk import DEFAULT_BENCH_COVER_MIN, DEFAULT_STARTER_XMINS_PENALTY
 
     assert DEFAULT_STARTER_XMINS_PENALTY == 10.0
@@ -1420,94 +1279,10 @@ def test_f3_promotion_replay_firewall_untouched() -> None:
         "fh_waive_def_stack",
     ):
         assert live_only_key not in replay_opts
-
-
-def test_f3_legacy_planner_state_auto_upgrades_and_preserves_custom_overrides() -> None:
-    from dashboard.planner import digest
-    from solver.scenarios import normalize_strategic_options
-
     # Explicit normalize_strategic_options continues honoring legacy values verbatim
     explicit_norm = normalize_strategic_options({"starter_xmins_penalty": 10.0, "bench_cover_min": 12})
     assert explicit_norm["starter_xmins_penalty"] == 10.0
     assert explicit_norm["bench_cover_min"] == 12
-
-    data = dataset()
-    base = Planner(data)
-    legacy_defaults = {
-        "hit_friction": 1.8,
-        "starter_xmins_floor": 65.0,
-        "starter_xmins_penalty": 10.0,
-        "xmins_ramp_width": 30.0,
-        "bench_cover_min": 12,
-        "bench_cover_xmins": 65.0,
-        "bench_cover_penalty": 1.5,
-        "def_stack_cap": 2,
-        "def_stack_penalty": 1.2,
-        "gk_transfer_friction": 1.5,
-    }
-    # 1. Pre-F3 persisted state with old defaults auto-upgrades and invalidates cached pre-F3 recs
-    state_v0 = {
-        **base.state,
-        "strategic_options": dict(legacy_defaults),
-        "recommendations": {
-            "strategic": {
-                "plan": {"weeks": [{"gw": gw} for gw in range(6, 12)]},
-                "data_digest": base.data_digest,
-                "start": base.state["start"],
-                "end": base.state["end"],
-                "applicable": True,
-                "strategic_digest": digest(DEFAULT_STRATEGIC_OPTIONS),
-                "model": base.state.get("model"),
-            }
-        },
-    }
-    upgraded = Planner(data, state_v0)
-    assert upgraded.state["strategic_options"] == DEFAULT_STRATEGIC_OPTIONS
-    assert upgraded.recommendation_valid() is False
-
-    # 2. Pre-F3 state with custom tweaks preserves custom values while upgrading untouched old defaults
-    state_custom = {
-        **base.state,
-        "strategic_options": {
-            "hit_buffer": 2.5,
-            "starter_xmins_penalty": 10.0,
-            "bench_cover_min": 12,
-            "def_stack_cap": 1,
-        },
-    }
-    custom_planner = Planner(data, state_custom)
-    assert custom_planner.state["strategic_options"]["hit_friction"] == 2.5
-    assert custom_planner.state["strategic_options"]["def_stack_cap"] == 1
-    assert custom_planner.state["strategic_options"]["starter_xmins_penalty"] == 4.0
-    assert custom_planner.state["strategic_options"]["bench_cover_min"] == 11
-    assert custom_planner.state["strategic_options"]["bench_cover_mode"] == "outfield_unified"
-    assert custom_planner.state["strategic_options"]["include_gk_starter_risk"] is True
-    assert custom_planner.state["strategic_options"]["bb_waive_bench_cover"] is True
-    assert custom_planner.state["strategic_options"]["fh_bench_cover_mode"] == "light_outfield"
-    assert custom_planner.state["strategic_options"]["fh_waive_def_stack"] is True
-
-    # Non-default pre-F3 starter penalty / bench cover values stay preserved too
-    state_custom_pen = {
-        **base.state,
-        "strategic_options": {"starter_xmins_penalty": 8.0, "bench_cover_min": 13},
-    }
-    custom_pen_planner = Planner(data, state_custom_pen)
-    assert custom_pen_planner.state["strategic_options"]["starter_xmins_penalty"] == 8.0
-    assert custom_pen_planner.state["strategic_options"]["bench_cover_min"] == 13
-
-    # 3. F3-aware state opting into legacy_15 + 10.0 + 12 stays untouched
-    state_f3_legacy_mode = {
-        **base.state,
-        "strategic_options": {
-            "bench_cover_mode": "legacy_15",
-            "bench_cover_min": 12,
-            "starter_xmins_penalty": 10.0,
-        },
-    }
-    explicit_planner = Planner(data, state_f3_legacy_mode)
-    assert explicit_planner.state["strategic_options"]["bench_cover_mode"] == "legacy_15"
-    assert explicit_planner.state["strategic_options"]["bench_cover_min"] == 12
-    assert explicit_planner.state["strategic_options"]["starter_xmins_penalty"] == 10.0
 
 
 def test_f3_cli_underscore_and_legacy_aliases_preserve_existing_live_settings() -> None:

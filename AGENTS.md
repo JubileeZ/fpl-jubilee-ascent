@@ -21,8 +21,7 @@ projections/   # ProjectionContract exporter + Explorer slice + Expected GW Scor
 solver/        # Vendored open-fpl-solver + planning/scenarios
 backtesting/   # Backtest evaluation engine and metrics
 commands/      # CLI commands, projection exports, and scenario execution
-dashboard/     # Site content and planner helpers, generated dashboard export
-dashboard_site/ # Public ChatGPT Site frontend, Worker, and snapshot exporter
+dashboard_site/ # Public ChatGPT Site frontend, Worker, content, and snapshot exporter
 config/        # Model Champion selection
 tests/         # pytest suite
 data/          # Raw API cache, season snapshots, solver reports
@@ -44,7 +43,7 @@ docs/          # Durable project documentation and decision records
 | `bash tests/verify.sh` | Run commit checks |
 | `uv run python -m commands.refresh_data` | Ingest live FPL; pin Official-only Live Season Pin; print hash changed/unchanged; never git commit. `--official-only`: skip squad endpoints, require complete Official cache |
 | `uv run python -m commands.review_lineup` | Generate read-only fixed-squad evidence. See the [lineup skill](.agents/skills/review-fpl-lineup/SKILL.md) for squad options and replay. |
-| `uv run python -m commands.export_dashboard` | Write projection CSVs and `dashboard/dashboard_data.json` for Site snapshot packaging. |
+| `uv run python -m commands.export_dashboard` | Write projection CSVs and `data/dashboard_data.json` for Site snapshot packaging. |
 | `uv run python -m commands.solve` | CLI Transfer Plan MILP → `data/solution.json`. Default single-arm Strategic, weekly hit limit 2, gap 0.0. `--no-hit` for Free Transfers only. `--scenarios` compares Strategic, Unconstrained, and No Hit. `--force` bypasses the scenario cache. |
 | `uv run python -m commands.snapshot_season --season <2023-24\|2024-25> --from-vaastav-dir <csv-dir>` | Frozen reconstruct of 2023-24 or 2024-25 Season Archive only |
 | `uv run python -m commands.snapshot_season --season 2024-25 --from-raw-dir <raw>` | Process local FPL raw JSON into `data/archive/<season>/processed` |

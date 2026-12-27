@@ -39,7 +39,6 @@ data/external/
 # Generated local projections and reports
 data/*.csv
 data/*.json
-dashboard/dashboard_data.json
 
 # But do NOT ignore archived seasons
 !data/archive/

@@ -134,7 +134,7 @@ def test_build_dashboard_dataset(tmp_path: Path):
     assert slice_h["n_gameweeks"] == 1
     assert slice_h["total"] == 7.5
     assert slice_h["xp_goals"] == 1.0
-    assert any(c["chip"] == "wc" and c["chip_set"] == 1 for c in dataset["meta"]["available_chips"])
+    assert "available_chips" not in dataset["meta"]
 
 
 def test_explorer_full_season_includes_gws_outside_planning_horizon(tmp_path: Path) -> None:
@@ -413,14 +413,15 @@ def test_build_dashboard_dataset_is_always_impersonal(tmp_path: Path) -> None:
          "xp_conceded": 0.0, "xp_defcon": 0.2, "xp_saves": 0.0, "xp_bonus": 0.3},
     ])
     dataset = build_dashboard_dataset(processed_dir, predictions, target_gw=1, horizon=1)
-    assert dataset["meta"]["owned_squad_ids"] == []
-    assert dataset["meta"]["itb"] == 0.0
-    assert dataset["meta"]["free_transfers"] == 1
+    for key in (
+        "owned_squad_ids", "owned_captain_id", "owned_vice_captain_id",
+        "itb", "free_transfers", "free_transfers_limit", "transfers_made",
+        "available_chips", "transfer_plan_available_chips",
+    ):
+        assert key not in dataset["meta"]
     haaland = next(p for p in dataset["players"] if p["id"] == 10)
-    assert haaland["owned"] is False
-    assert haaland["lineup_index"] is None
-    assert haaland["selling_price"] is None
-    assert haaland["official_captain"] is False
+    for key in ("owned", "lineup_index", "selling_price", "official_captain"):
+        assert key not in haaland
     gw1 = haaland["projections"]["gw1"]
     assert gw1["xp_goals"] == 1.2
     assert gw1["xp_assists"] == 0.3
@@ -478,7 +479,6 @@ def test_dashboard_dataset_includes_fixtures_availability_and_champion_trust(tmp
     assert "ARS (H)" in gw1["fixture_label"]
     assert gw1["p_appear"] == 0.8
     assert dataset["meta"]["champion_trust"]["champion"]
-    assert dataset["meta"]["transfer_plan_available_chips"]
     assert "transfer_plan" not in dataset
 
 
@@ -667,3 +667,17 @@ def test_build_dashboard_dataset_surfaces_dual_tier_meta_and_side_by_side_export
     assert exported["meta"]["champion_trust"]["provisional_active"] == "component_baseline"
     assert (tmp_path / "data" / "component_baseline.csv").is_file()
     assert (tmp_path / "data" / "linear_baseline.csv").is_file()
+
+
+def test_parent_state_preserves_zero_free_transfers(tmp_path: Path) -> None:
+    from commands.solve import build_my_data_from_parent_state
+
+    pd.DataFrame([{"id": pid, "position_id": 3, "now_cost": 50} for pid in range(1, 16)]).to_parquet(
+        tmp_path / "players.parquet"
+    )
+    state = {
+        "lineup": {"slots": {str(pid): pid for pid in range(1, 16)}},
+        "evaluation": {"freeTransfersNext": 0, "bankRemaining": 0},
+    }
+    result = build_my_data_from_parent_state(state, tmp_path)
+    assert result["transfers"]["limit"] == 0

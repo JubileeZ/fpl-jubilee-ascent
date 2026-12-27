@@ -194,35 +194,6 @@ def test_load_player_actuals_filters_prior_club_fixtures(tmp_path: Path) -> None
     assert actuals_club3[5]["goals"] == 2
 
 
-def test_player_history_excludes_unplayed_provisional_fixture(tmp_path: Path) -> None:
-    from dashboard.planner_service import PlannerPaths, player_history
-
-    processed_dir = tmp_path / "processed"
-    processed_dir.mkdir(parents=True)
-
-    df_fixtures = pd.DataFrame([
-        {"id": 401, "gameweek_id": 1, "finished": True, "finished_provisional": True},
-        {"id": 402, "gameweek_id": 2, "finished": False, "finished_provisional": False},
-    ])
-    df_fixtures.to_parquet(processed_dir / "fixtures.parquet")
-
-    df_perf = pd.DataFrame([
-        {"player_id": 7, "fixture_id": 401, "gameweek_id": 1, "minutes": 90, "total_points": 8},
-        {"player_id": 7, "fixture_id": 402, "gameweek_id": 2, "minutes": 0, "total_points": 0},
-    ])
-    df_perf.to_parquet(processed_dir / "player_performances.parquet")
-
-    paths = PlannerPaths(
-        dataset=tmp_path / "dataset.json",
-        processed=processed_dir,
-        storage=tmp_path / "storage",
-    )
-    records = player_history(paths, 7)
-    assert len(records) == 1
-    assert records[0]["gameweek_id"] == 1
-    assert records[0]["total_points"] == 8
-
-
 def test_build_features_supports_immediate_next_gw(tmp_path: Path) -> None:
     from features.builder import build_features
 

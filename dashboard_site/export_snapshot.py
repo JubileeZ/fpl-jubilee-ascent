@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from dashboard.content import PROJECT_ROOT, get_model_methodology, get_research_topics
+from dashboard_site.content import PROJECT_ROOT, get_model_methodology, get_research_topics
 from dashboard_site.actual_dream_team import actual_dream_team
 from features.expected_role_prior import LIVE_SEASON
 from projections.club_matchups import summarize_club_horizon
