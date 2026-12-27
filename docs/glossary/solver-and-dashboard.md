@@ -3,12 +3,12 @@
 ### Dashboard and Explorer
 
 **Planning Horizon**:
-Inclusive Gameweek window used by Player Explorer. Default is the first contiguous block within the next ten unfinished Gameweeks. Each of those Gameweeks is also selectable individually. Includes full projections for a live unfinished Gameweek. [Site horizons](../product/chatgpt-sites-dashboard.md#git-refresh-and-dream-team-setup)
-_Avoid_: Optimization length, 1–5 from is_next as product Explorer start, default 5 or 6, excluding the live unfinished GW after deadline from Explorer, Season Window ranking, Realized Points / All Projection in product Explorer, in-play remaining-fixtures grain
+Inclusive Gameweek window used by Player Explorer. Default is the first contiguous block within the next ten open-deadline unfinished Gameweeks (starting at **Transfer Plan Start**). Each of those Gameweeks is also selectable individually. [Site horizons](../product/chatgpt-sites-dashboard.md#git-refresh-and-dream-team-setup)
+_Avoid_: Optimization length, default 5 or 6, including a live deadline-passed GW after deadline, Season Window ranking, Realized Points / All Projection in product Explorer, in-play remaining-fixtures grain
 
 **Horizon Start**:
-First Gameweek of the Planning Horizon. Default is earliest unfinished Gameweek in the Site snapshot. Single-Gameweek views start at the selected Gameweek.
-_Avoid_: is_next as the product start, target_gw as the UI name, picking a finished GW, locking Start to only the earliest unfinished, Horizon Begins as a second clock
+First Gameweek of the Planning Horizon. Matches **Transfer Plan Start** (first open-deadline unfinished Gameweek in the Site snapshot). Single-Gameweek views start at the selected Gameweek.
+_Avoid_: target_gw as the UI name, picking a finished or deadline-passed GW, locking Start to only the first open GW, Horizon Begins as a second clock
 
 **Horizon End**:
 Last Gameweek of the Planning Horizon. On the Site, the default window ends before the first gap or at the snapshot limit. Single-Gameweek views end at the selected Gameweek.
@@ -121,8 +121,8 @@ MILP result across a Transfer Plan Horizon, including the 15-player squad, lineu
 _Avoid_: team plan, Re-solve as the only product UI, Load MILP Squad, research chip path, Dual-Vector xP, Squad Builder, Official Fixture Difficulty as Transfer Plan score, sole live product surface, Dream Team as the plan, solving transfers for a deadline-passed gameweek, treating CLI emit as the Surface, claiming live default 1% gap (ADR 0043)
 
 **Transfer Plan Start**:
-First Gameweek of the Transfer Plan Horizon. Must be a Gameweek whose transfer deadline has not passed (defaults to `is_next`, or earliest unfinished if `is_next` unset; preseason fallback GW1). Transfers cannot be made for an active or locked Gameweek. Distinct from Explorer Horizon Start.
-_Avoid_: solving for a live in-play gameweek, setting Transfer Plan Start to a passed deadline, confusing with Explorer Horizon Start
+First Gameweek of the Transfer Plan Horizon. Must be a Gameweek whose transfer deadline has not passed (defaults to first open-deadline Gameweek, fallback `is_next`, then earliest unfinished; preseason fallback GW1). Transfers cannot be made for an active or locked Gameweek. Aligned with Site **Horizon Start**.
+_Avoid_: solving for a live in-play gameweek, setting Transfer Plan Start to a passed deadline, diverging from Site Horizon Start
 
 **Transfer Plan Horizon**:
 The Gameweek window [Transfer Plan Start, Transfer Plan Start + horizon - 1] over which the MILP solver optimizes squad transfers.

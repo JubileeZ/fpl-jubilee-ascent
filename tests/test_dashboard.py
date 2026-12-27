@@ -3,11 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from commands.export_dashboard import (
-    build_dashboard_dataset,
-    export_dashboard_data,
-    resolve_horizon_start,
-)
+from commands.export_dashboard import build_dashboard_dataset
 
 
 def test_build_dashboard_dataset(tmp_path: Path):
@@ -292,7 +288,7 @@ def test_build_dashboard_dataset_multi_model(tmp_path: Path):
     assert haaland["models"]["model_b"]["total_xp_horizon"] == 5.0
 
 
-def test_horizon_start_is_earliest_unfinished_not_is_next(tmp_path: Path) -> None:
+def test_build_dashboard_dataset_excludes_live_deadline_passed_gameweek(tmp_path: Path) -> None:
     processed_dir = tmp_path / "data" / "processed"
     processed_dir.mkdir(parents=True)
     pd.DataFrame([{
@@ -321,28 +317,16 @@ def test_horizon_start_is_earliest_unfinished_not_is_next(tmp_path: Path) -> Non
             "xp_goals": 0.8, "xp_assists": 0.0, "xp_clean_sheet": 0.0, "xp_defcon": 0.0, "xp_bonus": 0.0,
         },
     ])
-    assert resolve_horizon_start(processed_dir) == 2
-    dataset = build_dashboard_dataset(
-        processed_dir, predictions, target_gw=resolve_horizon_start(processed_dir), horizon=6
-    )
-    assert dataset["meta"]["horizon_start"] == 2
-    assert dataset["meta"]["planning_gw_ids"] == [2, 3, 4, 5, 6, 7]
-    assert dataset["meta"]["horizon_end"] == 7
+    dataset = build_dashboard_dataset(processed_dir, predictions, target_gw=3, horizon=6)
+    assert dataset["meta"]["horizon_start"] == 3
+    assert dataset["meta"]["planning_gw_ids"] == [3, 4, 5, 6, 7, 8]
+    assert dataset["meta"]["horizon_end"] == 8
+    assert 2 not in dataset["meta"]["unfinished_gameweeks"]
+    assert dataset["meta"]["unfinished_gameweeks"][0] == 3
+    # Finished GW1 target still snaps forward to first unfinished open GW2
     snapped = build_dashboard_dataset(processed_dir, predictions, target_gw=1, horizon=6)
     assert snapped["meta"]["horizon_start"] == 2
-    kept = build_dashboard_dataset(processed_dir, predictions, target_gw=3, horizon=6)
-    assert kept["meta"]["horizon_start"] == 3
-
-
-def test_export_dashboard_data_writes_json(tmp_path: Path):
-    output_path = tmp_path / "dashboard_data.json"
-    dummy_data = {"meta": {"target_gw": 1}, "players": []}
-    export_dashboard_data(dummy_data, output_path)
-
-    assert output_path.exists()
-    with open(output_path, "r", encoding="utf-8") as f:
-        loaded = json.load(f)
-    assert loaded["meta"]["target_gw"] == 1
+    assert snapped["meta"]["unfinished_gameweeks"][0] == 2
 
 
 def test_build_dashboard_dataset_omits_transfer_plan(tmp_path: Path) -> None:
@@ -373,9 +357,7 @@ def test_build_dashboard_dataset_omits_transfer_plan(tmp_path: Path) -> None:
         "player_id": 10, "gameweek_id": 1, "projected_points": 8.0, "projected_minutes": 90.0,
         "xp_goals": 1.0, "xp_assists": 0.0, "xp_clean_sheet": 0.0, "xp_defcon": 0.0, "xp_bonus": 0.0,
     }])
-    dataset = build_dashboard_dataset(
-        processed_dir, predictions, target_gw=1, horizon=6, solution_path=sol_path
-    )
+    dataset = build_dashboard_dataset(processed_dir, predictions, target_gw=1, horizon=6)
     assert "transfer_plan" not in dataset
     assert "solution_model_name" not in dataset["meta"]
     assert "prefilled_squad_ids" not in dataset["meta"]
@@ -383,65 +365,7 @@ def test_build_dashboard_dataset_omits_transfer_plan(tmp_path: Path) -> None:
     assert "dream_team" not in dataset
 
 
-def test_build_dashboard_dataset_embeds_owned_squad_from_user_picks(tmp_path: Path) -> None:
-    processed_dir = tmp_path / "data" / "processed"
-    processed_dir.mkdir(parents=True)
-    pd.DataFrame([
-        {
-            "id": 10, "code": 101, "first_name": "Erling", "second_name": "Haaland",
-            "web_name": "Haaland", "club_id": 1, "position_id": 4, "now_cost": 150,
-            "status": "a", "chance_of_playing_next_round": 100, "news": "",
-            "total_points": 0, "minutes": 0, "starts": 0, "ict_index": "0",
-            "influence": "0", "creativity": "0", "threat": "0",
-            "expected_goals": "0", "expected_assists": "0", "selected_by_percent": 0,
-        },
-        {
-            "id": 20, "code": 202, "first_name": "Bryan", "second_name": "Mbeumo",
-            "web_name": "Mbeumo", "club_id": 1, "position_id": 3, "now_cost": 80,
-            "status": "a", "chance_of_playing_next_round": 100, "news": "",
-            "total_points": 0, "minutes": 0, "starts": 0, "ict_index": "0",
-            "influence": "0", "creativity": "0", "threat": "0",
-            "expected_goals": "0", "expected_assists": "0", "selected_by_percent": 0,
-        },
-    ]).to_parquet(processed_dir / "players.parquet")
-    pd.DataFrame([{"id": 1, "name": "Manchester City", "short_name": "MCI"}]).to_parquet(
-        processed_dir / "clubs.parquet"
-    )
-    pd.DataFrame([{"id": 1, "name": "Gameweek 1", "is_next": True, "finished": False}]).to_parquet(
-        processed_dir / "gameweeks.parquet"
-    )
-    pd.DataFrame([
-        {"entry_id": 1, "gameweek_id": 1, "player_id": 20, "lineup_index": 7,
-         "multiplier": 2, "is_captain": True, "is_vice_captain": False},
-        {"entry_id": 1, "gameweek_id": 1, "player_id": 10, "lineup_index": 1,
-         "multiplier": 1, "is_captain": False, "is_vice_captain": True},
-    ]).to_parquet(processed_dir / "user_picks.parquet")
-    sol_path = tmp_path / "solution.json"
-    sol_path.write_text(json.dumps({
-        "meta": {"champion": "participation_state_hybrid"},
-        "weeks": [{"gw": 1, "chip": None, "squad_ids": [99], "lineup_ids": [99], "bench_ids": [], "buy": [], "sell": []}],
-    }), encoding="utf-8")
-    predictions = pd.DataFrame([
-        {"player_id": 10, "gameweek_id": 1, "projected_points": 8.0, "projected_minutes": 90.0,
-         "xp_goals": 1.0, "xp_assists": 0.0, "xp_clean_sheet": 0.0, "xp_defcon": 0.0, "xp_bonus": 0.0},
-        {"player_id": 20, "gameweek_id": 1, "projected_points": 6.0, "projected_minutes": 90.0,
-         "xp_goals": 0.5, "xp_assists": 0.4, "xp_clean_sheet": 0.0, "xp_defcon": 0.0, "xp_bonus": 0.0},
-    ])
-    dataset = build_dashboard_dataset(
-        processed_dir, predictions, target_gw=1, horizon=5, solution_path=sol_path, with_squad=True
-    )
-    assert dataset["meta"]["owned_squad_ids"] == [10, 20]
-    assert dataset["meta"]["owned_captain_id"] == 20
-    assert dataset["meta"]["owned_vice_captain_id"] == 10
-    assert "prefilled_squad_ids" not in dataset["meta"]
-
-    impersonal = build_dashboard_dataset(
-        processed_dir, predictions, target_gw=1, horizon=5, solution_path=sol_path
-    )
-    assert impersonal["meta"]["owned_squad_ids"] == []
-
-
-def test_dashboard_contract_includes_itb_selling_price_and_event_components(tmp_path: Path) -> None:
+def test_build_dashboard_dataset_is_always_impersonal(tmp_path: Path) -> None:
     processed_dir = tmp_path / "data" / "processed"
     processed_dir.mkdir(parents=True)
     pd.DataFrame([
@@ -488,16 +412,15 @@ def test_dashboard_contract_includes_itb_selling_price_and_event_components(tmp_
          "xp_minutes": 2.0, "xp_goals": 0.5, "xp_assists": 0.4, "xp_clean_sheet": 0.1,
          "xp_conceded": 0.0, "xp_defcon": 0.2, "xp_saves": 0.0, "xp_bonus": 0.3},
     ])
-    dataset = build_dashboard_dataset(processed_dir, predictions, target_gw=1, horizon=1, with_squad=True)
-    assert dataset["meta"]["itb"] == 0.5
-    assert dataset["meta"]["free_transfers"] == 2
+    dataset = build_dashboard_dataset(processed_dir, predictions, target_gw=1, horizon=1)
+    assert dataset["meta"]["owned_squad_ids"] == []
+    assert dataset["meta"]["itb"] == 0.0
+    assert dataset["meta"]["free_transfers"] == 1
     haaland = next(p for p in dataset["players"] if p["id"] == 10)
-    mbeumo = next(p for p in dataset["players"] if p["id"] == 20)
-    assert haaland["owned"] is True
-    assert haaland["lineup_index"] == 11
-    assert haaland["selling_price"] == 14.6
+    assert haaland["owned"] is False
+    assert haaland["lineup_index"] is None
+    assert haaland["selling_price"] is None
     assert haaland["official_captain"] is False
-    assert mbeumo["official_captain"] is True
     gw1 = haaland["projections"]["gw1"]
     assert gw1["xp_goals"] == 1.2
     assert gw1["xp_assists"] == 0.3
@@ -505,7 +428,6 @@ def test_dashboard_contract_includes_itb_selling_price_and_event_components(tmp_
     assert gw1["xp_defcon"] == 0.4
     assert gw1["xp_bonus"] == 0.5
     assert gw1["xp_minutes"] == 2.0
-    assert "xp_goals" in gw1
 
 
 @pytest.mark.usefixtures("unsealed_model_selection")

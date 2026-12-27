@@ -263,10 +263,25 @@ body.scatter-expanded { overflow: hidden; }
 .dot-coral { background: #ff8078; }
 .bar-svg { display: block; width: 100%; height: 100%; }
 
-.bullet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 10px 0; }
-.bullet-head { display: flex; justify-content: space-between; font-size: .84rem; margin-bottom: 4px; }
-.bullet-track { position: relative; height: 14px; background: #1c1c20; border-radius: 6px; overflow: hidden; }
-.bullet-track-svg { display: block; width: 100%; height: 100%; }
+.rc-triad { display: grid; gap: 10px; margin: 10px 0 12px; }
+.rc-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rc-pill { display: inline-flex; align-items: center; gap: 5px; background: #1c1c20; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: .82rem; font-variant-numeric: tabular-nums; color: #d7d7dc; }
+.rc-pill-muted { color: #a0a0a8; }
+.rc-pill-num { color: #f5f5f7; font-weight: 700; }
+.rc-delta { display: inline-block; padding: 1px 6px; border-radius: 99px; font-size: .74rem; font-weight: 650; }
+.rc-delta-pos { background: rgba(96, 229, 178, 0.14); color: #60e5b2; }
+.rc-delta-neg { background: rgba(255, 128, 120, 0.14); color: #ff8078; }
+.rc-delta-flat { background: #29292d; color: #a0a0a8; }
+.rc-legend { margin: 0; gap: 14px; font-size: .78rem; color: #a0a0a8; }
+.rc-swatch { display: inline-block; vertical-align: middle; margin-right: 5px; }
+.rc-swatch-actual { width: 9px; height: 9px; border-radius: 50%; background: #68b6ff; }
+.rc-swatch-expected { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #d7d7dc; background: #111215; box-sizing: border-box; }
+.rc-swatch-proj { width: 8px; height: 8px; background: #ffba65; transform: rotate(45deg); }
+.rc-swatch-line { display: inline-block; width: 14px; height: 3px; border-radius: 99px; vertical-align: middle; margin-right: 5px; }
+.rc-line-pos { background: #60e5b2; }
+.rc-line-neg { background: #ff8078; }
+.rc-svg { max-width: 680px; }
+.rc-note { margin: 0; font-size: .8rem; }
 
 /* CSP-safe layout helpers */
 .ta-c { text-align: center; }

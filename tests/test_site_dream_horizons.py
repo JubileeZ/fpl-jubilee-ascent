@@ -136,3 +136,41 @@ def test_site_snapshot_counts_defensive_contributions_by_completed_appearance(tm
     assert goalkeeper["defcon_per_app"] is None
     assert (zero["defcon_per_app"], zero["defcon_hits"], zero["defcon_hit_rate"]) == (0.0, 0, 0.0)
     assert missing["defcon_per_app"] is None
+
+
+def test_site_snapshot_drops_live_gameweek_before_target_gw() -> None:
+    meta = dict.fromkeys(META_FIELDS)
+    meta.update(
+        target_gw=15,
+        unfinished_gameweeks=list(range(14, 39)),
+        planning_gw_ids=list(range(15, 25)),
+        max_horizon=19,
+        default_model="champion",
+    )
+    dataset = {
+        "meta": meta,
+        "players": [{
+            "id": 1,
+            "projections": {f"gw{gw}": {"total_xp": 5.0, "xmins": 90.0} for gw in range(14, 26)},
+        }],
+    }
+    snapshot = projection_snapshot(dataset)
+    active = snapshot["meta"]
+    assert active["unfinished_gameweeks"] == list(range(15, 25))
+    assert active["planning_gw_ids"] == list(range(15, 25))
+    assert active["dream_team_horizons"][0] == [15, 24]
+    assert "14" not in snapshot["players"][0]["weeks"]
+    assert "15" in snapshot["players"][0]["weeks"]
+    assert "24" in snapshot["players"][0]["weeks"]
+
+
+def test_site_snapshot_falls_back_when_all_unfinished_precede_target_gw() -> None:
+    meta = dict.fromkeys(META_FIELDS)
+    meta.update(target_gw=39, unfinished_gameweeks=[38], planning_gw_ids=[38], max_horizon=19, default_model="champion")
+    dataset = {
+        "meta": meta,
+        "players": [{"id": 1, "projections": {"gw38": {"total_xp": 4.0, "xmins": 90.0}}}],
+    }
+    snapshot = projection_snapshot(dataset)
+    assert snapshot["meta"]["unfinished_gameweeks"] == [38]
+    assert snapshot["meta"]["dream_team_horizons"] == [[38, 38]]
