@@ -273,14 +273,20 @@ body.scatter-expanded { overflow: hidden; }
 .rc-delta-neg { background: rgba(255, 128, 120, 0.14); color: #ff8078; }
 .rc-delta-flat { background: #29292d; color: #a0a0a8; }
 .rc-legend { margin: 0; gap: 14px; font-size: .78rem; color: #a0a0a8; }
-.rc-swatch { display: inline-block; vertical-align: middle; margin-right: 5px; }
-.rc-swatch-actual { width: 9px; height: 9px; border-radius: 50%; background: #68b6ff; }
-.rc-swatch-expected { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #d7d7dc; background: #111215; box-sizing: border-box; }
-.rc-swatch-proj { width: 8px; height: 8px; background: #ffba65; transform: rotate(45deg); }
-.rc-swatch-line { display: inline-block; width: 14px; height: 3px; border-radius: 99px; vertical-align: middle; margin-right: 5px; }
-.rc-line-pos { background: #60e5b2; }
-.rc-line-neg { background: #ff8078; }
-.rc-svg { max-width: 680px; }
+.rc-swatch-bar { display: inline-block; width: 12px; height: 6px; border-radius: 99px; vertical-align: middle; margin-right: 6px; }
+.rc-bar-actual { background: #68b6ff; }
+.rc-bar-opta { background: #8b8d98; }
+.rc-bar-proj { background: #ffba65; }
+.rc-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.rc-grid-2 { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+.rc-card { background: #141518; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; display: grid; gap: 8px; }
+.rc-card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.rc-card-title { font-size: .82rem; font-weight: 650; color: #f5f5f7; }
+.rc-bars { display: grid; gap: 5px; }
+.rc-bar-row { display: grid; grid-template-columns: 44px 1fr 38px; align-items: center; gap: 8px; font-size: .76rem; }
+.rc-bar-lbl { color: #a0a0a8; }
+.rc-bar-svg { display: block; width: 100%; height: 8px; }
+.rc-bar-val { text-align: right; color: #d7d7dc; font-variant-numeric: tabular-nums; font-weight: 550; }
 .rc-note { margin: 0; font-size: .8rem; }
 
 /* CSP-safe layout helpers */

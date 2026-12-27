@@ -487,11 +487,29 @@ export function gwProjectionBarsSvg(gwRows) {
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gameweek expected points bars">${bars}</svg>`;
 }
 
-function niceAxisMax(val, floorVal) {
-  const raw = Math.max(floorVal, (Number.isFinite(val) ? val : 0) * 1.15);
-  if (raw <= 1) return Math.ceil(raw * 4) / 4;
-  if (raw <= 2.5) return Math.ceil(raw * 2) / 2;
-  return Math.ceil(raw);
+function expectedPoissonFloor3(lambda) {
+  if (lambda <= 0) return 0;
+  let term = Math.exp(-lambda);
+  let sum = 0;
+  const limit = Math.max(30, Math.ceil(lambda + 6 * Math.sqrt(lambda) + 12));
+  for (let k = 0; k <= limit; k++) {
+    if (k >= 3) sum += Math.floor(k / 3) * term;
+    term *= lambda / (k + 1);
+  }
+  return sum;
+}
+
+export function projectedSavesFromPts(savePtsPer90) {
+  if (!Number.isFinite(savePtsPer90) || savePtsPer90 <= 0) return savePtsPer90 === 0 ? 0 : null;
+  let lo = 0;
+  let hi = Math.max(6, savePtsPer90 * 3 + 6);
+  while (expectedPoissonFloor3(hi) < savePtsPer90 && hi < 60) hi *= 2;
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    if (expectedPoissonFloor3(mid) < savePtsPer90) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
 }
 
 function fmtDeltaPill(actual, expected, unitLabel) {
@@ -505,59 +523,48 @@ function fmtDeltaPill(actual, expected, unitLabel) {
   return `<span class="rc-pill"><b>${esc(unitLabel)}:</b> <span class="rc-pill-num">${actual}</span> vs ${expected.toFixed(2)} <span class="rc-delta ${cls}">${sign}${delta.toFixed(2)}</span></span>`;
 }
 
-function buildDumbbellRowSvg({ row, y, xOf, padLeft, plotW, readoutX, showObserved }) {
-  const vals = [row.actual, row.expected, row.projected].filter(Number.isFinite);
-  const lineY = y;
-  const hasActual = showObserved && Number.isFinite(row.actual);
-  const hasExp = showObserved && Number.isFinite(row.expected);
-  const hasProj = Number.isFinite(row.projected);
-
-  let connector = "";
-  if (hasActual && hasExp) {
-    const x1 = xOf(row.expected);
-    const x2 = xOf(row.actual);
-    const stroke = row.actual >= row.expected ? "#60e5b2" : "#ff8078";
-    connector = `<line x1="${x1.toFixed(1)}" y1="${lineY}" x2="${x2.toFixed(1)}" y2="${lineY}" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>`;
-  } else if (hasActual && hasProj) {
-    const x1 = xOf(row.actual);
-    const x2 = xOf(row.projected);
-    connector = `<line x1="${x1.toFixed(1)}" y1="${lineY}" x2="${x2.toFixed(1)}" y2="${lineY}" stroke="#6c6d75" stroke-width="1.8" stroke-dasharray="3 3"/>`;
+function fmtMetricBadge(actual, expected, projected, expectedLabel) {
+  if (expectedLabel && Number.isFinite(actual) && Number.isFinite(expected)) {
+    const d = actual - expected;
+    const cls = Math.abs(d) < 0.02 ? "rc-delta-flat" : (d > 0 ? "rc-delta-pos" : "rc-delta-neg");
+    return `<span class="rc-delta ${cls}">${d > 0 ? "+" : ""}${d.toFixed(2)} vs ${esc(expectedLabel)}</span>`;
   }
+  if (Number.isFinite(actual) && Number.isFinite(projected)) {
+    const d = projected - actual;
+    const cls = Math.abs(d) < 0.02 ? "rc-delta-flat" : (d > 0 ? "rc-delta-pos" : "rc-delta-neg");
+    return `<span class="rc-delta ${cls}">${d > 0 ? "+" : ""}${d.toFixed(2)} proj</span>`;
+  }
+  return "";
+}
 
-  // Nudge diamond slightly if horizontally close to another plotted marker so all shapes remain legible.
-  const projX = hasProj ? xOf(row.projected) : null;
-  const nearOther = hasProj && (
-    (hasActual && Math.abs(projX - xOf(row.actual)) < 7) ||
-    (hasExp && Math.abs(projX - xOf(row.expected)) < 7)
-  );
-  const projY = nearOther ? lineY - 7 : lineY;
+function renderRcBarRow(label, value, max, color, digits = 2) {
+  const W = 140;
+  const H = 8;
+  const ok = Number.isFinite(value);
+  const w = ok && max > 0 ? Math.max(value > 0 ? 3 : 0, Math.min(W, (Math.max(0, value) / max) * W)) : 0;
+  const fill = ok && w > 0 ? `<rect x="0" y="0" width="${w.toFixed(1)}" height="${H}" rx="4" fill="${color}"/>` : "";
+  return `<div class="rc-bar-row">
+    <span class="rc-bar-lbl">${esc(label)}</span>
+    <svg class="rc-bar-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <rect x="0" y="0" width="${W}" height="${H}" rx="4" fill="#1e1f24"/>
+      ${fill}
+    </svg>
+    <span class="rc-bar-val">${ok ? value.toFixed(digits) : "—"}</span>
+  </div>`;
+}
 
-  const markers = [
-    hasExp ? `<circle cx="${xOf(row.expected).toFixed(1)}" cy="${lineY}" r="5.5" fill="#111215" stroke="#d7d7dc" stroke-width="2"/>` : "",
-    hasActual ? `<circle cx="${xOf(row.actual).toFixed(1)}" cy="${lineY}" r="4.5" fill="#68b6ff" stroke="#111215" stroke-width="1.4"/>` : "",
-    hasProj ? `<polygon points="${projX.toFixed(1)},${(projY - 5).toFixed(1)} ${(projX + 5).toFixed(1)},${projY.toFixed(1)} ${projX.toFixed(1)},${(projY + 5).toFixed(1)} ${(projX - 5).toFixed(1)},${projY.toFixed(1)}" fill="#ffba65" stroke="#111215" stroke-width="1.4"/>` : "",
-  ].join("");
-
-  const readoutParts = [
-    hasActual ? row.actual.toFixed(2) : "—",
-    ...(row.supportsExpected ? [hasExp ? row.expected.toFixed(2) : "—"] : (row.alignThreeSlots ? ["—"] : [])),
-    hasProj ? row.projected.toFixed(2) : "—",
-  ];
-  const tipParts = [
-    `${row.label}:`,
-    hasActual ? `${row.actualLabel ?? "Actual"} ${row.actual.toFixed(2)}` : null,
-    row.supportsExpected && hasExp ? `Opta ${row.expected.toFixed(2)}` : null,
-    hasProj ? `${row.projLabel ?? "Projected"} ${row.projected.toFixed(2)}` : null,
-  ].filter(Boolean).join(" · ");
-
-  return `<g>
-    <title>${esc(vals.length ? tipParts : `${row.label}: no data`)}</title>
-    <text x="12" y="${lineY + 4}" fill="#d7d7dc" font-size="11.5" font-weight="600">${esc(row.label)}</text>
-    <line x1="${padLeft}" y1="${lineY}" x2="${padLeft + plotW}" y2="${lineY}" stroke="#26272c" stroke-width="1.5"/>
-    ${connector}
-    ${markers}
-    <text x="${readoutX}" y="${lineY + 4}" text-anchor="end" fill="#a0a0a8" font-size="11">${esc(readoutParts.join(" · "))}</text>
-  </g>`;
+function renderRcCard({ title, bars, badge, digits = 2 }) {
+  const finite = bars.map((b) => b.value).filter(Number.isFinite);
+  const max = finite.length ? Math.max(0.05, ...finite) * 1.08 : 1;
+  return `<div class="rc-card">
+    <div class="rc-card-head">
+      <span class="rc-card-title">${esc(title)}</span>
+      ${badge}
+    </div>
+    <div class="rc-bars">
+      ${bars.map((b) => renderRcBarRow(b.label, b.value, max, b.color, digits)).join("")}
+    </div>
+  </div>`;
 }
 
 export function realityCheckTriadHtml({
@@ -568,6 +575,8 @@ export function realityCheckTriadHtml({
   actualXg = null,
   actualAssists = null,
   actualXa = null,
+  actualCs = null,
+  actualSaves = null,
   g90 = null,
   xg90 = null,
   projG90 = null,
@@ -576,13 +585,19 @@ export function realityCheckTriadHtml({
   projA90 = null,
   cs90 = null,
   projCs90 = null,
+  defconPts90 = null,
+  projDefconPts90 = null,
+  saves90 = null,
+  projSaves90 = null,
+  bonus90 = null,
+  projBonus90 = null,
   pts90 = null,
   projXp90 = null,
 } = {}) {
   const actMinsKnown = Number.isFinite(actMins);
   const hasActMins = actMinsKnown && actMins > 0;
   const smallSample = hasActMins && actMins < 450;
-  const hasSeasonPts = hasActMins && Number.isFinite(seasonMins) && seasonMins > 0 && Number.isFinite(pts90);
+  const hasSeason = hasActMins && Number.isFinite(seasonMins) && seasonMins > 0;
 
   const sampleBadge = !actMinsKnown
     ? `<span class="rc-pill rc-pill-muted"><b>Sample:</b> —</span>`
@@ -590,85 +605,66 @@ export function realityCheckTriadHtml({
       ? `<span class="rc-pill rc-pill-muted"><b>Sample:</b> 0 mins <span class="rc-delta rc-delta-flat">No actual mins</span></span>`
       : `<span class="rc-pill"><b>Sample:</b> ${Math.round(actMins).toLocaleString()} mins${smallSample ? ` <span class="verdict-badge verdict-warn">Small sample</span>` : ""}</span>`;
 
-  const pillsHtml = `<div class="rc-pills">
-    ${fmtDeltaPill(actualGoals, actualXg, "Goals")}
-    ${fmtDeltaPill(actualAssists, actualXa, "Assists")}
-    ${sampleBadge}
-  </div>`;
+  const pillsHtml = pos === "G"
+    ? `<div class="rc-pills">
+        <span class="rc-pill"><b>Clean Sheets:</b> <span class="rc-pill-num">${fmt(actualCs, 0)}</span></span>
+        <span class="rc-pill"><b>Saves:</b> <span class="rc-pill-num">${fmt(actualSaves, 0)}</span></span>
+        ${sampleBadge}
+      </div>`
+    : `<div class="rc-pills">
+        ${fmtDeltaPill(actualGoals, actualXg, "Goals")}
+        ${fmtDeltaPill(actualAssists, actualXa, "Assists")}
+        ${sampleBadge}
+      </div>`;
 
   const legendHtml = `<div class="legend-row rc-legend" aria-hidden="true">
-    <span class="legend-item"><span class="rc-swatch rc-swatch-actual"></span>Actual / 90</span>
-    <span class="legend-item"><span class="rc-swatch rc-swatch-expected"></span>Opta Expected / 90</span>
-    <span class="legend-item"><span class="rc-swatch rc-swatch-proj"></span>Projected / 90</span>
-    <span class="legend-item"><span class="rc-swatch-line rc-line-pos"></span>Above</span>
-    <span class="legend-item"><span class="rc-swatch-line rc-line-neg"></span>Below</span>
+    <span class="legend-item"><span class="rc-swatch-bar rc-bar-actual"></span>Actual / 90</span>
+    ${pos === "G" ? "" : `<span class="legend-item"><span class="rc-swatch-bar rc-bar-opta"></span>Opta Expected / 90</span>`}
+    <span class="legend-item"><span class="rc-swatch-bar rc-bar-proj"></span>Projected / 90</span>
   </div>`;
 
-  const attackRows = [
-    { key: "goals", label: "Goals / 90", actual: hasActMins ? g90 : null, expected: hasActMins ? xg90 : null, projected: projG90, supportsExpected: true, alignThreeSlots: true },
-    { key: "assists", label: "Assists / 90", actual: hasActMins ? a90 : null, expected: hasActMins ? xa90 : null, projected: projA90, supportsExpected: true, alignThreeSlots: true },
-  ];
-  const csRow = { key: "cs", label: "Clean Sheets / 90", actual: hasActMins ? cs90 : null, expected: null, projected: projCs90, supportsExpected: false, alignThreeSlots: true };
-  const isLowAttackDef = pos === "D" && [g90, xg90, projG90, a90, xa90, projA90].every((v) => !Number.isFinite(v) || v < 0.05);
-  const eventRows = (pos === "G" || isLowAttackDef) ? [csRow, ...attackRows] : [...attackRows, csRow];
+  const mkTwo = (title, actual, projected, actualLabel = "Act") => ({
+    title,
+    badge: fmtMetricBadge(actual, null, projected, null),
+    bars: [
+      { label: actualLabel, value: actual, color: "#68b6ff" },
+      { label: "Proj", value: projected, color: "#ffba65" },
+    ],
+  });
+  const mkThree = (title, actual, expected, projected, expLabel) => ({
+    title,
+    badge: fmtMetricBadge(actual, expected, projected, expLabel),
+    bars: [
+      { label: "Act", value: actual, color: "#68b6ff" },
+      { label: "Opta", value: expected, color: "#8b8d98" },
+      { label: "Proj", value: projected, color: "#ffba65" },
+    ],
+  });
 
-  const eventVals = eventRows.flatMap((r) => [r.actual, r.expected, r.projected]).filter(Number.isFinite);
-  const eventMax = niceAxisMax(eventVals.length ? Math.max(...eventVals) : 0, 0.5);
+  const ptsCard = mkTwo("FPL Pts / 90", hasSeason ? pts90 : null, projXp90, "Season");
+  const goalsCard = mkThree("Goals / 90", hasActMins ? g90 : null, hasActMins ? xg90 : null, projG90, "xG");
+  const assistsCard = mkThree("Assists / 90", hasActMins ? a90 : null, hasActMins ? xa90 : null, projA90, "xA");
+  const csCard = mkTwo("Clean Sheets / 90", hasActMins ? cs90 : null, projCs90);
+  const defconCard = mkTwo("DefCon Pts / 90", hasActMins ? defconPts90 : null, projDefconPts90);
+  const savesCard = mkTwo("Saves / 90", hasActMins ? saves90 : null, projSaves90);
+  const bonusCard = mkTwo("Bonus / 90", hasSeason ? bonus90 : null, projBonus90, "Season");
 
-  const ptsRow = {
-    key: "pts",
-    label: "FPL Pts / 90",
-    actualLabel: "Season Pts / 90",
-    projLabel: "Projected xP / 90",
-    actual: hasSeasonPts ? pts90 : null,
-    expected: null,
-    projected: projXp90,
-    supportsExpected: false,
-    alignThreeSlots: false,
-  };
-  const ptsVals = [ptsRow.actual, ptsRow.projected].filter(Number.isFinite);
-  const ptsMax = niceAxisMax(ptsVals.length ? Math.max(...ptsVals) : 0, 4.0);
+  const cardSpecs = pos === "G"
+    ? [ptsCard, csCard, savesCard, bonusCard]
+    : pos === "D"
+      ? [ptsCard, csCard, defconCard, goalsCard, assistsCard, bonusCard]
+      : pos === "F"
+        ? [ptsCard, goalsCard, assistsCard, defconCard, bonusCard]
+        : [ptsCard, goalsCard, assistsCard, csCard, defconCard, bonusCard];
 
-  const W = 640;
-  const padLeft = 128;
-  const padRight = 136;
-  const plotW = W - padLeft - padRight;
-  const readoutX = W - 12;
-  const xEvent = (v) => padLeft + (Math.max(0, v) / eventMax) * plotW;
-  const xPts = (v) => padLeft + (Math.max(0, v) / ptsMax) * plotW;
-
-  const eventY = [34, 64, 94];
-  const eventTicks = [0, eventMax / 2, eventMax].map((t) => {
-    const x = xEvent(t).toFixed(1);
-    return `<line x1="${x}" y1="18" x2="${x}" y2="108" stroke="#1e1f24" stroke-width="1"/>
-      <text x="${x}" y="121" text-anchor="middle" fill="#6c6d75" font-size="9.5">${t.toFixed(2)}</text>`;
-  }).join("");
-
-  const ptsLineY = 160;
-  const ptsTicks = [0, ptsMax / 2, ptsMax].map((t) => {
-    const x = xPts(t).toFixed(1);
-    return `<line x1="${x}" y1="146" x2="${x}" y2="172" stroke="#1e1f24" stroke-width="1"/>
-      <text x="${x}" y="184" text-anchor="middle" fill="#6c6d75" font-size="9.5">${t.toFixed(1)}</text>`;
-  }).join("");
-
-  const H = 192;
-  const svg = `<svg class="chart-svg rc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Reality Check per-90 triad comparing actual, Opta expected, and projected rates">
-    <text x="${padLeft}" y="12" fill="#8b8c94" font-size="9.5">EVENTS / 90</text>
-    <text x="${readoutX}" y="12" text-anchor="end" fill="#6c6d75" font-size="9">ACT · OPTA · PROJ</text>
-    ${eventTicks}
-    ${eventRows.map((row, idx) => buildDumbbellRowSvg({ row, y: eventY[idx], xOf: xEvent, padLeft, plotW, readoutX, showObserved: hasActMins })).join("")}
-    <line x1="12" y1="129" x2="${W - 12}" y2="129" stroke="#29292d" stroke-width="1"/>
-    <text x="${padLeft}" y="142" fill="#8b8c94" font-size="9.5">FPL PTS / 90</text>
-    <text x="${readoutX}" y="142" text-anchor="end" fill="#6c6d75" font-size="9">SEASON · PROJ</text>
-    ${ptsTicks}
-    ${buildDumbbellRowSvg({ row: ptsRow, y: ptsLineY, xOf: xPts, padLeft, plotW, readoutX, showObserved: hasSeasonPts })}
-  </svg>`;
+  const gridCls = pos === "G" ? "rc-card-grid rc-grid-2" : "rc-card-grid";
+  const gridHtml = `<div class="${gridCls}">${cardSpecs.map(renderRcCard).join("")}</div>`;
 
   const emptyNote = actMinsKnown && !hasActMins
     ? `<p class="muted rc-note">No completed club minutes yet — showing forward projection only.</p>`
     : "";
 
-  return `<div class="rc-triad">${pillsHtml}${legendHtml}${svg}${emptyNote}</div>`;
+  return `<div class="rc-triad">${pillsHtml}${legendHtml}${gridHtml}${emptyNote}</div>`;
 }
 
 export function clubXgHistoryChartSvg(fixtures) {
