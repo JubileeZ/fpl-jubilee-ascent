@@ -126,8 +126,8 @@ def test_execute_dream_team_returns_week1_ids_and_skips_dashboard_json(tmp_path:
     processed_dir = tmp_path / "processed"
     _write_squad(processed_dir)
     ids = list(range(1, 16))
-    json_path = tmp_path / "dashboard" / "dashboard_data.json"
-    json_path.parent.mkdir()
+    json_path = tmp_path / "data" / "dashboard_data.json"
+    json_path.parent.mkdir(parents=True, exist_ok=True)
     with patch("commands.dream_team.pad_solver_csv_horizon"), patch(
         "commands.dream_team.prep_data", return_value={}
     ), patch(

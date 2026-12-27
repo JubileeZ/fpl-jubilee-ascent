@@ -157,8 +157,7 @@ def test_native_undominated_pruning_interior_ramp_parity(
 def test_native_and_live_solver_interior_ramp_objective_parity(tmp_path: Path) -> None:
     """Native replay MILP and live solver MILP match on interior xMins ramp penalties and soft cover."""
     from commands.solve import build_my_data_from_parent_state
-    from dashboard.planner import Planner
-    from dashboard.planner_service import PlannerPaths, solver_options
+    from solver_fixtures import make_live_solver_options
     from solver.scenarios import ARM_STRATEGIC, apply_scenario_arm
     from solver.solver import prep_data, solve_multi_period_fpl
 
@@ -199,15 +198,12 @@ def test_native_and_live_solver_interior_ramp_objective_parity(tmp_path: Path) -
         ],
         "meta": {"owned_squad_ids": list(range(1, 16)), "itb": 0.0, "free_transfers": 1, "transfer_plan_start": 2},
     }
-    planner = Planner(dataset)
-    planner.change_horizon(2, 2)
     processed = tmp_path / "processed"
     processed.mkdir()
     pd.DataFrame(
         [{"id": p["id"], "position_id": p["pos_id"], "now_cost": int(round(p["price"] * 10))} for p in dataset["players"]]
     ).to_parquet(processed / "players.parquet")
-    paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
-    live_opts = solver_options(planner, paths)
+    live_opts = make_live_solver_options(dataset, start_gw=2, end_gw=2)
     proj_csv = tmp_path / "live_proj.csv"
     pd.DataFrame(
         [

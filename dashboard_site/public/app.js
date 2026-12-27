@@ -1,5 +1,6 @@
 import {
-  bulletBarHtml,
+  projectedSavesFromPts,
+  realityCheckTriadHtml,
   chipAdoptionChartSvg,
   clubXgHistoryChartSvg,
   componentStackHtml,
@@ -1162,12 +1163,35 @@ async function clubFixture(root) {
         ? `<span class="club-base">${number(r.baseline_xg, 2)} / ${number(r.baseline_xga, 2)} xG</span>`
         : "";
       const fdrTierAvg = fdrTier(s.avg_fdr);
+      const activeSummaryCol = {
+        overall: {
+          sortKey: "net_xgd",
+          label: "Net xGD",
+          perMatch: (s) => (s.total_net_xgd != null && s.matches_in_horizon > 0 ? s.total_net_xgd / s.matches_in_horizon : null),
+          format: (s) => signed(s.total_net_xgd, 2),
+        },
+        attack: {
+          sortKey: "exp_xg",
+          label: "Exp xG",
+          perMatch: (s) => (s.total_exp_xg != null && s.matches_in_horizon > 0 ? s.total_exp_xg / s.matches_in_horizon : null),
+          format: (s) => number(s.total_exp_xg, 2),
+        },
+        defence: {
+          sortKey: "exp_xga",
+          label: "Exp xGA",
+          perMatch: (s) => s.avg_exp_xga,
+          format: (s) => number(s.avg_exp_xga, 2),
+        },
+      }[mode] ?? {
+        sortKey: "net_xgd",
+        label: "Net xGD",
+        perMatch: (s) => (s.total_net_xgd != null && s.matches_in_horizon > 0 ? s.total_net_xgd / s.matches_in_horizon : null),
+        format: (s) => signed(s.total_net_xgd, 2),
+      };
+      const fdrCell = `<td class="ta-c"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`;
       const summaryCells = hasXg
-        ? `<td class="ta-c"><span class="fdr-pill ${matchupTier(s.total_net_xgd != null && s.matches_in_horizon > 0 ? s.total_net_xgd / s.matches_in_horizon : null, "overall").cls}">${signed(s.total_net_xgd, 2)}</span></td>
-          <td class="ta-c"><span class="fdr-pill ${matchupTier(s.total_exp_xg != null && s.matches_in_horizon > 0 ? s.total_exp_xg / s.matches_in_horizon : null, "attack").cls}">${number(s.total_exp_xg, 2)}</span></td>
-          <td class="ta-c"><span class="fdr-pill ${matchupTier(s.avg_exp_xga, "defence").cls}">${number(s.avg_exp_xga, 2)}</span></td>
-          <td class="ta-c"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`
-        : `<td class="ta-c"><span class="fdr-pill ${fdrTierAvg.cls}">${number(s.avg_fdr, 2)}</span></td>`;
+        ? `<td class="ta-c"><span class="fdr-pill ${matchupTier(activeSummaryCol.perMatch(s), mode).cls}">${activeSummaryCol.format(s)}</span></td>${fdrCell}`
+        : fdrCell;
 
       const cells = weeks.map((gw) => {
         const g = r.weeks?.[String(gw)];
@@ -1206,8 +1230,14 @@ async function clubFixture(root) {
       </tr>`;
     }).join("");
 
+    const summaryColDefs = {
+      overall: ["net_xgd", "Net xGD"],
+      attack: ["exp_xg", "Exp xG"],
+      defence: ["exp_xga", "Exp xGA"],
+    };
+    const [activeSortKey, activeLabel] = summaryColDefs[mode] ?? summaryColDefs.overall;
     const summaryHeaders = hasXg
-      ? `${thBtn("net_xgd", "Net xGD")}${thBtn("exp_xg", "Exp xG")}${thBtn("exp_xga", "Exp xGA")}${thBtn("avg_fdr", "Avg FDR")}`
+      ? `${thBtn(activeSortKey, activeLabel)}${thBtn("avg_fdr", "Avg FDR")}`
       : thBtn("avg_fdr", "Avg FDR");
 
     wrap.innerHTML = `<div class="table-wrap matrix-wrap fdr-matrix" tabindex="0"><table>
@@ -1831,10 +1861,33 @@ async function explorer(root) {
         </div>
         <div class="detail-section">
           <h3>Reality Check</h3><p class="muted">${scope}. Forward projection rates use the selected Planning Horizon.</p>
-          <div class="bullet-grid">
-            ${bulletBarHtml(p.actual_goals, p.actual_xg, "Goals vs xG")}
-            ${bulletBarHtml(p.actual_assists, p.actual_xa, "Assists vs xA")}
-          </div>
+          ${realityCheckTriadHtml({
+            pos: p.pos,
+            actMins,
+            seasonMins,
+            actualGoals: p.actual_goals,
+            actualXg: p.actual_xg,
+            actualAssists: p.actual_assists,
+            actualXa: p.actual_xa,
+            actualCs: p.actual_clean_sheets,
+            actualSaves: p.actual_saves,
+            g90: p.goals_per_90 ?? act90(p.actual_goals),
+            xg90: p.xg_per_90 ?? act90(p.actual_xg),
+            projG90: projectedEvents(t.xpGoals, "goals"),
+            a90: p.assists_per_90 ?? act90(p.actual_assists),
+            xa90: p.xa_per_90 ?? act90(p.actual_xa),
+            projA90: projectedEvents(t.xpAssists, "assists"),
+            cs90: act90(p.actual_clean_sheets),
+            projCs90: projectedEvents(t.xpCs, "clean_sheets"),
+            defconPts90: Number.isFinite(p.defcon_hits) ? act90(p.defcon_hits * 2) : null,
+            projDefconPts90: proj90(t.xpDefcon),
+            saves90: p.saves_per_90 ?? act90(p.actual_saves),
+            projSaves90: Number.isFinite(t.xpSaves) ? projectedSavesFromPts(proj90(t.xpSaves)) : null,
+            bonus90: seasonMins > 0 && Number.isFinite(p.bonus) ? (90 * p.bonus) / seasonMins : null,
+            projBonus90: proj90(t.xpBonus),
+            pts90: seasonMins > 0 ? p.pts_per_90 : null,
+            projXp90: t.rate,
+          })}
           ${table(["Per 90", "Actual events", "Opta expected events", "Projected events", "Projected FPL points"], [
             ["Goals", number(p.goals_per_90 ?? act90(p.actual_goals), 2), number(p.xg_per_90 ?? act90(p.actual_xg), 2),
               number(projectedEvents(t.xpGoals, "goals"), 2), number(proj90(t.xpGoals), 2)],

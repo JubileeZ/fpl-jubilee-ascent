@@ -19,7 +19,7 @@ Update and republish `https://fpl-jubilee-ascent.jubileez.chatgpt.site` (public)
 4. **Export bundled seed snapshot:** Run from repo root (omitting `--projection-only` so `methodology.json`, `research.json`, and `research/` refresh; live R2 snapshot keeps precedence):
    ```bash
    uv run python -m commands.export_dashboard
-   uv run python -m dashboard_site.export_snapshot dashboard/dashboard_data.json <site-checkout>/snapshot
+   uv run python -m dashboard_site.export_snapshot data/dashboard_data.json <site-checkout>/snapshot
    ```
    - Done when `<site-checkout>/snapshot/` contains `projections.json`, `methodology.json`, `research.json`, and `research/`.
 5. **Build and publish:** From `<site-checkout>`, run `node build.mjs`. Before packaging, run `node --test tests/test_fpl_site_worker.mjs` from the FPL repo and verify `dist/server/index.js` exists in the Site checkout. Package and publish as **public**.

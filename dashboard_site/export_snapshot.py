@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from dashboard.content import PROJECT_ROOT, get_model_methodology, get_research_topics
+from dashboard_site.content import PROJECT_ROOT, get_model_methodology, get_research_topics
 from dashboard_site.actual_dream_team import actual_dream_team
 from features.expected_role_prior import LIVE_SEASON
 from projections.club_matchups import summarize_club_horizon
@@ -48,7 +48,15 @@ def dream_team_horizons(weeks: list[int]) -> list[list[int]]:
 
 def projection_snapshot(dataset: dict[str, Any]) -> dict[str, Any]:
     meta = {key: dataset["meta"].get(key) for key in META_FIELDS}
-    meta["unfinished_gameweeks"] = meta["unfinished_gameweeks"][:SITE_GAMEWEEK_LIMIT]
+    raw_unfinished = list(meta["unfinished_gameweeks"] or [])
+    target_gw = meta.get("target_gw")
+    if raw_unfinished and target_gw is not None:
+        open_gws = [gw for gw in raw_unfinished if gw >= int(target_gw)]
+        if not open_gws:
+            open_gws = raw_unfinished
+    else:
+        open_gws = raw_unfinished
+    meta["unfinished_gameweeks"] = open_gws[:SITE_GAMEWEEK_LIMIT]
     meta["planning_gw_ids"] = [gw for gw in meta["planning_gw_ids"] if gw in meta["unfinished_gameweeks"]]
     meta["max_horizon"] = min(meta["max_horizon"], SITE_GAMEWEEK_LIMIT)
     meta["dream_team_horizons"] = dream_team_horizons(meta["unfinished_gameweeks"])
