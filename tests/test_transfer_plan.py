@@ -6,7 +6,6 @@ from unittest.mock import patch
 import pandas as pd
 import pytest
 
-from commands.export_dashboard import load_transfer_plan, load_transfer_plan_document
 from commands.solve import execute_transfer_plan, transfer_plan_options_for_dashboard
 from projections.exporter import pad_solver_csv_horizon, solver_csv_covers_horizon, write_solver_projection_csvs
 from solver.transfer_plan import serialize_transfer_plan, solver_objective_stop_note
@@ -404,30 +403,6 @@ def test_write_solver_projection_csvs_includes_planning_horizon_weeks(tmp_path: 
     cols = set(pd.read_csv(csv_path, nrows=0).columns)
     assert "6_Pts" in cols
     assert "6_xMins" in cols
-
-
-def test_load_transfer_plan_document_rejects_truncated_and_legacy(tmp_path: Path) -> None:
-    truncated = tmp_path / "truncated.json"
-    truncated.write_text(
-        '{\n  "summary": "Mock recommended transfers and lineups",\n  "statistics": {},\n  "picks":  \n',
-        encoding="utf-8",
-    )
-    assert load_transfer_plan_document(truncated) is None
-    squad_ids, model_name, plan = load_transfer_plan(truncated)
-    assert squad_ids == []
-    assert model_name is None
-    assert plan is None
-
-    legacy = tmp_path / "legacy.json"
-    legacy.write_text(
-        json.dumps({"picks": [{"element": 10}], "model_name": "linear_baseline"}),
-        encoding="utf-8",
-    )
-    assert load_transfer_plan_document(legacy) is None
-    squad_ids, model_name, plan = load_transfer_plan(legacy)
-    assert squad_ids == [10]
-    assert model_name == "linear_baseline"
-    assert plan is None
 
 
 def test_execute_transfer_plan_scenarios_routes_provisional_active_and_reads_model_p_appear(

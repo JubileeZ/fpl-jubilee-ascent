@@ -138,12 +138,6 @@ def unfinished_gameweeks(processed_dir: Path) -> list[int]:
     return [gw for gw in range(1, SEASON_END_GW + 1) if gw not in finished]
 
 
-def resolve_horizon_start(processed_dir: Path) -> int:
-    """Earliest unfinished Gameweek. Live deadline-passed week is allowed."""
-    gws = unfinished_gameweeks(processed_dir)
-    return gws[0] if gws else 1
-
-
 def _groupby_predictions(df_pred: pd.DataFrame) -> pd.DataFrame:
     keys = ["player_id", "gameweek_id"]
     fields = ["projected_points", "projected_minutes", *(key for key in COMPONENT_KEYS if key in df_pred)]
@@ -227,41 +221,6 @@ def _score_from_pred_row(row: pd.Series) -> GameweekScore:
         xp_saves=_safe_float(row.get("xp_saves")),
         xp_bonus=_safe_float(row.get("xp_bonus")),
     )
-
-
-def load_transfer_plan_document(solution_path: Optional[Path]) -> Optional[Dict[str, Any]]:
-    """Return a Transfer Plan dict, or None if missing, invalid JSON, or legacy solver dump."""
-    if not solution_path or not solution_path.exists():
-        return None
-    try:
-        sol = json.loads(solution_path.read_text(encoding="utf-8"))
-    except Exception as e:
-        logger.warning(f"Could not load solver solution from {solution_path}: {e}")
-        return None
-    if isinstance(sol, dict) and "weeks" in sol and "meta" in sol:
-        return sol
-    return None
-
-
-def load_transfer_plan(
-    solution_path: Optional[Path],
-) -> tuple[List[int], Optional[str], Optional[Dict[str, Any]]]:
-    if not solution_path or not solution_path.exists():
-        return [], None, None
-    try:
-        sol = json.loads(solution_path.read_text(encoding="utf-8"))
-    except Exception as e:
-        logger.warning(f"Could not load solver solution from {solution_path}: {e}")
-        return [], None, None
-    if isinstance(sol, dict) and "weeks" in sol and "meta" in sol:
-        weeks = sol.get("weeks") or []
-        first = weeks[0] if weeks else {}
-        squad_ids = [int(i) for i in first.get("squad_ids") or []]
-        return squad_ids, sol.get("meta", {}).get("champion"), sol
-    if isinstance(sol, dict) and "picks" in sol:
-        prefilled = [p["element"] for p in sol["picks"] if isinstance(p, dict) and "element" in p]
-        return prefilled, sol.get("model_name"), None
-    return [], None, None
 
 
 def load_user_transfer_state(processed_dir: Path) -> tuple[float, int, int, int]:
@@ -427,9 +386,7 @@ def build_dashboard_dataset(
     predictions_df: pd.DataFrame | Dict[str, pd.DataFrame],
     target_gw: int,
     horizon: int,
-    solution_path: Optional[Path] = None,
     default_model_name: Optional[str] = None,
-    with_squad: bool = False,
     selection_path: Optional[Path] = None,
     *,
     preflight_override: PlannerSelectionPreflight | None = None,
@@ -453,21 +410,21 @@ def build_dashboard_dataset(
     model_names = list(model_preds_map.keys())
     primary_model_name = default_model_name if default_model_name in model_preds_map else model_names[0]
 
-    if with_squad:
-        owned_squad_ids, owned_captain_id, owned_vice_captain_id, owned_pick_meta = load_owned_picks(
-            processed_dir
-        )
-        itb, free_transfers, free_transfers_limit, transfers_made = load_user_transfer_state(processed_dir)
+    raw_unfinished = unfinished_gameweeks(processed_dir)
+    if raw_unfinished:
+        open_unfinished = [gw for gw in raw_unfinished if gw >= int(target_gw)]
+        if open_unfinished:
+            horizon_start = open_unfinished[0]
+        else:
+            open_unfinished = raw_unfinished
+            horizon_start = raw_unfinished[0]
+        horizon_end = min(horizon_start + horizon - 1, SEASON_END_GW)
+        planning_gw_ids = planning_window(horizon_start, horizon_end)
     else:
-        owned_squad_ids, owned_captain_id, owned_vice_captain_id, owned_pick_meta = [], None, None, {}
-        itb, free_transfers, free_transfers_limit, transfers_made = 0.0, 1, 1, 0
-
-    unfinished_gws = unfinished_gameweeks(processed_dir)
-    horizon_start = int(target_gw)
-    if unfinished_gws and horizon_start not in unfinished_gws:
-        horizon_start = unfinished_gws[0]
-    horizon_end = min(horizon_start + horizon - 1, SEASON_END_GW)
-    planning_gw_ids = planning_window(horizon_start, horizon_end)
+        open_unfinished = []
+        horizon_start = int(target_gw)
+        horizon_end = min(horizon_start + horizon - 1, SEASON_END_GW)
+        planning_gw_ids = []
     planning_gw_set = set(planning_gw_ids)
     finished_gws = _finished_gameweeks(processed_dir)
 
@@ -490,7 +447,7 @@ def build_dashboard_dataset(
     df_fixtures_raw = pd.read_parquet(fixtures_path) if fixtures_path.exists() else pd.DataFrame()
     df_perf_raw = pd.read_parquet(perf_path) if perf_path.exists() else pd.DataFrame()
     club_matchups = build_club_matchup_ratings(
-        clubs_df, df_fixtures_raw, df_perf_raw, unfinished_gws, df_players=players_df
+        clubs_df, df_fixtures_raw, df_perf_raw, open_unfinished, df_players=players_df
     )
     player_clubs = (
         players_df.set_index("id")["club_id"].dropna().astype(int).to_dict()
@@ -768,10 +725,10 @@ def build_dashboard_dataset(
             "actual_saves": act_saves,
             "saves_per_90": saves_per_90,
             "saves_per_app": saves_per_app,
-            "owned": pid in owned_pick_meta,
-            "lineup_index": (owned_pick_meta.get(pid) or {}).get("lineup_index"),
-            "selling_price": (owned_pick_meta.get(pid) or {}).get("selling_price"),
-            "official_captain": pid == owned_captain_id,
+            "owned": False,
+            "lineup_index": None,
+            "selling_price": None,
+            "official_captain": False,
             "models": player_models_dict,
             "projections": primary_model_data["projections"],
             "total_xp_horizon": primary_model_data["total_xp_horizon"],
@@ -780,16 +737,12 @@ def build_dashboard_dataset(
         }
         players_data.append(player_dict)
 
-    user_chips = load_user_chips(processed_dir) if with_squad else []
-    _ = solution_path
     plan_start = resolve_default_target_gw(processed_dir)
     plan_gws = planning_gameweeks(plan_start, MAX_PLANNING_HORIZON)
     gameweeks_path = processed_dir / "gameweeks.parquet"
     gameweeks = pd.read_parquet(gameweeks_path) if gameweeks_path.exists() else pd.DataFrame()
     deadline = gameweeks.loc[gameweeks["id"] == plan_start, "deadline_time"] if {"id", "deadline_time"}.issubset(gameweeks.columns) else pd.Series(dtype=object)
     input_files = [processed_dir / "players.parquet", gameweeks_path]
-    if with_squad:
-        input_files.append(processed_dir / "user_picks.parquet")
     inputs_updated_at = datetime.fromtimestamp(min(path.stat().st_mtime for path in input_files), timezone.utc).isoformat() if all(path.exists() for path in input_files) else None
 
     global_gw_benchmarks: dict[int, dict[str, Any]] = {}
@@ -830,9 +783,9 @@ def build_dashboard_dataset(
             "max_horizon": MAX_PLANNING_HORIZON,
             "gw_ids": gw_ids,
             "planning_gw_ids": planning_gw_ids,
-            "unfinished_gameweeks": unfinished_gws,
+            "unfinished_gameweeks": open_unfinished,
             "finished_gameweeks": sorted(finished_gws),
-            "available_chips": available_chips(planning_gw_ids, user_chips),
+            "available_chips": available_chips(planning_gw_ids, []),
             "models": model_names,
             "default_model": primary_model_name,
             "confirmed_champion": trust["confirmed_champion"],
@@ -842,18 +795,18 @@ def build_dashboard_dataset(
             "planner_preflight": preflight.to_dict(),
             "minutes_cascade": minutes_cascade_meta or {"mode": "off", "profile": "layer1_native"},
             "catalog_models": list_model_names(),
-            "owned_squad_ids": owned_squad_ids,
-            "owned_captain_id": owned_captain_id,
-            "owned_vice_captain_id": owned_vice_captain_id,
-            "itb": itb,
-            "free_transfers": free_transfers,
-            "free_transfers_limit": free_transfers_limit,
-            "transfers_made": transfers_made,
+            "owned_squad_ids": [],
+            "owned_captain_id": None,
+            "owned_vice_captain_id": None,
+            "itb": 0.0,
+            "free_transfers": 1,
+            "free_transfers_limit": 1,
+            "transfers_made": 0,
             "transfer_plan_start": plan_start,
             "transfer_plan_deadline": str(deadline.iloc[0]) if len(deadline) and pd.notna(deadline.iloc[0]) else None,
             "projection_generated_at": datetime.now(timezone.utc).isoformat(),
             "inputs_updated_at": inputs_updated_at,
-            "transfer_plan_available_chips": available_chips(plan_gws, user_chips),
+            "transfer_plan_available_chips": available_chips(plan_gws, []),
             "champion_trust": trust,
             "global_gameweeks": global_gw_benchmarks,
         },
@@ -891,21 +844,12 @@ def _resolve_export_preflight(
     )
 
 
-def export_dashboard_data(data: Dict[str, Any], output_path: Path) -> None:
-    cleaned = _clean_json_obj(data)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(cleaned, f, indent=2)
-    logger.info(f"Dashboard data exported successfully to {output_path}")
-
-
 def run_dashboard_export(
     model_name: str | None = None,
     horizon: int = DEFAULT_PLANNING_HORIZON,
     target_gw: int | None = None,
     model_names: list[str] | None = None,
     output_path: Path | None = None,
-    with_squad: bool = False,
     config_path: Path | None = None,
     minutes_cascade: bool = True,
     xmins_override: Path | str | None = None,
@@ -937,10 +881,8 @@ def run_dashboard_export(
     else:
         default_model = resolve_model_or_champion(requested_model)
     horizon = clamp_planning_horizon(horizon)
-    earliest_unfinished = resolve_horizon_start(processed_dir)
-    default_target = resolve_default_target_gw(processed_dir)
-    target_start = target_gw if target_gw is not None else default_target
-    feature_start = min(earliest_unfinished, target_start)
+    target_start = target_gw if target_gw is not None else resolve_default_target_gw(processed_dir)
+    feature_start = target_start
 
     remaining_horizon = SEASON_END_GW - feature_start + 1
     logger.info(
@@ -1025,7 +967,6 @@ def run_dashboard_export(
         target_start,
         horizon,
         default_model_name=default_model,
-        with_squad=with_squad,
         selection_path=config_path,
         preflight_override=preflight,
         minutes_cascade_meta=minutes_cascade_meta,
@@ -1074,13 +1015,6 @@ def main() -> None:
         help="JSON output path",
     )
     parser.add_argument(
-        "--with-squad",
-        "--with_squad",
-        action="store_true",
-        default=False,
-        help="Include personal User Squad picks in exported dataset (default: False)",
-    )
-    parser.add_argument(
         "--xmins_override",
         "--xmins-override",
         type=Path,
@@ -1102,7 +1036,6 @@ def main() -> None:
         target_gw=args.target_gw,
         model_names=args.models,
         output_path=args.output,
-        with_squad=args.with_squad,
         minutes_cascade=not args.no_minutes_cascade,
         xmins_override=args.xmins_override,
     )

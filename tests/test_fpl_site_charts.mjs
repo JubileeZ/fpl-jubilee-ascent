@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  bulletBarHtml,
+  realityCheckTriadHtml,
   chipAdoptionChartSvg,
   clubXgHistoryChartSvg,
   componentStackHtml,
@@ -156,10 +156,76 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
   assert.match(bars, /WOL/);
   assert.match(bars, /7\.2/);
 
-  const bullet = bulletBarHtml(5, 3.8, "Goals vs xG");
-  assert.match(bullet, /\+1\.20/);
-  assert.match(bullet, /<svg class="bullet-track-svg"/);
-  assert.doesNotMatch(bullet, /style="/);
+  const triad = realityCheckTriadHtml({
+    pos: "F",
+    actMins: 2140,
+    seasonMins: 2140,
+    actualGoals: 16,
+    actualXg: 13.43,
+    actualAssists: 1,
+    actualXa: 1.27,
+    g90: 0.67,
+    xg90: 0.56,
+    projG90: 0.51,
+    a90: 0.04,
+    xa90: 0.05,
+    projA90: 0.08,
+    cs90: 0.25,
+    projCs90: 0.22,
+    pts90: 6.4,
+    projXp90: 5.85,
+  });
+  assert.match(triad, /\+2\.57/);
+  assert.match(triad, /-0\.27/);
+  assert.match(triad, /<svg class="chart-svg rc-svg"/);
+  assert.doesNotMatch(triad, /preserveAspectRatio="none"/);
+  assert.doesNotMatch(triad, /style="/);
+  assert.match(triad, /Actual \/ 90/);
+  assert.match(triad, /Opta Expected \/ 90/);
+  assert.match(triad, /Projected \/ 90/);
+  assert.doesNotMatch(triad, /Small sample/);
+
+  const smallSample = realityCheckTriadHtml({
+    pos: "M", actMins: 180, seasonMins: 180,
+    actualGoals: 2, actualXg: 0.8, actualAssists: 0, actualXa: 0.2,
+    g90: 1.0, xg90: 0.4, projG90: 0.3, a90: 0, xa90: 0.1, projA90: 0.2,
+    cs90: 0.5, projCs90: 0.3, pts90: 7.0, projXp90: 4.5,
+  });
+  assert.match(smallSample, /Small sample/);
+
+  const zeroMins = realityCheckTriadHtml({
+    pos: "F", actMins: 0, seasonMins: 900,
+    actualGoals: 0, actualXg: 0, actualAssists: 0, actualXa: 0,
+    pts90: 5.1, projG90: 0.4, projA90: 0.1, projCs90: 0.2, projXp90: 4.2,
+  });
+  assert.match(zeroMins, /No completed club minutes yet/);
+  assert.match(zeroMins, /No actual mins/);
+  assert.doesNotMatch(zeroMins, /<circle /);
+  assert.match(zeroMins, /<polygon /);
+
+  const missingMins = realityCheckTriadHtml({
+    pos: "M", actMins: null, seasonMins: 0, projG90: 0.2, projA90: 0.2, projCs90: 0.2, projXp90: 4.0,
+  });
+  assert.match(missingMins, /<b>Sample:<\/b> —/);
+
+  const gkp = realityCheckTriadHtml({
+    pos: "G", actMins: 900, seasonMins: 900,
+    actualGoals: 0, actualXg: 0, actualAssists: 0, actualXa: 0,
+    g90: 0, xg90: 0, projG90: 0, a90: 0, xa90: 0, projA90: 0,
+    cs90: 0.4, projCs90: 0.35, pts90: 4.1, projXp90: 3.9,
+  });
+  assert.ok(gkp.indexOf("Clean Sheets / 90") < gkp.indexOf("Goals / 90"));
+
+  const lowAtkDef = realityCheckTriadHtml({
+    pos: "D", actMins: 900, seasonMins: 900,
+    actualGoals: 0, actualXg: 0.2, actualAssists: 0, actualXa: 0.1,
+    g90: 0.0, xg90: 0.02, projG90: 0.03, a90: 0.0, xa90: 0.01, projA90: 0.02,
+    cs90: 0.3, projCs90: 0.28, pts90: 3.8, projXp90: 3.6,
+  });
+  assert.ok(lowAtkDef.indexOf("Clean Sheets / 90") < lowAtkDef.indexOf("Goals / 90"));
+  assert.match(triad, /FPL PTS \/ 90/);
+  assert.match(triad, /SEASON · PROJ/);
+  assert.match(triad, /0\.25 · — · 0\.22/);
 });
 
 test("camera presets hide collapsed depth axes and keep Ownership vs Price oriented properly", () => {
