@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
+  projectedSavesFromPts,
   realityCheckTriadHtml,
   chipAdoptionChartSvg,
   clubXgHistoryChartSvg,
@@ -170,14 +171,23 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
     a90: 0.04,
     xa90: 0.05,
     projA90: 0.08,
-    cs90: 0.25,
-    projCs90: 0.22,
+    defconPts90: 0.0,
+    projDefconPts90: 0.01,
+    bonus90: 0.93,
+    projBonus90: 1.15,
     pts90: 6.4,
     projXp90: 5.85,
   });
   assert.match(triad, /\+2\.57/);
   assert.match(triad, /-0\.27/);
-  assert.match(triad, /<svg class="chart-svg rc-svg"/);
+  assert.match(triad, /rc-card-grid/);
+  assert.match(triad, /FPL Pts \/ 90/);
+  assert.match(triad, /Goals \/ 90/);
+  assert.match(triad, /Assists \/ 90/);
+  assert.match(triad, /DefCon Pts \/ 90/);
+  assert.match(triad, /Bonus \/ 90/);
+  assert.doesNotMatch(triad, /Clean Sheets \/ 90/);
+  assert.doesNotMatch(triad, /Saves \/ 90/);
   assert.doesNotMatch(triad, /preserveAspectRatio="none"/);
   assert.doesNotMatch(triad, /style="/);
   assert.match(triad, /Actual \/ 90/);
@@ -189,19 +199,22 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
     pos: "M", actMins: 180, seasonMins: 180,
     actualGoals: 2, actualXg: 0.8, actualAssists: 0, actualXa: 0.2,
     g90: 1.0, xg90: 0.4, projG90: 0.3, a90: 0, xa90: 0.1, projA90: 0.2,
-    cs90: 0.5, projCs90: 0.3, pts90: 7.0, projXp90: 4.5,
+    cs90: 0.5, projCs90: 0.3, defconPts90: 0.5, projDefconPts90: 0.4,
+    bonus90: 0.5, projBonus90: 0.4, pts90: 7.0, projXp90: 4.5,
   });
   assert.match(smallSample, /Small sample/);
+  assert.match(smallSample, /Clean Sheets \/ 90/);
+  assert.match(smallSample, /DefCon Pts \/ 90/);
 
   const zeroMins = realityCheckTriadHtml({
     pos: "F", actMins: 0, seasonMins: 900,
     actualGoals: 0, actualXg: 0, actualAssists: 0, actualXa: 0,
-    pts90: 5.1, projG90: 0.4, projA90: 0.1, projCs90: 0.2, projXp90: 4.2,
+    pts90: 5.1, projG90: 0.4, projA90: 0.1, projDefconPts90: 0.02, projBonus90: 0.3, projXp90: 4.2,
   });
   assert.match(zeroMins, /No completed club minutes yet/);
   assert.match(zeroMins, /No actual mins/);
-  assert.doesNotMatch(zeroMins, /<circle /);
-  assert.match(zeroMins, /<polygon /);
+  assert.doesNotMatch(zeroMins, /fill="#68b6ff"/);
+  assert.match(zeroMins, /fill="#ffba65"/);
 
   const missingMins = realityCheckTriadHtml({
     pos: "M", actMins: null, seasonMins: 0, projG90: 0.2, projA90: 0.2, projCs90: 0.2, projXp90: 4.0,
@@ -210,22 +223,40 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
 
   const gkp = realityCheckTriadHtml({
     pos: "G", actMins: 900, seasonMins: 900,
-    actualGoals: 0, actualXg: 0, actualAssists: 0, actualXa: 0,
-    g90: 0, xg90: 0, projG90: 0, a90: 0, xa90: 0, projA90: 0,
-    cs90: 0.4, projCs90: 0.35, pts90: 4.1, projXp90: 3.9,
+    actualCs: 4, actualSaves: 22, cs90: 0.4, projCs90: 0.35,
+    saves90: 2.2, projSaves90: projectedSavesFromPts(0.4),
+    bonus90: 0.3, projBonus90: 0.25, pts90: 4.1, projXp90: 3.9,
   });
-  assert.ok(gkp.indexOf("Clean Sheets / 90") < gkp.indexOf("Goals / 90"));
+  assert.match(gkp, /FPL Pts \/ 90/);
+  assert.match(gkp, /Clean Sheets \/ 90/);
+  assert.match(gkp, /Saves \/ 90/);
+  assert.match(gkp, /Bonus \/ 90/);
+  assert.doesNotMatch(gkp, /Goals \/ 90/);
+  assert.doesNotMatch(gkp, /Assists \/ 90/);
+  assert.doesNotMatch(gkp, /DefCon Pts \/ 90/);
+  assert.doesNotMatch(gkp, /Opta Expected \/ 90/);
 
-  const lowAtkDef = realityCheckTriadHtml({
+  const def = realityCheckTriadHtml({
     pos: "D", actMins: 900, seasonMins: 900,
-    actualGoals: 0, actualXg: 0.2, actualAssists: 0, actualXa: 0.1,
-    g90: 0.0, xg90: 0.02, projG90: 0.03, a90: 0.0, xa90: 0.01, projA90: 0.02,
-    cs90: 0.3, projCs90: 0.28, pts90: 3.8, projXp90: 3.6,
+    actualGoals: 1, actualXg: 0.8, actualAssists: 0, actualXa: 0.2,
+    g90: 0.1, xg90: 0.08, projG90: 0.07, a90: 0.0, xa90: 0.02, projA90: 0.03,
+    cs90: 0.3, projCs90: 0.28, defconPts90: 0.67, projDefconPts90: 0.65,
+    bonus90: 0.4, projBonus90: 0.38, pts90: 3.8, projXp90: 3.6,
   });
-  assert.ok(lowAtkDef.indexOf("Clean Sheets / 90") < lowAtkDef.indexOf("Goals / 90"));
-  assert.match(triad, /FPL PTS \/ 90/);
-  assert.match(triad, /SEASON · PROJ/);
-  assert.match(triad, /0\.25 · — · 0\.22/);
+  assert.match(def, /Clean Sheets \/ 90/);
+  assert.match(def, /DefCon Pts \/ 90/);
+  assert.match(def, /Goals \/ 90/);
+  assert.match(def, /Assists \/ 90/);
+  assert.match(def, /Bonus \/ 90/);
+});
+
+test("projectedSavesFromPts inverts E[floor(Poisson(lambda)/3)] accurately", () => {
+  assert.equal(projectedSavesFromPts(0), 0);
+  assert.equal(projectedSavesFromPts(null), null);
+  const raya = projectedSavesFromPts(0.4);
+  const kelleher = projectedSavesFromPts(0.87);
+  assert.ok(raya > 2.0 && raya < 2.5, `expected ~2.2 for 0.40 save pts, got ${raya}`);
+  assert.ok(kelleher > 3.5 && kelleher < 4.0, `expected ~3.7 for 0.87 save pts, got ${kelleher}`);
 });
 
 test("camera presets hide collapsed depth axes and keep Ownership vs Price oriented properly", () => {
