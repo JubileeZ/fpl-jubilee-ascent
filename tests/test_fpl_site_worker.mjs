@@ -130,8 +130,7 @@ test("publishes the new timestamp and Dream Teams together", async () => {
   assert.equal((await send("cleanup", {})).status, 200);
   assert.equal((await visit("/api/automation/inputs?run=123-1", { headers: service })).status, 404);
   assert.deepEqual(await (await active()).json(), published);
-  const oldClient = await send("projections", { snapshot: { ...snapshot, meta: { ...meta, source_run: 21 } }, solver: inputs });
-  assert.deepEqual(await oldClient.json(), { retained: meta.projection_generated_at });
+  assert.equal((await send("projections", { snapshot: { ...snapshot, meta: { ...meta, source_run: 21 } }, solver: inputs })).status, 404);
   assert.deepEqual(await (await active()).json(), published);
 });
 

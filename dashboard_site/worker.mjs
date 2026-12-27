@@ -55,14 +55,10 @@ function completeDreamTeams(snapshot, results) {
   });
 }
 
-async function updateSnapshot(bucket, snapshot, kind) {
+async function updateSnapshot(bucket, snapshot) {
   const current = await bucket.head(snapshotKey);
   const previous = await snapshotMeta(bucket);
   const latestRun = previous.last_source_run ?? previous.source_run ?? 0;
-  // Keep the old main workflow compatible during rollout without replacing a complete batch.
-  if (kind === "legacy" && previous.has_dream_teams) {
-    return json({ retained: previous.projection_generated_at });
-  }
   const meta = snapshot.meta;
   if (Date.parse(meta.projection_generated_at) < Date.parse(previous.projection_generated_at) ||
     meta.source_run < latestRun) {
@@ -72,27 +68,16 @@ async function updateSnapshot(bucket, snapshot, kind) {
     onlyIf: current ? { etagMatches: current.etag } : { etagDoesNotMatch: "*" },
     customMetadata: { meta: JSON.stringify({
       last_source_run: meta.source_run,
-      has_dream_teams: kind === "batch",
+      has_dream_teams: true,
       projection_generated_at: meta.projection_generated_at,
     }) },
   });
-  if (saved && previous.dream_key) await bucket.delete(previous.dream_key).catch(() => {});
   return saved ? json({ updated: meta.projection_generated_at, dream_teams: Object.keys(snapshot.dream_teams ?? {}).length })
     : json({ error: "A refresh just completed. Try again." }, 409);
 }
 
 async function automation(request, url, bucket) {
   const action = url.pathname.split("/").at(-1);
-  if (action === "projections" && request.method === "POST") {
-    const payload = await readPayload(request);
-    const snapshot = payload?.snapshot;
-    if (!snapshotValid(snapshot) || !gitSha(snapshot.meta.source_sha) || !validId(snapshot.meta.source_run)) {
-      return json({ error: "Invalid projection snapshot." }, 400);
-    }
-    delete snapshot.dream_teams;
-    return updateSnapshot(bucket, snapshot, "legacy");
-  }
-
   const run = url.searchParams.get("run") ?? "";
   if (!/^\d+-\d+$/.test(run)) return json({ error: "Invalid refresh run." }, 400);
   const prefix = `precompute/${run}/`;
@@ -148,7 +133,7 @@ async function automation(request, url, bucket) {
       if (total_xp != null) saved.total_xp = total_xp;
       return [`${start}-${start + horizon - 1}`, saved];
     }));
-    return updateSnapshot(bucket, snapshot, "batch");
+    return updateSnapshot(bucket, snapshot);
   }
   return json({ error: "Unknown publishing action." }, 404);
 }

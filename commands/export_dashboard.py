@@ -52,9 +52,7 @@ from commands.price_report import build_price_change_report
 from solver.planning import (
     MAX_PLANNING_HORIZON,
     SEASON_END_GW,
-    available_chips,
     clamp_planning_horizon,
-    planning_gameweeks,
     planning_window,
     resolve_default_target_gw,
 )
@@ -725,10 +723,6 @@ def build_dashboard_dataset(
             "actual_saves": act_saves,
             "saves_per_90": saves_per_90,
             "saves_per_app": saves_per_app,
-            "owned": False,
-            "lineup_index": None,
-            "selling_price": None,
-            "official_captain": False,
             "models": player_models_dict,
             "projections": primary_model_data["projections"],
             "total_xp_horizon": primary_model_data["total_xp_horizon"],
@@ -738,7 +732,6 @@ def build_dashboard_dataset(
         players_data.append(player_dict)
 
     plan_start = resolve_default_target_gw(processed_dir)
-    plan_gws = planning_gameweeks(plan_start, MAX_PLANNING_HORIZON)
     gameweeks_path = processed_dir / "gameweeks.parquet"
     gameweeks = pd.read_parquet(gameweeks_path) if gameweeks_path.exists() else pd.DataFrame()
     deadline = gameweeks.loc[gameweeks["id"] == plan_start, "deadline_time"] if {"id", "deadline_time"}.issubset(gameweeks.columns) else pd.Series(dtype=object)
@@ -785,7 +778,6 @@ def build_dashboard_dataset(
             "planning_gw_ids": planning_gw_ids,
             "unfinished_gameweeks": open_unfinished,
             "finished_gameweeks": sorted(finished_gws),
-            "available_chips": available_chips(planning_gw_ids, []),
             "models": model_names,
             "default_model": primary_model_name,
             "confirmed_champion": trust["confirmed_champion"],
@@ -795,18 +787,10 @@ def build_dashboard_dataset(
             "planner_preflight": preflight.to_dict(),
             "minutes_cascade": minutes_cascade_meta or {"mode": "off", "profile": "layer1_native"},
             "catalog_models": list_model_names(),
-            "owned_squad_ids": [],
-            "owned_captain_id": None,
-            "owned_vice_captain_id": None,
-            "itb": 0.0,
-            "free_transfers": 1,
-            "free_transfers_limit": 1,
-            "transfers_made": 0,
             "transfer_plan_start": plan_start,
             "transfer_plan_deadline": str(deadline.iloc[0]) if len(deadline) and pd.notna(deadline.iloc[0]) else None,
             "projection_generated_at": datetime.now(timezone.utc).isoformat(),
             "inputs_updated_at": inputs_updated_at,
-            "transfer_plan_available_chips": available_chips(plan_gws, []),
             "champion_trust": trust,
             "global_gameweeks": global_gw_benchmarks,
         },
@@ -983,18 +967,16 @@ def run_dashboard_export(
         dest.write_text(payload_text, encoding="utf-8")
         logger.info(f"Dashboard data exported successfully to {dest}")
 
-    dashboard_dir = PROJECT_ROOT / "dashboard"
-    json_path = dashboard_dir / "dashboard_data.json"
-    _write_json_text(json_path)
     data_json_path = PROJECT_ROOT / "data" / "dashboard_data.json"
     _write_json_text(data_json_path)
 
-    if output_path is not None and output_path not in (json_path, data_json_path):
+    if output_path is not None:
         if not output_path.is_absolute():
             output_path = PROJECT_ROOT / output_path
-        _write_json_text(output_path)
+        if output_path != data_json_path:
+            _write_json_text(output_path)
 
-    return json_path
+    return data_json_path
 
 
 def main() -> None:

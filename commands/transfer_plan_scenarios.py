@@ -251,7 +251,7 @@ def execute_transfer_plan_scenarios(
             return result
 
     if dataset is None:
-        dashboard_json = PROJECT_ROOT / "dashboard" / "dashboard_data.json"
+        dashboard_json = PROJECT_ROOT / "data" / "dashboard_data.json"
         if dashboard_json.exists():
             try:
                 loaded = json.loads(dashboard_json.read_text(encoding="utf-8"))

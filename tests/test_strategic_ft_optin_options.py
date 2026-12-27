@@ -16,14 +16,12 @@ from backtesting.replay_state import Player, initial_state, state_hash
 from backtesting.rolling_replay import get_strategic_replay_options
 from backtesting.season_rules import get_rules
 from commands.solve import build_my_data_from_parent_state
-from dashboard.planner import Planner
-from dashboard.planner_service import PlannerPaths, solver_options
+from solver_fixtures import dataset, make_live_solver_options
 from models.scoring_matrix import Position
 from solver.live_ft_policy import apply_live_scenario_arm
 from solver.scenarios import ARM_STRATEGIC
 from solver.solver import prep_data, solve_multi_period_fpl
 from solver.transfer_plan import serialize_transfer_plan
-from test_transfer_planner import dataset
 
 _STUDY_PATH = Path(__file__).resolve().parents[1] / "docs/research/strategic-ft-calibration/h10_hoarding_study.py"
 _STUDY_SPEC = importlib.util.spec_from_file_location("strategic_ft_h10_study", _STUDY_PATH)
@@ -96,10 +94,7 @@ def _build_fixture(
         ],
     }
 
-    planner = Planner(data)
-    planner.change_horizon(gws[0], gws[-1])
-    paths = PlannerPaths(tmp_path / "dataset.json", processed, tmp_path / "storage")
-    opts = solver_options(planner, paths)
+    opts = make_live_solver_options(data, start_gw=gws[0], end_gw=gws[-1])
     opts["parent_state"]["free_transfers"] = ft
 
     proj_rows = []

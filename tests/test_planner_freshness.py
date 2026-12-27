@@ -540,8 +540,6 @@ def test_processor_preserves_data_checked_and_contiguous_settlement_and_surface_
     from datetime import UTC, datetime, timedelta
     from features.processor import process_directory
     from commands import export_dashboard
-    from dashboard.planner import Planner
-    from dashboard.planner_service import PlannerPaths, make_solve_request
 
     # 1. features/processor.py preserves data_checked in gameweeks.parquet
     raw_dir = tmp_path / "raw"
@@ -671,39 +669,12 @@ def test_processor_preserves_data_checked_and_contiguous_settlement_and_surface_
     assert stale_doc["meta"]["active_transfer_plan_model"] == CHAMPION
     assert stale_doc["meta"]["planner_preflight"]["freshness_status"] == "stale_remote_changed"
 
-    # 5. dashboard/planner_service.make_solve_request blocks unverified non-Champion solving
-    dataset_unver = {
-        "meta": {
-            "target_gw": 2,
-            "horizon": 1,
-            "horizon_start": 2,
-            "horizon_end": 2,
-            "default_model": FINALIST_1,
-            "models": [CHAMPION, FINALIST_1],
-            "owned_squad_ids": [],
-            "itb": 0.0,
-            "free_transfers": 1,
-            "planner_preflight": {
-                "freshness_status": "unverified",
-                "confirmed_champion": CHAMPION,
-                "effective_model": CHAMPION,
-                "excluded_models": [],
-            },
-        },
-        "players": [],
-    }
-    monkeypatch.setattr("dashboard.planner_service.check_remote_main_freshness", lambda **_kw: RemoteFreshnessResult("unverified", CHAMPION, (FINALIST_1,), True, SEASON))
-    with pytest.raises(ValueError, match="unverified"):
-        make_solve_request(Planner(dataset_unver), PlannerPaths(tmp_path / "d.json", p2, tmp_path / "st"))
 
-
-def test_sync_root_evidence_and_live_unverified_override_when_cached_meta_stale_verified(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_sync_root_evidence_filters_scorecards_and_exclusions(
+    tmp_path: Path,
 ) -> None:
-    """Verify root-level validation-evidence sync filtering and live unverified blocking even when cached meta says verified_current."""
+    """Verify root-level validation-evidence sync filtering."""
     import subprocess
-    from dashboard.planner import Planner
-    from dashboard.planner_service import PlannerPaths, make_solve_request
 
     repo = tmp_path / "repo"
     bare = tmp_path / "bare.git"
@@ -753,34 +724,4 @@ def test_sync_root_evidence_and_live_unverified_override_when_cached_meta_stale_
     assert (sync_dest / "scorecards" / "gw06.json").is_file()
     assert not (sync_dest / "scorecards" / "gw01.json").exists()
     assert (sync_dest / "exclusions.jsonl").is_file()
-
-    # Cached dataset claims verified_current, but live check_remote_main_freshness fails -> non-Champion blocked
-    proc_dir = tmp_path / "proc2"
-    proc_dir.mkdir()
-    cached_verified_dataset = {
-        "meta": {
-            "target_gw": 7,
-            "horizon": 1,
-            "horizon_start": 7,
-            "horizon_end": 7,
-            "default_model": FINALIST_1,
-            "models": [CHAMPION, FINALIST_1],
-            "owned_squad_ids": [],
-            "itb": 0.0,
-            "free_transfers": 1,
-            "planner_preflight": {
-                "freshness_status": "verified_current",
-                "confirmed_champion": CHAMPION,
-                "effective_model": FINALIST_1,
-                "excluded_models": [],
-            },
-        },
-        "players": [],
-    }
-    monkeypatch.setattr(
-        "dashboard.planner_service.check_remote_main_freshness",
-        lambda **_kw: RemoteFreshnessResult("unverified", CHAMPION, (FINALIST_1,), True, SEASON),
-    )
-    with pytest.raises(ValueError, match="unverified"):
-        make_solve_request(Planner(cached_verified_dataset), PlannerPaths(tmp_path / "d2.json", proc_dir, tmp_path / "s2"))
 
