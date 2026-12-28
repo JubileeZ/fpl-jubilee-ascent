@@ -10,6 +10,36 @@ from solver.planning import CHIP_SET_1_END, chip_set_from_row, chip_status_from_
 
 logger = logging.getLogger(__name__)
 
+CHALLENGE_PERF_COLS: list[str] = [
+    "total_shots",
+    "shots_on_target",
+    "attempts_obox",
+    "total_headed_attempts",
+    "outside_box_goals",
+    "big_chances_scored",
+    "big_chances_created",
+    "key_passes",
+    "dribbles",
+    "open_play_crosses",
+    "winning_goals",
+    "penalties_won",
+    "fouls_won",
+    "attempted_passes",
+    "completed_passes",
+    "pass_percentage_90",
+    "clearances_blocks_interceptions",
+    "tackles",
+    "successful_tackles",
+    "interceptions",
+    "recoveries",
+    "fouls",
+    "substitutions_off",
+    "team_win",
+    "team_draw",
+    "team_loss",
+]
+
+
 def load_json(path: Path) -> Optional[dict]:
     if not path.exists():
         return None
@@ -19,6 +49,60 @@ def load_json(path: Path) -> Optional[dict]:
     except Exception as e:
         logger.warning(f"Error loading {path}: {e}")
         return None
+
+
+def _load_challenge_performances(input_dir: Path, main_elements: list[dict]) -> pd.DataFrame:
+    """Load Official FPL Challenge element summaries mapped to Main FPL player_id via immutable code."""
+    ch_bootstrap = load_json(input_dir / "challenge_bootstrap_static.json")
+    ch_elements = ch_bootstrap.get("elements", []) if isinstance(ch_bootstrap, dict) else []
+    if not ch_elements:
+        return pd.DataFrame()
+
+    code_to_main_id = {
+        int(el["code"]): int(el["id"])
+        for el in main_elements
+        if el.get("code") is not None and el.get("id") is not None
+    }
+    challenge_to_main_id = {
+        int(el["id"]): code_to_main_id[int(el["code"])]
+        for el in ch_elements
+        if el.get("code") is not None and el.get("id") is not None and int(el["code"]) in code_to_main_id
+    }
+    if not challenge_to_main_id:
+        return pd.DataFrame()
+
+    summary_files = sorted(
+        [
+            sf
+            for sf in input_dir.glob("challenge_element_summary_*.json")
+            if sf.stem.removeprefix("challenge_element_summary_").isdigit()
+            and int(sf.stem.removeprefix("challenge_element_summary_")) in challenge_to_main_id
+        ],
+        key=lambda sf: int(sf.stem.removeprefix("challenge_element_summary_")),
+    )
+    rows: list[dict] = []
+    for sf in summary_files:
+        cid = int(sf.stem.removeprefix("challenge_element_summary_"))
+        main_pid = challenge_to_main_id[cid]
+        summary_data = load_json(sf)
+        if not isinstance(summary_data, dict):
+            continue
+        for perf in summary_data.get("history", []):
+            fixture_id = perf.get("fixture")
+            if fixture_id is None:
+                continue
+            row: dict = {"player_id": main_pid, "fixture_id": int(fixture_id)}
+            for col in CHALLENGE_PERF_COLS:
+                if col in perf:
+                    row[col] = perf[col]
+            rows.append(row)
+
+    if not rows:
+        return pd.DataFrame()
+    df_ch = pd.DataFrame(rows)
+    present_cols = [c for c in CHALLENGE_PERF_COLS if c in df_ch.columns]
+    df_ch = df_ch[["player_id", "fixture_id", *present_cols]]
+    return df_ch.drop_duplicates(subset=["player_id", "fixture_id"], keep="last").reset_index(drop=True)
 
 def reconstruct_free_transfers(
     current_events: list[dict],
@@ -184,6 +268,12 @@ def process_directory(input_dir: Path, output_dir: Path):
             "defensive_contribution"
         ]
         df_perf = df_perf[[c for c in keep_perf_cols if c in df_perf.columns]]
+        df_challenge = _load_challenge_performances(input_dir, elements)
+        if not df_challenge.empty:
+            df_perf = df_perf.merge(df_challenge, on=["player_id", "fixture_id"], how="left")
+            logger.info(
+                f"Merged FPL Challenge enrichment ({len(df_challenge.columns) - 2} columns, {len(df_challenge)} rows)"
+            )
         df_perf.to_parquet(output_dir / "player_performances.parquet", index=False)
         logger.info(f"Processed {len(df_perf)} individual player performances -> player_performances.parquet")
 

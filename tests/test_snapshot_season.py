@@ -256,3 +256,40 @@ async def test_fetch_live_season_raw_concurrency(tmp_path: Path, caplog: pytest.
     assert "Progress: fetched 104/104" in caplog.text
     assert "Fetched 104 player summaries in" in caplog.text
 
+
+def test_pin_includes_challenge_raw_and_hashes_it(tmp_path: Path) -> None:
+    raw = tmp_path / "raw"
+    processed = tmp_path / "processed"
+    raw.mkdir()
+    processed.mkdir()
+    (raw / "bootstrap_static.json").write_text('{"elements": [{"id": 1}]}', encoding="utf-8")
+    (raw / "challenge_bootstrap_static.json").write_text('{"elements": [{"id": 2}]}', encoding="utf-8")
+    (raw / "challenge_element_summary_2.json").write_text('{"history": []}', encoding="utf-8")
+    (processed / "players.parquet").write_bytes(b"players")
+    archive_root = tmp_path / "archive"
+
+    first = pin_season_archive(LIVE_SEASON, raw, processed, archive_root=archive_root)
+    dest_raw = archive_root / LIVE_SEASON / "raw"
+    assert (dest_raw / "challenge_bootstrap_static.json").exists()
+    assert (dest_raw / "challenge_element_summary_2.json").exists()
+
+    (raw / "challenge_element_summary_2.json").write_text('{"history": [{"fixture": 1}]}', encoding="utf-8")
+    second = pin_season_archive(LIVE_SEASON, raw, processed, archive_root=archive_root)
+    assert first.changed is True
+    assert second.changed is True
+    assert first.content_hash != second.content_hash
+
+
+def test_prune_stale_challenge_element_summaries(tmp_path: Path) -> None:
+    (tmp_path / "bootstrap_static.json").write_text(json.dumps({"elements": [{"id": 1}]}), encoding="utf-8")
+    (tmp_path / "element_summary_1.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "challenge_bootstrap_static.json").write_text(json.dumps({"elements": [{"id": 2}]}), encoding="utf-8")
+    (tmp_path / "challenge_element_summary_2.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "challenge_element_summary_999.json").write_text("{}", encoding="utf-8")
+
+    assert prune_stale_element_summaries(tmp_path) == 1
+    assert sorted(p.name for p in tmp_path.glob("challenge_element_summary_*.json")) == [
+        "challenge_element_summary_2.json"
+    ]
+
+

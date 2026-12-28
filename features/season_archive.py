@@ -46,9 +46,11 @@ def archive_processed_dir(season: str, *, archive_root: Path | None = None) -> P
 
 
 def is_official_raw_filename(name: str) -> bool:
-    if name in {"bootstrap_static.json", "fixtures_all.json"}:
+    if name in {"bootstrap_static.json", "fixtures_all.json", "challenge_bootstrap_static.json"}:
         return True
     if name.startswith("element_summary_") and name.endswith(".json"):
+        return True
+    if name.startswith("challenge_element_summary_") and name.endswith(".json"):
         return True
     if name.startswith("event_") and name.endswith("_live.json"):
         return True
@@ -134,19 +136,25 @@ def _remove_non_official(directory: Path, *, allow: Callable[[str], bool]) -> No
 
 
 def prune_stale_element_summaries(raw_dir: Path) -> int:
-    """Delete ``element_summary_<id>.json`` for ids absent from ``raw_dir/bootstrap_static.json``; return count.
+    """Delete stale Main FPL and FPL Challenge element summaries absent from their bootstrap JSONs.
 
     Element ids are reassigned each season; prior-season summaries otherwise leak into ``player_performances``.
     """
-    bootstrap_path = raw_dir / "bootstrap_static.json"
-    elements = json.loads(bootstrap_path.read_text(encoding="utf-8")).get("elements", []) if bootstrap_path.is_file() else []
-    if not elements:
-        return 0
-    keep = {str(element["id"]) for element in elements}
-    stale = [p for p in raw_dir.glob("element_summary_*.json") if p.stem.removeprefix("element_summary_") not in keep]
-    for path in stale:
-        path.unlink()
-    return len(stale)
+    removed = 0
+    for bootstrap_name, prefix in (
+        ("bootstrap_static.json", "element_summary_"),
+        ("challenge_bootstrap_static.json", "challenge_element_summary_"),
+    ):
+        bootstrap_path = raw_dir / bootstrap_name
+        elements = json.loads(bootstrap_path.read_text(encoding="utf-8")).get("elements", []) if bootstrap_path.is_file() else []
+        if not elements:
+            continue
+        keep = {str(element["id"]) for element in elements}
+        stale = [p for p in raw_dir.glob(f"{prefix}*.json") if p.stem.removeprefix(prefix) not in keep]
+        for path in stale:
+            path.unlink()
+        removed += len(stale)
+    return removed
 
 
 def pin_season_archive(

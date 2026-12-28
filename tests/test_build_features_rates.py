@@ -58,3 +58,24 @@ def test_build_features_emits_per90_rates_and_seed_flag(tmp_path):
     assert bool(p2["has_fallback_prior"]) is True
     assert bool(p2["has_seed"]) is True
     assert p2["per90_goals"] == 0.5
+    assert p2["per90_shots"] == 0.0
+    assert p2["per90_key_passes"] == 0.0
+
+
+def test_build_features_emits_challenge_per90_rates(tmp_path: Path) -> None:
+    proc = _write_processed(tmp_path)
+    perf = pd.read_parquet(proc / "player_performances.parquet")
+    perf["total_shots"] = [3, 1]
+    perf["shots_on_target"] = [2, 0]
+    perf["key_passes"] = [1, 3]
+    perf.to_parquet(proc / "player_performances.parquet", index=False)
+
+    table = write_role_table(tmp_path / "roles.csv", [1, 2])
+    df = build_features(proc, target_gw=3, **role_kwargs(table))
+
+    p1 = df[df["player_id"] == 1].iloc[0]
+    assert p1["per90_shots"] > 0.0
+    assert p1["per90_shots_on_target"] > 0.0
+    assert p1["per90_key_passes"] > 0.0
+    assert p1["per90_dribbles"] == 0.0
+
