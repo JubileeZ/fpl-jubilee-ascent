@@ -352,6 +352,16 @@ def test_solve_cli_routes_default_to_provisional_active_and_champion_flag_switch
         sel_path,
     )
     monkeypatch.setattr("models.selection.DEFAULT_CONFIG_PATH", sel_path)
+    monkeypatch.setattr("commands.solve.PROJECT_ROOT", tmp_path)
+    proc_dir = tmp_path / "data" / "processed"
+    proc_dir.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        [
+            {"id": gw, "finished": True, "data_checked": True, "is_next": False, "deadline_time": f"2026-11-{gw:02d}T11:00:00Z"}
+            for gw in range(1, 16)
+        ]
+        + [{"id": 16, "finished": False, "data_checked": False, "is_next": True, "deadline_time": "2099-12-08T11:00:00Z"}]
+    ).to_parquet(proc_dir / "gameweeks.parquet")
 
     evidence_dir = tmp_path / "evidence"
     write_scorecard(

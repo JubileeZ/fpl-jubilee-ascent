@@ -153,6 +153,8 @@ def test_cli_from_vaastav_dir_rejects_other_seasons(tmp_path: Path) -> None:
 
 
 def test_2023_24_schema_parity_with_2024_25() -> None:
+    from commands.backfill_challenge_stats import PARITY_VERIFIED_COLS
+
     root = Path(__file__).resolve().parents[1]
     dir_2324 = root / "data" / "archive" / "2023-24" / "processed"
     dir_2425 = root / "data" / "archive" / "2024-25" / "processed"
@@ -166,8 +168,12 @@ def test_2023_24_schema_parity_with_2024_25() -> None:
         assert f_2425.exists(), f"Missing {f_2425}"
         df_2324 = pd.read_parquet(f_2324)
         df_2425 = pd.read_parquet(f_2425)
-        diff = set(df_2425.columns) ^ set(df_2324.columns)
-        assert diff == set(), f"Schema mismatch in {table}: {diff}"
+        if table == "player_performances":
+            assert set(df_2324.columns) - set(df_2425.columns) == set()
+            assert set(df_2425.columns) - set(df_2324.columns) == set(PARITY_VERIFIED_COLS)
+        else:
+            diff = set(df_2425.columns) ^ set(df_2324.columns)
+            assert diff == set(), f"Schema mismatch in {table}: {diff}"
 
 
 def test_2024_25_gw1_build_features_with_2023_24_seed_no_leakage() -> None:

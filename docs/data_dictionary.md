@@ -101,6 +101,8 @@ This document maps fields fetched from the raw FPL API endpoints to the clean fl
     *   `selected` (`int`): Ownership count.
     *   `transfers_balance` (`int`), `transfers_in` (`int`), `transfers_out` (`int`).
     *   **Performance metrics:** `minutes`, `total_points`, `goals_scored`, `assists`, `clean_sheets`, `goals_conceded`, `own_goals`, `penalties_saved`, `penalties_missed`, `yellow_cards`, `red_cards`, `saves`, `bonus`, `bps`, `influence`, `creativity`, `threat`, `ict_index`, `starts`, `expected_goals`, `expected_assists`, `expected_goal_involvements`, `expected_goals_conceded`, `defensive_contribution`.
+    *   **FPL Challenge enrichment (optional; joined via immutable `code` + `(player_id, fixture_id)`, 2026-27+ Official API; ADR 0086):** `total_shots`, `shots_on_target`, `attempts_obox`, `total_headed_attempts`, `outside_box_goals`, `big_chances_scored`, `big_chances_created`, `key_passes`, `dribbles`, `open_play_crosses`, `winning_goals`, `penalties_won`, `fouls_won`, `attempted_passes`, `completed_passes`, `pass_percentage_90`, `clearances_blocks_interceptions`, `tackles`, `successful_tackles`, `interceptions`, `recoveries`, `fouls`, `substitutions_off`, `team_win`, `team_draw`, `team_loss`.
+    *   **Audited historical backfill (`2024-25`, `2025-26`; ADR 0086):** 8 parity-verified columns only (`total_shots`, `shots_on_target`, `key_passes`, `clearances_blocks_interceptions`, `interceptions`, `recoveries`, `fouls`, `fouls_won`).
 *   **Discarded:** `modified`.
 
 ---
