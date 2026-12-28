@@ -43,7 +43,7 @@ Model selected for the Dashboard Data Contract. Site ranking and saved Dream Tea
 _Avoid_: Active UI model, pitch model, MILP model, Dream Team as Champion-only when Primary differs
 
 **Champion Trust**:
-Model Champion identity and promotion metadata in the local Dashboard Data Contract. How Projections Work shows Champion methodology from the bundled content. Signed Bias, Decision Regret, and Transfer Plan Walk-Forward ranking stay in research companions and CLI reports.
+Model Champion identity and promotion metadata in the local Dashboard Data Contract. Site contextual `?` help shows active Champion model identity from the live snapshot. Signed Bias, Decision Regret, and Transfer Plan Walk-Forward ranking stay in research companions and CLI reports.
 _Avoid_: research-CSV-only trust, separate Trust tab, Signed Bias / Decision Regret / Walk-forward in the Trust line, showing validated or other promotion statuses in Trust, calibrating projections from Signed Bias, treating walk-forward as a live Transfer Plan
 
 **Player components**:

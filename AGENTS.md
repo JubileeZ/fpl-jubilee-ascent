@@ -71,6 +71,7 @@ docs/          # Durable project documentation and decision records
 ## Docs & Research
 
 - Site publication: [publish-fpl-site skill](.agents/skills/publish-fpl-site/SKILL.md). Projection and Dream Team refresh: [Update FPL Site workflow](.github/workflows/update-fpl-site.yml).
+- Site contextual help (`dashboard_site/public/help.js`): MUST update in same PR whenever projection math, Champion model behavior, Matchup Rating, Dream Team optimization, or Site metrics change.
 - CLI projection model names: [docs/model_name.md](docs/model_name.md). Champion = `config/model_selection.json`.
 - Domain glossary hub: [CONTEXT-MAP.md](CONTEXT-MAP.md) (`docs/glossary/`).
 - **MUST** read [docs/testing/archive-testing.md](docs/testing/archive-testing.md) before performing backtesting or historical data exploration.

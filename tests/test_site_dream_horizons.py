@@ -8,7 +8,7 @@ from commands.export_dashboard import build_dashboard_dataset
 from dashboard_site.export_snapshot import META_FIELDS, dream_team_horizons, main, projection_snapshot
 
 
-def test_site_snapshot_bundles_research_and_methodology(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_site_snapshot_exports_projections_without_research_or_methodology(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     dataset = tmp_path / "dashboard_data.json"
     meta = {"unfinished_gameweeks": [17], "planning_gw_ids": [17], "max_horizon": 1}
     dataset.write_text(json.dumps({"meta": meta, "players": []}), encoding="utf-8")
@@ -18,12 +18,9 @@ def test_site_snapshot_bundles_research_and_methodology(tmp_path: Path, monkeypa
     main()
 
     assert json.loads((snapshot / "projections.json").read_text(encoding="utf-8"))["dream_team_actual"] is None
-    methodology = json.loads((snapshot / "methodology.json").read_text(encoding="utf-8"))
-    assert methodology["champion"]
-    assert len(methodology["pipeline_layers"]) == 4
-    topics = json.loads((snapshot / "research.json").read_text(encoding="utf-8"))
-    topic = next(topic for topic in topics if topic["slug"] == "ml-adaptive-champion")
-    assert (snapshot / "research" / topic["slug"] / topic["file"]).read_text(encoding="utf-8")
+    assert not (snapshot / "methodology.json").exists()
+    assert not (snapshot / "research.json").exists()
+    assert not (snapshot / "research").exists()
 
 
 def test_actual_dream_team_prioritizes_xi_then_squad_points_then_price(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
