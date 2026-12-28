@@ -17,6 +17,8 @@ Desktop header with Ascent brand mark and four primary links (**My Season**, **D
 3. Copy the number after `/entry/` in the address bar. In `/entry/1234567/event/16`, use `1234567`.
 4. Paste it into **My Season → FPL Team ID** and select **Load My Season**.
 
+Mini-league **Compare** overlays up to three rivals on Season Trajectory. Chip markers use each manager’s line color and show the chip code in Overall Rank, Cumulative Pts, and GW Points.
+
 ## Explorer metrics and chart
 
 - Shared Explorer rail — structural filters (`Position`, `Club`, `Max £m`, `Min xMins`, `Hide unavailable`, `Planning Horizon`), shared metric preset (`Total xP`, `Attacking`, `Defensive`, `Custom` multi-select across 8 components, `/ GW` or `/ 90`), searchable multi-select picker (≤4 players; cyan rings on 3D plot, full pool retained).
