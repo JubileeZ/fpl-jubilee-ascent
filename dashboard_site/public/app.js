@@ -399,7 +399,7 @@ function mySeason(root) {
 
       let metric = "rank";
       let logScale = true;
-      let rivals = []; // [{ id, name, history }]
+      const rivals = [];
       let leaderGapText = "Select a mini-league for gap";
 
       results.innerHTML = `
@@ -470,18 +470,18 @@ function mySeason(root) {
       function drawTrajectory() {
         const key = metric === "rank" ? "overallRank" : metric === "total" ? "total" : "net";
         const series = [
-          { name: profile.name || `Entry ${id}`, points: enriched.map((w) => ({ gw: w.gw, value: w[key] })) },
+          { name: profile.name || `Entry ${id}`, chips, points: enriched.map((w) => ({ gw: w.gw, value: w[key] })) },
           ...rivals.map((r) => ({
             name: r.name,
+            chips: r.chips,
             points: r.history.map((hw) => ({
               gw: hw.event,
               value: metric === "rank" ? hw.overall_rank : metric === "total" ? hw.total_points : (hw.points - (hw.event_transfers_cost ?? 0)),
             })),
           })),
         ];
-        el("#traj-chart", results).innerHTML = trajectoryChartSvg({
-          weeks: enriched.map((w) => w.gw), series, metric, logScale, chips,
-        });
+        const chartWeeks = [...new Set(series.flatMap((s) => s.points.map((point) => point.gw)))].sort((a, b) => a - b);
+        el("#traj-chart", results).innerHTML = trajectoryChartSvg({ weeks: chartWeeks, series, metric, logScale });
         el("#log-wrap", results).hidden = metric !== "rank";
         const legendClasses = ["dot-blue", "dot-purple", "dot-emerald", "dot-amber"];
         el("#rival-legend", results).innerHTML = series.map((s, idx) =>
@@ -555,7 +555,7 @@ function mySeason(root) {
         btn.disabled = true;
         try {
           const hist = await get(`/api/entry/${rivalId}/history`);
-          rivals.push({ id: rivalId, name: btn.dataset.rname, history: hist.current ?? [] });
+          rivals.push({ id: rivalId, name: btn.dataset.rname, history: hist.current ?? [], chips: hist.chips ?? [] });
           btn.setAttribute("aria-pressed", "true");
           btn.textContent = "Hide";
           drawTrajectory();
