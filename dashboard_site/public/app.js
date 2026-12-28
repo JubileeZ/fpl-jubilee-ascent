@@ -439,7 +439,8 @@ function mySeason(root) {
           ${deltaComboChartSvg({ weeks: deltaWeeks, chips })}
         </section>
         <section class="card">
-          <h2 class="heading-with-help">Chip Inventory &amp; Field Timing ${helpButton("my-season-chips", "Chip Swing and Net Points")}</h2>
+          <h2>Chip Inventory &amp; Field Timing</h2>
+          <p class="muted">Your chips and when the field plays theirs. ${helpButton("my-season-chips", "Chip Swing and Net Points")}</p>
           ${buildChipInventoryHtml(chips, snapshot.meta.planning_gw_ids?.[0] ?? (latest?.gw === 38 ? 39 : null))}
           ${chipAdoptionChartSvg({ globalWeeks: globalGws, userChips: chips })}
           <div class="legend-row">
@@ -693,8 +694,8 @@ async function dreamTeam(root) {
   const lookup = new Map(players.map((p) => [p.id, p]));
   currentHelpContext = { model: meta.default_model };
 
-  root.innerHTML = `<h1 class="heading-with-help">Dream Team ${helpButton("dream-team", "Dream Team")}</h1>
-    <p class="muted" id="dream-description"></p>
+  root.innerHTML = `<h1>Dream Team</h1>
+    <p class="muted"><span id="dream-description"></span> ${helpButton("dream-team", "Dream Team")}</p>
     <p class="notice" id="snapshot-age"></p>
     <section class="card">
       <div class="title-row">
@@ -947,10 +948,10 @@ async function clubFixture(root) {
     <section class="card">
       <div class="title-row">
         <div>
-          <h2 class="mb-2 heading-with-help">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"} ${helpButton("matchup-matrix", "Matchup Rating Matrix")}</h2>
+          <h2 class="mb-2">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"}</h2>
           <p class="muted sub-note">${hasXg
             ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). Click any club to inspect past Gameweeks &amp; attacking share below.`
-            : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."}</p>
+            : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."} ${helpButton("matchup-matrix", hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix")}</p>
         </div>
       </div>
       <div class="matchup-controls">
@@ -1102,8 +1103,8 @@ async function clubFixture(root) {
         <div class="club-subsection">
           <div class="club-subsection-head">
             <div>
-              <h3 class="heading-with-help">Club Attacking Share ${helpButton("club-details", "Club Details and Attacking Share")}</h3>
-              <p class="muted sub-note-sm">Club total: <b>${number(windowData.club_xgi, 2)}</b> xGI (${number(windowData.club_xg, 2)} xG · ${number(windowData.club_xa, 2)} xA) across ${windowData.fixtures_count} matches · % uses true club total</p>
+              <h3>Club Attacking Share</h3>
+              <p class="muted sub-note-sm">Club total: <b>${number(windowData.club_xgi, 2)}</b> xGI (${number(windowData.club_xg, 2)} xG · ${number(windowData.club_xa, 2)} xA) across ${windowData.fixtures_count} matches · % uses true club total ${helpButton("club-details", "Club Details and Attacking Share")}</p>
             </div>
             <div class="share-controls">
               <div class="seg" role="group" aria-label="Attacking share metric">
@@ -1373,8 +1374,8 @@ async function explorer(root) {
   const lookup = new Map(players.map((p) => [p.id, p]));
   currentHelpContext = { model: meta.default_model };
 
-  root.innerHTML = `<h1 class="heading-with-help">Player Explorer ${helpButton("explorer-projections", "Player Explorer projections")}</h1>
-    <p class="muted">Champion ${escape(meta.default_model)} · Projections generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · FPL deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""}</p>
+  root.innerHTML = `<h1>Player Explorer</h1>
+    <p class="muted">Champion ${escape(meta.default_model)} · Projections generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · FPL deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""} ${helpButton("explorer-projections", "Player Explorer projections")}</p>
     <p class="notice" id="snapshot-age"></p>
     <section class="card control-card">
       <div class="row">
@@ -1422,8 +1423,8 @@ async function explorer(root) {
     <section class="card" id="scatter-card">
       <div class="title-row scatter-head">
         <div>
-          <h2 class="heading-with-help">Value &amp; Differential Landscape ${helpButton("explorer-chart", "Value and Differential Landscape")}</h2>
-          <p class="muted sub-note">Y-axis synced to shared metric: <strong id="scatter-metric-note">Total xP / GW</strong></p>
+          <h2>Value &amp; Differential Landscape</h2>
+          <p class="muted sub-note">Y-axis synced to shared metric: <strong id="scatter-metric-note">Total xP / GW</strong> ${helpButton("explorer-chart", "Value and Differential Landscape")}</p>
         </div>
       </div>
       <div class="scatter-viewbar">
@@ -1869,7 +1870,8 @@ async function explorer(root) {
           <p class="muted">Modified FDR uses Official difficulty shifted by −0.25 at home or +0.25 away, averaged across fixtures in a Double Gameweek.</p>
         </div>
         <div class="detail-section">
-          <h3 class="heading-with-help">Reality Check ${helpButton("explorer-reality-check", "Reality Check and DefCon")}</h3><p class="muted">${scope}. Forward projection rates use the selected Planning Horizon.</p>
+          <h3>Reality Check</h3>
+          <p class="muted">${scope}. Forward projection rates use the selected Planning Horizon. ${helpButton("explorer-reality-check", "Reality Check and DefCon")}</p>
           ${realityCheckTriadHtml({
             pos: p.pos,
             actMins,
