@@ -35,4 +35,5 @@
 - `2026-27+` captures full Official Main FPL + FPL Challenge match stats and raw JSONs on every `refresh_data` run (`--official-only` fails loudly if either endpoint is incomplete).
 - `S-1` (`2025-26`) and `S-2` (`2024-25`) support leakage-free backtesting on the 8 parity-verified shot/creation/DefCon columns with zero train-vs-live definition drift.
 - Stub fields (`tackled`, `outside_box_shots_on_target`, all zeros in `2026-27 GW1`) stay excluded from `CHALLENGE_PERF_COLS` for now; keeping raw JSON allows retroactive extraction later if FPL populates them.
-- `update-fpl-site.yml` runs `refresh_data --official-only` automatically every ~6h for live Site projections with `contents: read`; git-pinning `data/archive/2026-27/` stays manual local refresh + commit/push unless a dedicated scheduled pin-commit workflow is added later.
+- `update-fpl-site.yml` runs `refresh_data --official-only` automatically every ~6h for live Site projections with `contents: read`.
+- `.github/workflows/pin-live-season.yml` runs weekly (Tuesday 06:00 UTC + `workflow_dispatch`) and pushes `data/archive/<LIVE_SEASON>/` to orphan branch `live-season-pin` whenever `official_content_hash` changes, preventing loss before the summer API reset while keeping `main` clean until the single season-end freeze PR (`git checkout origin/live-season-pin -- data/archive/<season>`).

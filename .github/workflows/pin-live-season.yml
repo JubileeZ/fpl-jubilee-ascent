@@ -1,0 +1,75 @@
+name: Pin Live Season Archive
+
+on:
+  schedule:
+    # Weekly Tuesday 06:00 UTC after Monday fixtures settle.
+    - cron: '0 6 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-season-pin
+  cancel-in-progress: false
+
+jobs:
+  pin-live-season:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install uv and frozen environment
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14"
+
+      - name: Sync frozen dependencies
+        run: uv sync --locked
+
+      - name: Resolve live season
+        shell: bash
+        run: |
+          LIVE_SEASON=$(uv run --no-sync python -c "from features.expected_role_prior import LIVE_SEASON; print(LIVE_SEASON)")
+          echo "LIVE_SEASON=${LIVE_SEASON}" >> "$GITHUB_ENV"
+          echo "Resolved LIVE_SEASON=${LIVE_SEASON}"
+
+      - name: Fetch Official FPL + FPL Challenge data
+        run: uv run --no-sync python -m commands.refresh_data --official-only --concurrency 10
+
+      - name: Publish changed archive to live-season-pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE_DIR="data/archive/${LIVE_SEASON}"
+          NEW_HASH="$(tr -d '[:space:]' < "${ARCHIVE_DIR}/official_content_hash")"
+          git fetch origin live-season-pin || true
+          PREV_HASH="$(git show "origin/live-season-pin:${ARCHIVE_DIR}/official_content_hash" 2>/dev/null | tr -d '[:space:]' || true)"
+          if [ -n "$PREV_HASH" ] && [ "$NEW_HASH" = "$PREV_HASH" ]; then
+            echo "Official content hash unchanged (${NEW_HASH}); skipping push."
+            exit 0
+          fi
+
+          WORK="$RUNNER_TEMP/live-season-pin-work"
+          if git show-ref --verify --quiet refs/remotes/origin/live-season-pin; then
+            git worktree add --force "$WORK" origin/live-season-pin
+          else
+            git worktree add --orphan -b live-season-pin "$WORK"
+          fi
+          rm -rf "${WORK}/${ARCHIVE_DIR}"
+          mkdir -p "${WORK}/${ARCHIVE_DIR}"
+          cp -R "${ARCHIVE_DIR}/." "${WORK}/${ARCHIVE_DIR}/"
+          cd "$WORK"
+          if [ -z "$(git status --porcelain -- "${ARCHIVE_DIR}")" ]; then
+            echo "No archive changes detected."
+            exit 0
+          fi
+          git add -A "${ARCHIVE_DIR}"
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "data: pin ${LIVE_SEASON} Official FPL + Challenge (${NEW_HASH:0:12})"
+          git push origin HEAD:live-season-pin
