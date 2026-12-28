@@ -18,6 +18,7 @@ async def test_daily_official_refresh_rejects_missing_player_summary(tmp_path: P
         patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=bootstrap)),
         patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[{"id": 1}])),
         patch("commands.refresh_data.fetch_element_summary", summary),
+        patch("commands.refresh_data.sync_challenge_data", AsyncMock(return_value=(0, 0))),
         patch("commands.refresh_data.get_jwt_token", AsyncMock()) as auth,
         patch("commands.refresh_data.pin_season_archive") as pin,
         pytest.raises(RuntimeError, match="Official FPL refresh incomplete"),
@@ -47,6 +48,7 @@ async def test_refresh_data_fetches_player_summaries():
     with patch("commands.refresh_data.fetch_bootstrap_static", mock_fetch_bootstrap), \
          patch("commands.refresh_data.fetch_gameweek_fixtures", mock_fetch_fixtures), \
          patch("commands.refresh_data.fetch_element_summary", mock_fetch_summary), \
+         patch("commands.refresh_data.sync_challenge_data", AsyncMock(return_value=(0, 0))), \
          patch("commands.refresh_data.get_jwt_token", mock_get_jwt), \
          mock_process as mock_process_dir, \
          patch("commands.refresh_data.append_price_snapshot") as mock_price_snapshot, \
@@ -88,6 +90,7 @@ async def test_refresh_data_logs_hash_and_does_not_invoke_git(caplog):
     pin = LiveSeasonPin(processed_dir=MagicMock(name="processed"), content_hash="deadbeef", changed=False)
     with patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=mock_bootstrap)), \
          patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[])), \
+         patch("commands.refresh_data.sync_challenge_data", AsyncMock(return_value=(0, 0))), \
          patch("commands.refresh_data.get_jwt_token", AsyncMock(side_effect=Exception("No auth"))), \
          patch("commands.refresh_data.process_directory"), \
          patch("commands.refresh_data.append_price_snapshot"), \
@@ -111,6 +114,7 @@ async def test_refresh_data_concurrency_and_milestones(caplog: pytest.LogCapture
     pin = LiveSeasonPin(processed_dir=MagicMock(name="processed"), content_hash="beef", changed=False)
     with patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=mock_bootstrap)), \
          patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[])), \
+         patch("commands.refresh_data.sync_challenge_data", AsyncMock(return_value=(0, 0))), \
          patch("commands.refresh_data.fetch_element_summary", AsyncMock(return_value={"history": []})) as mock_summary, \
          patch("commands.refresh_data.get_jwt_token", AsyncMock(side_effect=Exception("No auth"))), \
          patch("commands.refresh_data.process_directory"), \
@@ -150,6 +154,7 @@ async def test_refresh_data_unauthenticated_with_entry_id(tmp_path: Path) -> Non
 
     with patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=mock_bootstrap)), \
          patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[])), \
+         patch("commands.refresh_data.sync_challenge_data", AsyncMock(return_value=(0, 0))), \
          patch("commands.refresh_data.fetch_element_summary", AsyncMock(return_value={"history": []})), \
          patch("commands.refresh_data.get_jwt_token", AsyncMock(side_effect=Exception("No auth"))), \
          patch("commands.refresh_data.fetch_entry_summary", AsyncMock(return_value=mock_entry_summary)) as mock_summary, \
@@ -234,6 +239,7 @@ async def test_refresh_data_authenticated_active_chip_fetches_entry_history(tmp_
     mock_hist = AsyncMock(return_value={"chips": [], "current": [{"event": 1, "event_transfers": 0, "event_transfers_cost": 0}]})
     with patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=mock_bootstrap)), \
          patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[])), \
+         patch("commands.refresh_data.sync_challenge_data", AsyncMock(return_value=(0, 0))), \
          patch("commands.refresh_data.get_jwt_token", AsyncMock(return_value="tok")), \
          patch("commands.refresh_data.fetch_user_details", AsyncMock(return_value={"player": {"entry": 42}})), \
          patch("commands.refresh_data.fetch_user_team", AsyncMock(return_value=mock_my_team)), \
@@ -257,6 +263,7 @@ async def test_refresh_data_syncs_availability_history_and_fails_soft(tmp_path: 
 
     with patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=mock_bootstrap)), \
          patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[])), \
+         patch("commands.refresh_data.sync_challenge_data", AsyncMock(return_value=(0, 0))), \
          patch("commands.refresh_data.get_jwt_token", AsyncMock(side_effect=Exception("No auth"))), \
          patch("commands.refresh_data.process_directory"), \
          patch("commands.refresh_data.append_price_snapshot"), \
@@ -279,6 +286,7 @@ async def test_refresh_data_syncs_availability_history_and_fails_soft(tmp_path: 
     caplog.clear()
     with patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=mock_bootstrap)), \
          patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[])), \
+         patch("commands.refresh_data.sync_challenge_data", AsyncMock(return_value=(0, 0))), \
          patch("commands.refresh_data.get_jwt_token", AsyncMock(side_effect=Exception("No auth"))), \
          patch("commands.refresh_data.process_directory"), \
          patch("commands.refresh_data.append_price_snapshot"), \
@@ -290,5 +298,61 @@ async def test_refresh_data_syncs_availability_history_and_fails_soft(tmp_path: 
         await main(["--season", "2026-27"])
 
     assert "Causal availability history sync skipped: boom" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_sync_challenge_data_fetches_bootstrap_and_summaries() -> None:
+    from commands.refresh_data import sync_challenge_data
+
+    mock_bs = {"elements": [{"id": 10}, {"id": 20}]}
+    mock_summary = AsyncMock(return_value={"history": []})
+    with patch("commands.refresh_data.fetch_challenge_bootstrap_static", AsyncMock(return_value=mock_bs)) as m_bs, \
+         patch("commands.refresh_data.fetch_challenge_element_summary", mock_summary):
+        ok, failed = await sync_challenge_data(MagicMock(), concurrency=5, official_only=False)
+
+    m_bs.assert_called_once()
+    assert mock_summary.call_count == 2
+    assert (ok, failed) == (2, 0)
+
+
+@pytest.mark.asyncio
+async def test_official_only_fails_when_challenge_incomplete(tmp_path: Path) -> None:
+    from commands.refresh_data import main
+
+    bootstrap = {"events": [{"id": 16, "is_current": True}], "elements": [{"id": 101}]}
+    ch_bootstrap = {"elements": [{"id": 201}]}
+    with (
+        patch("clients.fpl_api.RAW_CACHE_DIR", tmp_path),
+        patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=bootstrap)),
+        patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[{"id": 1}])),
+        patch("commands.refresh_data.fetch_element_summary", AsyncMock(return_value={"history": []})),
+        patch("commands.refresh_data.fetch_challenge_bootstrap_static", AsyncMock(return_value=ch_bootstrap)),
+        patch("commands.refresh_data.fetch_challenge_element_summary", AsyncMock(side_effect=RuntimeError("timeout"))),
+        patch("commands.refresh_data.pin_season_archive") as pin,
+        pytest.raises(RuntimeError, match="Official FPL Challenge refresh incomplete"),
+    ):
+        await main(["--official-only"])
+    pin.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_skip_challenge_bypasses_challenge_fetch() -> None:
+    from commands.refresh_data import main
+
+    mock_bootstrap = {"events": [{"id": 1, "is_current": True}], "elements": []}
+    pin = LiveSeasonPin(processed_dir=MagicMock(), content_hash="abc", changed=False)
+    mock_ch = AsyncMock(return_value=(0, 0))
+    with patch("commands.refresh_data.fetch_bootstrap_static", AsyncMock(return_value=mock_bootstrap)), \
+         patch("commands.refresh_data.fetch_gameweek_fixtures", AsyncMock(return_value=[])), \
+         patch("commands.refresh_data.sync_challenge_data", mock_ch), \
+         patch("commands.refresh_data.get_jwt_token", AsyncMock(side_effect=Exception("No auth"))), \
+         patch("commands.refresh_data.process_directory"), \
+         patch("commands.refresh_data.append_price_snapshot"), \
+         patch("commands.refresh_data.sync_availability_history_cache", return_value=None), \
+         patch("commands.refresh_data.prune_stale_element_summaries", return_value=0), \
+         patch("commands.refresh_data.pin_season_archive", return_value=pin):
+        await main(["--skip-challenge"])
+    mock_ch.assert_not_awaited()
+
 
 

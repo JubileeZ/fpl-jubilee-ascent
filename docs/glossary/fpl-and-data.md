@@ -69,23 +69,23 @@ Raw JSON responses from the FPL API stored in `data/raw/`. Live working copy; no
 _Avoid_: Cache, historical data, Season Archive
 
 **Season Archive**:
-Git-tracked Official FPL capture for one season-year under `data/archive/<YYYY-YY>/` (raw JSON plus core processed parquet: clubs, players, fixtures, gameweeks, player_performances, price_history). Completed seasons frozen. Live season is the Live Season Pin. Official FPL tables only.
+Git-tracked Official FPL capture (Main FPL + Official FPL Challenge raw JSON and core processed parquet: clubs, players, fixtures, gameweeks, player_performances, price_history) for one season-year under `data/archive/<YYYY-YY>/`. Completed seasons frozen (except ADR 0086 one-time audited 8-column backfill into `2024-25` and `2025-26`). Live season is the Live Season Pin.
 _Avoid_: gitignoring archive, committing live Raw Cache, User Squad / `me.json` / `my_team_*` / `user_*` in archive, parquet-only pin, treating vaastav live pull as the archive method
 
 **Live Season Pin**:
-The live season-year Season Archive folder. Mutating Official FPL capture, including unfinished Gameweeks. Disk pin on every refresh. Git commit only when canonical Official FPL content hash moves. Refresh does not git commit.
+The live season-year Season Archive folder. Mutating Official FPL capture (Main FPL + Official FPL Challenge), including unfinished Gameweeks. Disk pin on every refresh. Git commit only when canonical Official FPL content hash moves. Refresh does not git commit.
 _Avoid_: deadline-only git cadence, auto-commit from ingest, per-Gameweek duplicate raw trees, Git LFS/DVC for this corpus, machine-sync of User Squad via git
 
 **Operational Dataset**:
-Production Player, Club, Fixture, and performance tables. Official FPL API responses plus Season Archives of those responses only. Live Official tables under `data/processed` must match Live Season Pin Official tables after resolve; User Squad excluded from that match.
+Production Player, Club, Fixture, and performance tables. Official Main FPL and Official FPL Challenge API responses plus Season Archives of those responses (including ADR 0086 audited 8-column backfill for `2024-25`/`2025-26`). Live Official tables under `data/processed` must match Live Season Pin Official tables after resolve; User Squad excluded from that match.
 _Avoid_: Dual-Source websites, FBref, Understat, live vaastav pull, editorial XI as Feature Contract input, leftover `data/processed` Official tables that disagree with the Live Season Pin
 
 **Research-Only Evidence**:
-Third-party or editorial numbers allowed in a Research Note. May justify a frozen constant. Must not feed Feature Contract, Raw Cache, Season Archive ingest, or Model Champion inputs.
+Third-party or editorial numbers allowed in a Research Note. May justify a frozen constant. Must not feed Feature Contract, Raw Cache, Season Archive ingest, or Model Champion inputs (except ADR 0086 one-time parity-verified backfill).
 _Avoid_: FBref client in production, Understat parquet as Event Rates, Dual-Source scrape as xMins
 
 **Player Code Mapping**:
-The cross-season identity resolution technique that links transient annual FPL element `id` values across seasons using the immutable FPL `code` field (with name/position fallback).
+The cross-season identity resolution technique that links transient annual FPL element `id` values across seasons (and between Main FPL and FPL Challenge APIs) using the immutable FPL `code` field (with name/position fallback).
 _Avoid_: ID matching, element_id join
 
 **Availability Snapshot**:
@@ -97,11 +97,11 @@ Gitignored local directory `data/external/<provider>/<season>/` (default `data/e
 _Avoid_: Storing third-party CSVs in `data/archive/`, committing external provider files, discarding external CSVs after one solve
 
 **Operational Data Space**:
-The strictly bounded input data universe available to candidate projection models. Defined as the union of pre-match target Gameweek features $\mathcal{F}_g$ (`features.<col>`) emitted by `build_features()` and pre-deadline fixture performance history $\mathcal{H}_{<g}$ (`history.<col>`) emitted by `completed_performance_rows()` from `player_performances.parquet`. Candidate hypotheses must derive strictly from this space.
+The strictly bounded input data universe available to candidate projection models. Defined as the union of pre-match target Gameweek features $\mathcal{F}_g$ (`features.<col>`) emitted by `build_features()` and pre-deadline fixture performance history $\mathcal{H}_{<g}$ (`history.<col>`) emitted by `completed_performance_rows()` from `player_performances.parquet` (including Official FPL Challenge per-match columns). Candidate hypotheses must derive strictly from this space.
 _Avoid_: External data feeds, untracked covariates, live streaming telemetry
 
 **Forbidden Telemetry**:
-Data fields and event streams explicitly unobserved in the Operational Data Space and forbidden in candidate proposals: player tracking/spatial XY coordinates, sprint speeds, pass completion maps, aerial duel rates, team possession %, PPDA, betting market odds/spreads, weather conditions, referee statistics, and minute-level live event feeds. Proposals requiring forbidden telemetry are blocked at ingestion.
+Data fields and event streams explicitly unobserved in the Operational Data Space and forbidden in candidate proposals: player tracking/spatial XY coordinates, sprint speeds, spatial pass completion maps (scalar per-match pass counts from Official FPL Challenge are permitted), aerial duel rates, team possession %, PPDA, betting market odds/spreads, weather conditions, referee statistics, and minute-level live event feeds. Proposals requiring forbidden telemetry are blocked at ingestion.
 _Avoid_: Hallucinated inputs, bookmaker spreads, tempo telemetry
 
 **Causal Historical Derivation**:

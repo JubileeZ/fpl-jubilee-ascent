@@ -19,6 +19,8 @@ configure_utf8_stdio()
 
 from clients.fpl_api import (
     fetch_bootstrap_static,
+    fetch_challenge_bootstrap_static,
+    fetch_challenge_element_summary,
     fetch_gameweek_fixtures,
     fetch_user_details,
     fetch_user_team,
@@ -62,6 +64,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--official-only", action="store_true",
         help="Skip squad endpoints and require complete Official FPL inputs before pinning.",
+    )
+    parser.add_argument(
+        "--skip-challenge",
+        action="store_true",
+        help="Skip FPL Challenge API endpoints.",
     )
     parser.add_argument(
         "--rebuild-roles",
@@ -265,6 +272,60 @@ async def sync_public_entry_squad(
         return False
 
 
+async def sync_challenge_data(
+    client: httpx.AsyncClient,
+    *,
+    concurrency: int,
+    official_only: bool = False,
+) -> tuple[int, int]:
+    """Fetch Official FPL Challenge bootstrap-static and all player element summaries."""
+    logger.info("Fetching Official FPL Challenge bootstrap-static data...")
+    challenge_bootstrap = await fetch_challenge_bootstrap_static(client, write_cache=not official_only)
+    challenge_elements = challenge_bootstrap.get("elements", []) if isinstance(challenge_bootstrap, dict) else []
+    if official_only and not challenge_elements:
+        raise RuntimeError("Official FPL Challenge refresh incomplete: missing bootstrap elements.")
+    if official_only:
+        save_raw_cache("challenge_bootstrap_static.json", challenge_bootstrap, strict=True)
+
+    challenge_ids = [int(el["id"]) for el in challenge_elements]
+    logger.info(
+        f"Fetching FPL Challenge summaries for all {len(challenge_ids)} players (concurrency limit = {concurrency})..."
+    )
+    semaphore = asyncio.Semaphore(concurrency)
+    completed = 0
+    failed = 0
+    start_time = time.perf_counter()
+
+    async def fetch_one(cid: int) -> None:
+        nonlocal completed, failed
+        async with semaphore:
+            try:
+                summary = await fetch_challenge_element_summary(client, cid, write_cache=not official_only)
+                if official_only:
+                    if not isinstance(summary, dict) or not isinstance(summary.get("history"), list):
+                        raise ValueError("Missing Challenge player summary history")
+                    save_raw_cache(f"challenge_element_summary_{cid}.json", summary, strict=True)
+            except Exception as exc:
+                failed += 1
+                logger.error(f"Failed to fetch FPL Challenge summary for player {cid}: {exc}")
+            finally:
+                completed += 1
+                if completed % 100 == 0 or completed == len(challenge_ids):
+                    logger.info(f"Challenge progress: fetched {completed}/{len(challenge_ids)} player summaries.")
+
+    if challenge_ids:
+        await asyncio.gather(*(fetch_one(cid) for cid in challenge_ids))
+        elapsed = time.perf_counter() - start_time
+        rate = len(challenge_ids) / elapsed if elapsed > 0 else 0.0
+        logger.info(
+            f"Fetched {len(challenge_ids)} FPL Challenge summaries in {elapsed:.1f}s ({rate:.1f} req/s)."
+        )
+
+    if official_only and failed:
+        raise RuntimeError(f"Official FPL Challenge refresh incomplete: {failed} player summaries failed.")
+    return completed - failed, failed
+
+
 async def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     if args.rebuild_roles or args.keep_roles:
@@ -328,6 +389,15 @@ async def main(argv: list[str] | None = None) -> None:
         
         if args.official_only and failed:
             raise RuntimeError(f"Official FPL refresh incomplete: {failed} player summaries failed.")
+
+        if not args.skip_challenge:
+            if args.official_only:
+                await sync_challenge_data(client, concurrency=args.concurrency, official_only=True)
+            else:
+                try:
+                    await sync_challenge_data(client, concurrency=args.concurrency, official_only=False)
+                except Exception as exc:
+                    logger.warning(f"Skipping FPL Challenge enrichment: {exc}")
 
         if not args.official_only:
             # Check authentication to fetch user-specific squad details

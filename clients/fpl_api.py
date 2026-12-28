@@ -13,6 +13,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_CACHE_DIR = PROJECT_ROOT / "data" / "raw"
 
 BASE_URL = "https://fantasy.premierleague.com/api"
+CHALLENGE_BASE_URL = "https://fplchallenge.premierleague.com/api"
 
 
 def is_purchase_eligible(element: Mapping[str, Any]) -> bool:
@@ -97,6 +98,28 @@ async def fetch_element_summary(
     data = await _make_get_request(client, url)
     if write_cache:
         save_raw_cache(f"element_summary_{player_id}.json", data)
+    return data
+
+
+async def fetch_challenge_bootstrap_static(
+    client: httpx.AsyncClient, write_cache: bool = True
+) -> dict[str, Any]:
+    """Fetch Official FPL Challenge bootstrap-static endpoint."""
+    url = f"{CHALLENGE_BASE_URL}/bootstrap-static/"
+    data = await _make_get_request(client, url)
+    if write_cache:
+        save_raw_cache("challenge_bootstrap_static.json", data)
+    return data
+
+
+async def fetch_challenge_element_summary(
+    client: httpx.AsyncClient, player_id: int, write_cache: bool = True
+) -> dict[str, Any]:
+    """Fetch Official FPL Challenge historical and fixture summary for a specific player."""
+    url = f"{CHALLENGE_BASE_URL}/element-summary/{player_id}/"
+    data = await _make_get_request(client, url)
+    if write_cache:
+        save_raw_cache(f"challenge_element_summary_{player_id}.json", data)
     return data
 
 

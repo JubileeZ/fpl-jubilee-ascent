@@ -289,3 +289,49 @@ def test_process_directory_parses_status_for_entry_and_backfills_set_2(tmp_path:
     assert len(chips_post) == 1
     assert int(chips_post.iloc[0]["chip_set"]) == 2
     assert chips_post.iloc[0]["status"] == "played"
+
+
+def test_process_directory_merges_challenge_stats_by_code(tmp_path: Path) -> None:
+    input_dir = tmp_path / "raw"
+    output_dir = tmp_path / "processed"
+    input_dir.mkdir()
+    (input_dir / "bootstrap_static.json").write_text(json.dumps({
+        "teams": [{"id": 1, "name": "Arsenal", "short_name": "ARS", "strength": 4}],
+        "events": [{"id": 1, "name": "Gameweek 1", "finished": True, "is_current": True, "is_next": False}],
+        "elements": [{"id": 557, "code": 439509, "web_name": "Test", "team": 1, "element_type": 4, "now_cost": 80, "status": "a"}],
+    }), encoding="utf-8")
+    (input_dir / "element_summary_557.json").write_text(json.dumps({
+        "history": [{
+            "element": 557, "fixture": 1, "round": 1, "opponent_team": 2, "was_home": True,
+            "minutes": 90, "total_points": 6, "goals_scored": 1, "assists": 0,
+        }]
+    }), encoding="utf-8")
+    (input_dir / "challenge_bootstrap_static.json").write_text(json.dumps({
+        "elements": [{"id": 554, "code": 439509, "web_name": "Test"}],
+    }), encoding="utf-8")
+    (input_dir / "challenge_element_summary_554.json").write_text(json.dumps({
+        "history": [{
+            "element": 554, "fixture": 1, "round": 1, "minutes": 90,
+            "total_shots": 4, "shots_on_target": 2, "attempts_obox": 1, "key_passes": 3,
+            "clearances_blocks_interceptions": 2, "interceptions": 1, "recoveries": 5,
+            "fouls": 1, "fouls_won": 2, "dribbles": 3, "tackles": 1, "successful_tackles": 1,
+            "attempted_passes": 25, "completed_passes": 20, "pass_percentage_90": 0,
+            "total_headed_attempts": 1, "outside_box_goals": 0, "big_chances_scored": 1,
+            "big_chances_created": 0, "open_play_crosses": 0, "winning_goals": 1,
+            "penalties_won": 0, "substitutions_off": 0, "team_win": 1, "team_draw": 0, "team_loss": 0,
+        }]
+    }), encoding="utf-8")
+
+    process_directory(input_dir, output_dir)
+    df_perf = pd.read_parquet(output_dir / "player_performances.parquet")
+    assert len(df_perf) == 1
+    row = df_perf.iloc[0]
+    assert int(row["player_id"]) == 557
+    assert int(row["fixture_id"]) == 1
+    assert int(row["total_shots"]) == 4
+    assert int(row["shots_on_target"]) == 2
+    assert int(row["attempts_obox"]) == 1
+    assert int(row["key_passes"]) == 3
+    assert int(row["recoveries"]) == 5
+    assert int(row["completed_passes"]) == 20
+
