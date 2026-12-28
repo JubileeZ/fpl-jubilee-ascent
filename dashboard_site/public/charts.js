@@ -217,7 +217,7 @@ function formatAxisVal(value, metric) {
   return fmtInt(value);
 }
 
-export function trajectoryChartSvg({ weeks, series, metric = "rank", logScale = false, chips = [] }) {
+export function trajectoryChartSvg({ weeks, series, metric = "rank", logScale = false }) {
   if (!weeks?.length || !series?.length) return `<p class="muted">No Gameweek history to plot.</p>`;
   const W = 720;
   const H = 260;
@@ -278,10 +278,10 @@ export function trajectoryChartSvg({ weeks, series, metric = "rank", logScale = 
     return `<text x="${xScale(gw).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#ababb3">GW${gw}</text>`;
   }).join("");
 
-  const chipByGw = new Map(chips.map((c) => [c.event, normalizeChip(c.name)]));
   const paths = series.map((s, si) => {
     const valid = s.points.filter((p) => Number.isFinite(p.value) && (!isRank || p.value > 0));
     if (!valid.length) return "";
+    const chipByGw = new Map((s.chips ?? []).map((c) => [c.event, normalizeChip(c.name)]));
     const color = si === 0 ? "#68b6ff" : RIVAL_COLORS[(si - 1) % RIVAL_COLORS.length];
     const d = valid.map((p, i) => `${i === 0 ? "M" : "L"}${xScale(p.gw).toFixed(1)},${yScale(p.value).toFixed(1)}`).join(" ");
     const dash = si === 0 ? "" : ' stroke-dasharray="5 4"';
@@ -291,7 +291,7 @@ export function trajectoryChartSvg({ weeks, series, metric = "rank", logScale = 
     const dots = valid.map((p) => {
       const cx = xScale(p.gw);
       const cy = yScale(p.value);
-      const code = si === 0 ? chipByGw.get(p.gw) : null;
+      const code = chipByGw.get(p.gw);
       const tip = `${s.name} · GW${p.gw}: ${formatAxisVal(p.value, metric)}${code ? ` (${code})` : ""}`;
       if (code) {
         return `<g>${chipGlyph(code, cx, cy, color)}<text x="${cx.toFixed(1)}" y="${(cy - 11).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="${color}">${code}</text><title>${esc(tip)}</title></g>`;

@@ -17,6 +17,8 @@ Desktop header with Ascent brand mark and four primary links (**My Season**, **D
 3. Copy the number after `/entry/` in the address bar. In `/entry/1234567/event/16`, use `1234567`.
 4. Paste it into **My Season → FPL Team ID** and select **Load My Season**.
 
+Mini-league **Compare** overlays up to three rivals on Season Trajectory. Chip markers use each manager’s line color and show the chip code in Overall Rank, Cumulative Pts, and GW Points.
+
 ## Explorer metrics and chart
 
 - Shared Explorer rail — structural filters (`Position`, `Club`, `Max £m`, `Min xMins`, `Hide unavailable`, `Planning Horizon`), shared metric preset (`Total xP`, `Attacking`, `Defensive`, `Custom` multi-select across 8 components, `/ GW` or `/ 90`), searchable multi-select picker (≤4 players; cyan rings on 3D plot, full pool retained).
@@ -55,6 +57,8 @@ To verify immediately on main, dispatch `check` with overdue snapshot, verify ne
 ## Publish UI or bundled content changes
 
 Site source lives under `dashboard_site/`. Open existing Site source with Sites source workflow, preserve project identity and `r2: BUCKET` binding, and copy `build.mjs`, `worker.mjs`, and `public/` into Site checkout. Run `uv run python -m commands.export_dashboard`, then `uv run python -m dashboard_site.export_snapshot data/dashboard_data.json <site-checkout>/snapshot`. Snapshot exports `projections.json` only (research notes and static methodology JSON are no longer bundled). Run `node build.mjs` from Site checkout, package, and publish public. Existing stored snapshot takes precedence over bundled seed.
+
+Contextual help uses muted question marks beside the text they explain across My Season, Dream Team, Player Explorer, and Club & Fixture.
 
 **Contextual help sync rule:** Whenever projection math, Champion model behavior, Matchup Rating, Dream Team optimization, or Site metric calculations change, update `dashboard_site/public/help.js` in the same change.
 
