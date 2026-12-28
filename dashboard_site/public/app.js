@@ -22,11 +22,11 @@ import {
   mountExplorerScatter,
   scatterMetricLabel,
 } from "./scatter3d.js";
+import { helpButton, initHelpDialog, openHelpDialog } from "./help.js";
 import { snapshotAge } from "./snapshot.js";
 import { table } from "./table.js";
 
 const main = document.querySelector("#main");
-const more = document.querySelector("#site-more");
 const position = { G: "GKP", D: "DEF", M: "MID", F: "FWD" };
 const formatted = new Intl.NumberFormat("en-GB");
 const el = (selector, root = document) => root.querySelector(selector);
@@ -98,6 +98,7 @@ const uiState = {
 const playerCatalog = new Map();
 let activeViewSync = null;
 let currentPage = "my-season";
+let currentHelpContext = {};
 
 function indexPlayers(players) {
   for (const p of players ?? []) {
@@ -438,7 +439,7 @@ function mySeason(root) {
           ${deltaComboChartSvg({ weeks: deltaWeeks, chips })}
         </section>
         <section class="card">
-          <h2>Chip Inventory &amp; Field Timing</h2>
+          <h2 class="heading-with-help">Chip Inventory &amp; Field Timing ${helpButton("my-season-chips", "Chip Swing and Net Points")}</h2>
           ${buildChipInventoryHtml(chips, snapshot.meta.planning_gw_ids?.[0] ?? (latest?.gw === 38 ? 39 : null))}
           ${chipAdoptionChartSvg({ globalWeeks: globalGws, userChips: chips })}
           <div class="legend-row">
@@ -690,8 +691,9 @@ async function dreamTeam(root) {
     uiState.dreamPeriod = "actual";
   }
   const lookup = new Map(players.map((p) => [p.id, p]));
+  currentHelpContext = { model: meta.default_model };
 
-  root.innerHTML = `<h1>Dream Team</h1>
+  root.innerHTML = `<h1 class="heading-with-help">Dream Team ${helpButton("dream-team", "Dream Team")}</h1>
     <p class="muted" id="dream-description"></p>
     <p class="notice" id="snapshot-age"></p>
     <section class="card">
@@ -923,6 +925,12 @@ async function clubFixture(root) {
     : buildLegacyClubMatchups(players, weeks);
   const hasXg = Boolean(matchups.has_xg_history);
   const clubRows = matchups.clubs ?? [];
+  currentHelpContext = {
+    model: meta.default_model,
+    hasXg,
+    leagueXg: matchups.league_xg,
+    leagueXgc: matchups.league_xgc,
+  };
 
   if (!hasXg) {
     uiState.fdrSort = { key: "avg_fdr", dir: 1 };
@@ -939,7 +947,7 @@ async function clubFixture(root) {
     <section class="card">
       <div class="title-row">
         <div>
-          <h2 class="mb-2">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"}</h2>
+          <h2 class="mb-2 heading-with-help">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"} ${helpButton("matchup-matrix", "Matchup Rating Matrix")}</h2>
           <p class="muted sub-note">${hasXg
             ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). Click any club to inspect past Gameweeks &amp; attacking share below.`
             : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."}</p>
@@ -1094,7 +1102,7 @@ async function clubFixture(root) {
         <div class="club-subsection">
           <div class="club-subsection-head">
             <div>
-              <h3>Club Attacking Share</h3>
+              <h3 class="heading-with-help">Club Attacking Share ${helpButton("club-details", "Club Details and Attacking Share")}</h3>
               <p class="muted sub-note-sm">Club total: <b>${number(windowData.club_xgi, 2)}</b> xGI (${number(windowData.club_xg, 2)} xG · ${number(windowData.club_xa, 2)} xA) across ${windowData.fixtures_count} matches · % uses true club total</p>
             </div>
             <div class="share-controls">
@@ -1363,8 +1371,9 @@ async function explorer(root) {
   const clubs = [...new Set(players.map((p) => p.team).filter(Boolean))].sort();
   const clubNames = new Map(players.map((player) => [player.team_id, player.team]));
   const lookup = new Map(players.map((p) => [p.id, p]));
+  currentHelpContext = { model: meta.default_model };
 
-  root.innerHTML = `<h1>Player Explorer</h1>
+  root.innerHTML = `<h1 class="heading-with-help">Player Explorer ${helpButton("explorer-projections", "Player Explorer projections")}</h1>
     <p class="muted">Champion ${escape(meta.default_model)} · Projections generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · FPL deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""}</p>
     <p class="notice" id="snapshot-age"></p>
     <section class="card control-card">
@@ -1413,7 +1422,7 @@ async function explorer(root) {
     <section class="card" id="scatter-card">
       <div class="title-row scatter-head">
         <div>
-          <h2>Value &amp; Differential Landscape</h2>
+          <h2 class="heading-with-help">Value &amp; Differential Landscape ${helpButton("explorer-chart", "Value and Differential Landscape")}</h2>
           <p class="muted sub-note">Y-axis synced to shared metric: <strong id="scatter-metric-note">Total xP / GW</strong></p>
         </div>
       </div>
@@ -1860,7 +1869,7 @@ async function explorer(root) {
           <p class="muted">Modified FDR uses Official difficulty shifted by −0.25 at home or +0.25 away, averaged across fixtures in a Double Gameweek.</p>
         </div>
         <div class="detail-section">
-          <h3>Reality Check</h3><p class="muted">${scope}. Forward projection rates use the selected Planning Horizon.</p>
+          <h3 class="heading-with-help">Reality Check ${helpButton("explorer-reality-check", "Reality Check and DefCon")}</h3><p class="muted">${scope}. Forward projection rates use the selected Planning Horizon.</p>
           ${realityCheckTriadHtml({
             pos: p.pos,
             actMins,
@@ -2175,96 +2184,15 @@ async function explorer(root) {
   draw();
 }
 
-function renderGfmTable(block) {
-  const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
-  if (lines.length < 2 || !lines[1].includes("---")) return `<pre>${escape(block)}</pre>`;
-  const splitRow = (line) => line.replace(/^\||\|$/g, "").split("|").map((cell) => escape(cell.trim()));
-  const headers = splitRow(lines[0]);
-  const rows = lines.slice(2).map(splitRow);
-  return table(headers, rows);
-}
-
-function noteHtml(markdown) {
-  const parts = markdown.split(/\n\s*\n/);
-  return parts.map((part) => {
-    const trimmed = part.trim();
-    if (!trimmed) return "";
-    if (trimmed.startsWith("```")) return `<pre>${escape(trimmed.split("\n").slice(1, -1).join("\n"))}</pre>`;
-    if (trimmed.startsWith("|")) return renderGfmTable(trimmed);
-    const safe = escape(trimmed);
-    return safe.split("\n").map((line) => {
-      const heading = line.match(/^(#{1,6})\s+(.+)$/);
-      if (heading) { const level = Math.min(6, heading[1].length + 1); return `<h${level}>${heading[2]}</h${level}>`; }
-      return `<p>${line.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")}</p>`;
-    }).join("");
-  }).join("");
-}
-
-async function research(root) {
-  const topics = await get("/research.json");
-  root.innerHTML = `<h1>Research</h1><section class="card"><div class="row">
-    <label>Find research topic<input type="search"></label><label>Topic<select></select></label></div></section>
-    <article class="card" id="note"></article>`;
-  const search = el("input", root);
-  const select = el("select", root);
-  const note = el("#note", root);
-  let request = 0;
-  async function show() {
-    const current = ++request;
-    const topic = topics.find((t) => t.slug === select.value);
-    if (!topic) { note.innerHTML = empty("No matching topics."); return; }
-    note.textContent = "Loading research note…";
-    const path = `/research/${encodeURIComponent(topic.slug)}/${encodeURIComponent(topic.file)}`;
-    try {
-      const markdown = await get(path);
-      if (current !== request) return;
-      const repo = `https://github.com/JubileeZ/FPL-Jubilee-Ascent/blob/main/docs/research/${encodeURIComponent(topic.slug)}/`;
-      const st = String(topic.status || "").toLowerCase();
-      const stCls = st.includes("active") ? "status-active" : st.includes("shipped") ? "status-shipped" : "";
-      note.innerHTML = `<div class="title-row"><span class="status-pill ${stCls}">${escape(topic.status)}</span><a href="${path}" download>Download note</a></div>
-        <div class="note">${noteHtml(markdown)}</div>${topic.csv_files.length ? `<h3>Companion data</h3><ul>${topic.csv_files.map((name) => `<li><a href="${repo}${encodeURIComponent(name)}">${escape(name)}</a></li>`).join("")}</ul>` : ""}`;
-    } catch (error) {
-      if (current === request) message(note, error);
-    }
-  }
-  function filter() {
-    const query = search.value.trim().toLowerCase();
-    select.innerHTML = topics.filter((t) => `${t.title} ${t.slug}`.toLowerCase().includes(query)).map((t) => option(t.slug, t.title)).join("");
-    void show();
-  }
-  search.addEventListener("input", filter);
-  select.addEventListener("change", show);
-  filter();
-}
-
-async function methodology(root) {
-  const data = await get("/methodology.json");
-  const ledger = data.candidate_ledger_summary;
-  const total = Math.max(1, (ledger.shipped_count || 0) + (ledger.dead_count || 0));
-  const shippedPct = ((ledger.shipped_count || 0) / total) * 100;
-  root.innerHTML = `<h1>How Projections Work</h1><p class="muted">Champion at build time · ${escape(data.champion)}</p>
-    <section class="card"><h2>Projection Pipeline</h2>
-      <div class="pipeline-flow">${data.pipeline_layers.map((layer, i) => `<div class="pipe-step"><small>Layer ${i + 1}</small><div><b>${escape(layer.name)}</b></div></div>`).join("")}</div>
-    </section>
-    ${data.pipeline_layers.map((layer) => `<details class="card" open><summary>${escape(layer.name)}</summary>
-      <p>${escape(layer.summary)}</p><pre>${escape(layer.formula)}</pre><p>${escape(layer.details)}</p></details>`).join("")}
-    <section class="card"><h2>Candidate policy</h2><p>${escape(ledger.policy)}</p>
-      <svg class="ratio-bar" viewBox="0 0 100 18" preserveAspectRatio="none" role="img" aria-label="${ledger.shipped_count} shipped levers vs ${ledger.dead_count} dead levers">
-        <rect x="0" y="0" width="${shippedPct.toFixed(1)}" height="18" fill="#60e5b2"/>
-        <rect x="${shippedPct.toFixed(1)}" y="0" width="${(100 - shippedPct).toFixed(1)}" height="18" fill="#94a3b8"/>
-      </svg>
-      <div class="tiles">${tile("Shipped levers", ledger.shipped_count)}${tile("Dead levers", ledger.dead_count)}</div>
-      <details><summary>Comparison Slate</summary><p>${escape(ledger.slate.join(", "))}</p></details></section>`;
-}
-
-const views = { "my-season": mySeason, "dream-team": dreamTeam, explorer, "club-fixture": clubFixture, research, methodology };
-const pageTitles = { "my-season": "My Season", "dream-team": "Dream Team", explorer: "Player Explorer", "club-fixture": "Club & Fixture", research: "Research", methodology: "How Projections Work" };
+const views = { "my-season": mySeason, "dream-team": dreamTeam, explorer, "club-fixture": clubFixture };
+const pageTitles = { "my-season": "My Season", "dream-team": "Dream Team", explorer: "Player Explorer", "club-fixture": "Club & Fixture" };
 async function renderPage(moveFocus = false) {
   const startingFocus = document.activeElement;
   const hash = location.hash.slice(1);
   const page = Object.hasOwn(views, hash) ? hash : "my-season";
   currentPage = page;
   activeViewSync = null;
+  currentHelpContext = {};
   document.title = `${pageTitles[page]} · FPL Jubilee Ascent`;
   for (const link of document.querySelectorAll(".site-chrome nav a")) {
     if (link.hash === `#${page}`) link.setAttribute("aria-current", "page");
@@ -2287,23 +2215,15 @@ async function renderPage(moveFocus = false) {
   }
 }
 
-more.addEventListener("click", (event) => {
-  if (event.target.closest("a")) {
-    more.open = false;
-    el("summary", more).focus();
-  }
-});
-document.addEventListener("click", (event) => {
-  if (more.open && !more.contains(event.target)) more.open = false;
-});
-more.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && more.open) {
-    more.open = false;
-    el("summary", more).focus();
-  }
+initHelpDialog();
+main.addEventListener("click", (event) => {
+  const btn = event.target.closest("button[data-help]");
+  if (!btn) return;
+  event.preventDefault();
+  event.stopPropagation();
+  openHelpDialog(btn.dataset.help, currentHelpContext);
 });
 window.addEventListener("hashchange", () => {
-  more.open = false;
   window.scrollTo(0, 0);
   void renderPage(true);
 });

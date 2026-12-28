@@ -19,8 +19,7 @@
   #main > div > section ~ section { animation-delay: 90ms; }
 
   dialog[open] { animation: rise-in 260ms var(--ease-out); }
-  dialog[open]::backdrop,
-  .site-more[open] > nav { animation: fade-in 180ms ease-out; }
+  dialog[open]::backdrop { animation: fade-in 180ms ease-out; }
 
   :is(button, input, select, summary, .site-chrome a, .pitch-card) {
     transition: background-color 180ms ease, border-color 180ms ease,

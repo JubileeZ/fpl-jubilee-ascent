@@ -14,14 +14,14 @@ Update and republish `https://fpl-jubilee-ascent.jubileez.chatgpt.site` (public)
    - Done when working tree is clean on `origin/main`.
 2. **Open Site checkout:** Open existing public Site via Sites source workflow. Preserve project identity, `r2: BUCKET` binding, and Site secrets (`FPL_SITE_WRITE_KEY`).
    - Done when Site checkout is ready with `r2: BUCKET` intact.
-3. **Copy Site source:** Copy `dashboard_site/build.mjs` and `dashboard_site/worker.mjs` into `<site-checkout>`. Cleanly replace `<site-checkout>/public/` with `dashboard_site/public/` so removed assets clear.
+3. **Copy Site source:** Copy `dashboard_site/build.mjs` and `dashboard_site/worker.mjs` into `<site-checkout>`. Cleanly replace `<site-checkout>/public/` with `dashboard_site/public/` so removed assets clear. Verify `dashboard_site/public/help.js` matches current model and Site metric formulas before packaging.
    - Done when `<site-checkout>` matches `dashboard_site/` byte-for-byte.
-4. **Export bundled seed snapshot:** Run from repo root (omitting `--projection-only` so `methodology.json`, `research.json`, and `research/` refresh; live R2 snapshot keeps precedence):
+4. **Export bundled seed snapshot:** Run from repo root (live R2 snapshot keeps precedence):
    ```bash
    uv run python -m commands.export_dashboard
    uv run python -m dashboard_site.export_snapshot data/dashboard_data.json <site-checkout>/snapshot
    ```
-   - Done when `<site-checkout>/snapshot/` contains `projections.json`, `methodology.json`, `research.json`, and `research/`.
+   - Done when `<site-checkout>/snapshot/` contains `projections.json` (no `methodology.json`, `research.json`, or `research/`).
 5. **Build and publish:** From `<site-checkout>`, run `node build.mjs`. Before packaging, run `node --test tests/test_fpl_site_worker.mjs` from the FPL repo and verify `dist/server/index.js` exists in the Site checkout. Package and publish as **public**.
    - Done when Sites publish reports success.
 6. **Verify live Site & report:**

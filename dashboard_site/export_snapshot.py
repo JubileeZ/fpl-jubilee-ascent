@@ -7,11 +7,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-from dashboard_site.content import PROJECT_ROOT, get_model_methodology, get_research_topics
 from dashboard_site.actual_dream_team import actual_dream_team
 from features.expected_role_prior import LIVE_SEASON
 from projections.club_matchups import summarize_club_horizon
 from projections.explorer_slice import COMPONENT_KEYS
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 PLAYER_FIELDS = (
     "id", "name", "full_name", "pos", "pos_name", "team", "team_full", "team_id", "price",
@@ -133,18 +134,6 @@ def main() -> None:
             "projections_csv": (PROJECT_ROOT / "data" / f"{model}.csv").read_text(encoding="utf-8"),
         })
     write_json(args.destination / "projections.json", snapshot)
-    if args.projection_only:
-        return
-    write_json(args.destination / "methodology.json", get_model_methodology())
-    topics = get_research_topics()
-    write_json(args.destination / "research.json", topics)
-    for topic in topics:
-        slug = str(topic["slug"])
-        source = PROJECT_ROOT / "docs" / "research" / slug
-        target = args.destination / "research" / slug
-        target.mkdir(parents=True, exist_ok=True)
-        name = str(topic["file"])
-        (target / name).write_bytes((source / name).read_bytes())
 
 
 if __name__ == "__main__":
