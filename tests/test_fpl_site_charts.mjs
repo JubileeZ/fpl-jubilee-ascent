@@ -115,16 +115,18 @@ test("SVG and HTML chart builders produce valid accessible markup", () => {
   const traj = trajectoryChartSvg({
     weeks: [1, 2, 3],
     series: [
-      { name: "Me", points: [{ gw: 1, value: 500000 }, { gw: 2, value: 250000 }, { gw: 3, value: 120000 }] },
-      { name: "Rival", points: [{ gw: 1, value: 600000 }, { gw: 2, value: 400000 }, { gw: 3, value: 300000 }] },
+      { name: "Me", chips: [{ event: 2, name: "wildcard" }], points: [{ gw: 1, value: 500000 }, { gw: 2, value: 250000 }, { gw: 3, value: 120000 }] },
+      { name: "Rival", chips: [{ event: 2, name: "freehit" }], points: [{ gw: 1, value: 600000 }, { gw: 2, value: 400000 }, { gw: 3, value: 300000 }] },
+      { name: "No chips", points: [{ gw: 2, value: 350000 }] },
     ],
     metric: "rank",
     logScale: true,
-    chips: [{ event: 2, name: "wildcard" }],
   });
   assert.match(traj, /<svg[^>]+role="img"/);
   assert.match(traj, /stroke-dasharray="5 4"/);
-  assert.match(traj, />WC</);
+  assert.match(traj, />WC<\/text><title>Me · GW2: 250k \(WC\)<\/title>/);
+  assert.match(traj, />FH<\/text><title>Rival · GW2: 400k \(FH\)<\/title>/);
+  assert.match(traj, /<title>No chips · GW2: 350k<\/title>/);
 
   const delta = deltaComboChartSvg({
     weeks: [{ gw: 1, delta: 12, cumDelta: 12 }, { gw: 2, delta: -6, cumDelta: 6 }],
