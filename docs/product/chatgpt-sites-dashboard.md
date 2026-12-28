@@ -56,6 +56,8 @@ To verify immediately on main, dispatch `check` with overdue snapshot, verify ne
 
 Site source lives under `dashboard_site/`. Open existing Site source with Sites source workflow, preserve project identity and `r2: BUCKET` binding, and copy `build.mjs`, `worker.mjs`, and `public/` into Site checkout. Run `uv run python -m commands.export_dashboard`, then `uv run python -m dashboard_site.export_snapshot data/dashboard_data.json <site-checkout>/snapshot`. Snapshot exports `projections.json` only (research notes and static methodology JSON are no longer bundled). Run `node build.mjs` from Site checkout, package, and publish public. Existing stored snapshot takes precedence over bundled seed.
 
+Contextual help uses muted question marks beside the text they explain across My Season, Dream Team, Player Explorer, and Club & Fixture.
+
 **Contextual help sync rule:** Whenever projection math, Champion model behavior, Matchup Rating, Dream Team optimization, or Site metric calculations change, update `dashboard_site/public/help.js` in the same change.
 
 Local `data/dashboard_data.json` is gitignored and reflects the last export in that checkout. Its model and timestamp can be stale. Regenerate it before packaging a fresh bundled snapshot. For the model and timestamp currently served, sign in and check `meta.default_model` and `meta.projection_generated_at` in the [live projection snapshot](https://fpl-jubilee-ascent.jubileez.chatgpt.site/projections.json).
