@@ -214,7 +214,7 @@ xP / 90    = Horizon xP / (Horizon xMins / 90)`,
           heading: "Outlines, Focus & Filtering Rules",
           bullets: [
             "Dream Team overlays (when available for the selected Planning Horizon): solid outline = Starting XI, dashed outline = Bench.",
-            "Selected comparison picks (up to 4 players) receive cyan highlight rings across all camera presets.",
+            "Selected comparison picks (up to 6 players) receive cyan highlight rings across all camera presets.",
             "Focus Dream Team dims non-Dream-Team players without changing axis ranges, coordinates, or hiding any selected compare picks.",
             "Zero-minute season players are hidden from the scatter plot by default to reduce clutter (toggleable via the zero-minute checkbox). They remain fully visible in the Overview and By Gameweek tables.",
           ],

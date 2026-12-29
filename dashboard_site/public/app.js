@@ -72,7 +72,7 @@ async function get(url, options) {
   return result.headers.get("Content-Type")?.includes("application/json") ? result.json() : result.text();
 }
 
-const MAX_COMPARE = 4;
+const MAX_COMPARE = 6;
 const shortFixture = (cell) => String(cell?.fixture_label || "—").split(" [")[0];
 const COMPONENT_TO_RAW = {
   xpAppearance: "xp_minutes", xpGoals: "xp_goals", xpAssists: "xp_assists",
@@ -132,9 +132,14 @@ function getCompareDock() {
         return;
       }
       if (event.target.closest("[data-dock-go]")) {
-        openCompareDetails();
+        if (currentPage === "explorer" && uiState.explorerTab === "details") {
+          uiState.explorerTab = "overview";
+          activeViewSync?.();
+          el("#workspace-card")?.scrollIntoView({ block: "start" });
+        } else openCompareDetails();
       }
     });
+    dock.innerHTML = '<span id="compare-limit" role="alert"></span><div class="dock-content"></div>';
     document.body.appendChild(dock);
   }
   return dock;
@@ -143,8 +148,9 @@ function getCompareDock() {
 function syncCompareDock() {
   const dock = getCompareDock();
   const count = uiState.selectedIds.length;
-  const hideOnDetails = currentPage === "explorer" && uiState.explorerTab === "details";
-  if (count === 0 || hideOnDetails) {
+  const onDetails = currentPage === "explorer" && uiState.explorerTab === "details";
+  if (count < MAX_COMPARE) el("#compare-limit", dock).textContent = "";
+  if (count === 0) {
     dock.hidden = true;
     return;
   }
@@ -154,8 +160,8 @@ function syncCompareDock() {
     const pos = p?.pos ? posPill(p.pos) : "";
     return `<span class="player-chip">${pos}<span>${escape(name)}</span><button type="button" data-dock-remove="${id}" aria-label="Remove ${escape(name)}">×</button></span>`;
   }).join("");
-  const ctaLabel = count === 1 ? "View Details →" : `Compare (${count}) →`;
-  dock.innerHTML = `<span class="compare-dock-label">Compare (${count}/${MAX_COMPARE})</span>
+  const ctaLabel = onDetails ? "Back to Overview" : count === 1 ? "View Details →" : `Compare (${count}) →`;
+  el(".dock-content", dock).innerHTML = `<span class="compare-dock-label">${count}/${MAX_COMPARE}</span>
     <div class="compare-dock-chips">${chips}</div>
     <div class="compare-dock-actions">
       <button type="button" class="chip-clear" data-dock-clear>Clear</button>
@@ -655,17 +661,14 @@ function toggleComparePlayer(id) {
   if (idx >= 0) {
     uiState.selectedIds.splice(idx, 1);
   } else {
-    if (uiState.selectedIds.length >= MAX_COMPARE) uiState.selectedIds.shift();
+    if (uiState.selectedIds.length >= MAX_COMPARE) {
+      const limit = el("#compare-limit");
+      if (limit) limit.textContent = "Six players selected. Remove one before adding another.";
+      return;
+    }
     uiState.selectedIds.push(id);
   }
   syncCompareDock();
-}
-
-function addComparePlayer(id) {
-  if (!uiState.selectedIds.includes(id)) {
-    if (uiState.selectedIds.length >= MAX_COMPARE) uiState.selectedIds.shift();
-    uiState.selectedIds.push(id);
-  }
 }
 
 function mountSnapshotAge(root, meta) {
@@ -1368,7 +1371,7 @@ async function explorer(root) {
   const data = await snapshot.json();
   const { players, meta } = data;
   indexPlayers(players);
-  let sort = "perGameweek";
+  let sort = "scatterPerGameweek";
   let direction = -1;
   let preset = "summary";
   let matrixSort = { key: "horizon", dir: -1 };
@@ -1394,19 +1397,26 @@ async function explorer(root) {
     <p class="notice" id="snapshot-age"></p>
     <div id="rail-anchor"></div>
     <section class="card control-card">
-      <button type="button" class="filter-toggle" aria-expanded="false" aria-controls="filter-panel">Filters &amp; player search</button>
-      <div id="filter-panel">
-      <div class="row">
-        <label>Position<select id="position"><option value="">All positions</option>${Object.entries(position).map(([key, label]) => option(key, label)).join("")}</select></label>
-        <label>Club<select id="club"><option value="">All clubs</option>${clubs.map((c) => option(c, c)).join("")}</select></label>
-        <label>Max £m<input id="max-price" type="number" min="3.5" max="20" step="0.5" placeholder="Any"></label>
-        <label>Min xMins<input id="min-mins" type="number" min="0" max="90" step="10" placeholder="0"></label>
-        <label class="check"><input id="hide-unavail" type="checkbox">Hide unavailable</label>
+      <div class="rail-tools">
+          <div class="picker-search-wrap">
+            <input type="search" id="picker-search" aria-label="Find player or club" placeholder="Player or club" autocomplete="off">
+            <div class="picker-dropdown" id="picker-dropdown" hidden></div>
+          </div>
         <label>Planning Horizon<select id="horizon" ${horizons.length ? "" : "disabled"}>${
           horizons.map(([start, end], index) => option(index, start === end
             ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`, index === uiState.horizonIndex)).join("")
           || option("", "Waiting for refresh")
         }</select></label>
+        <button class="filter-toggle" aria-expanded="false" aria-controls="filter-panel">Filters</button>
+        <button id="reset-filters" title="Reset filters">Reset</button>
+        <button id="expand-controls" aria-label="Expand controls" hidden>⌄</button>
+      </div>
+      <div id="filter-panel" class="row" hidden>
+        <label>Position<select id="position"><option value="">All positions</option>${Object.entries(position).map(([key, label]) => option(key, label)).join("")}</select></label>
+        <label>Club<select id="club"><option value="">All clubs</option>${clubs.map((c) => option(c, c)).join("")}</select></label>
+        <label>Max £m<input id="max-price" type="number" min="3.5" max="20" step="0.5" placeholder="Any"></label>
+        <label>Min xMins<input id="min-mins" type="number" min="0" max="90" step="10" placeholder="0"></label>
+        <label class="check"><input id="hide-unavail" type="checkbox">Hide unavailable</label>
       </div>
       <div class="metric-bar">
         <div class="metric-bar-left">
@@ -1426,20 +1436,23 @@ async function explorer(root) {
           ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
         </div>
       </div>
-      <div class="multi-picker">
-        <div class="multi-picker-head">
-          <span class="metric-label" id="picker-label">Find &amp; select players (0/${MAX_COMPARE})</span>
-          <div class="picker-search-wrap">
-            <input type="search" id="picker-search" aria-label="Find player or club" placeholder="Player or club" autocomplete="off">
-            <div class="picker-dropdown" id="picker-dropdown" hidden></div>
-          </div>
-          <button type="button" class="chip-clear" id="picker-clear" hidden>Clear all</button>
-        </div>
-        <div class="chip-list" id="picker-chips"></div>
-      </div>
-      </div>
+      <div id="filter-chips" class="chip-list"></div>
     </section>
-    <section class="card" id="scatter-card">
+    <section class="card" id="workspace-card">
+      <div class="title-row mb-14" id="workspace-nav">
+        <div class="workspace-tabs" role="group" aria-label="Explorer workspace view">
+          <button type="button" data-wtab="overview" aria-pressed="true">Overview</button>
+          <button type="button" data-wtab="by-gw" aria-pressed="false">By Gameweek</button>
+          <button type="button" data-wtab="details" aria-pressed="false">Details &amp; Compare (0)</button>
+        </div>
+        <div id="layout-options" class="seg" role="group" aria-label="Overview layout">
+          <button data-layout="split">Split</button>
+          <button data-layout="chart">Chart</button>
+          <button data-layout="table">Table</button>
+        </div>
+      </div>
+      <div id="explorer-panels">
+      <section id="scatter-card">
       <div class="title-row scatter-head">
         <div>
           <h2>Value &amp; Differential Landscape</h2>
@@ -1477,7 +1490,6 @@ async function explorer(root) {
       </div>
       <div class="scatter-dock align-center">
         <p class="scatter-preview" data-scatter-preview></p>
-        <button type="button" class="primary" data-scatter-details disabled>Details &amp; Compare</button>
       </div>
       <div class="scatter-footer">
         <div class="row-center">
@@ -1497,13 +1509,8 @@ async function explorer(root) {
         <span class="legend-item">Dot area = projected minutes / GW (up to 90)</span>
       </div>
     </section>
-    <section class="card" id="workspace-card">
+    <div id="results-panel">
       <div class="title-row mb-14">
-        <div class="workspace-tabs" role="group" aria-label="Explorer workspace view">
-          <button type="button" data-wtab="overview" aria-pressed="true">Overview</button>
-          <button type="button" data-wtab="by-gw" aria-pressed="false">By Gameweek</button>
-          <button type="button" data-wtab="details" aria-pressed="false">Details &amp; Compare (0)</button>
-        </div>
         <div class="seg" role="group" aria-label="Table columns" id="preset-seg">
           <button type="button" data-preset="summary" class="active">Summary</button>
           <button type="button" data-preset="reality">Reality Check</button>
@@ -1516,6 +1523,7 @@ async function explorer(root) {
       </div>
       <div id="workspace-body"></div>
       <div id="paging" class="paging-bar"></div>
+    </div></div>
     </section>`;
 
   mountSnapshotAge(root, meta);
@@ -1525,16 +1533,29 @@ async function explorer(root) {
   const presetSeg = el("#preset-seg", root);
   const pickerInput = el("#picker-search", root);
   const pickerDropdown = el("#picker-dropdown", root);
-  const pickerChips = el("#picker-chips", root);
-  const pickerLabel = el("#picker-label", root);
-  const pickerClear = el("#picker-clear", root);
+  const panels = el("#explorer-panels", root);
+  const layouts = el("#layout-options", root);
+  function setLayout(layout) {
+    panels.dataset.mode = layout;
+    for (const button of layouts.children) {
+      button.setAttribute("aria-pressed", String(button.dataset.layout === layout));
+    }
+  }
+  layouts.addEventListener("click", (event) => {
+    if (event.target.dataset.layout) setLayout(event.target.dataset.layout);
+  });
+  setLayout("split");
+
+
   const scatterMetricNote = el("#scatter-metric-note", root);
   const customPanel = el("#scatter-custom-panel", root);
 
   const rail = el(".control-card", root);
   const toggle = el(".filter-toggle", rail);
   toggle.addEventListener("click", () => {
-    toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+    const filterPanel = el("#filter-panel", rail);
+    filterPanel.hidden = !filterPanel.hidden;
+    toggle.setAttribute("aria-expanded", String(!filterPanel.hidden));
   });
   // Compact selects forward to the same actions as the expanded segments.
   for (const key of ["smetric", "sy"]) {
@@ -1550,19 +1571,32 @@ async function explorer(root) {
     select.addEventListener("change", () => buttons[select.selectedIndex].click());
     group.after(select);
   }
+  let pageScrolled = false;
+  let tableScrolled = false;
+  const expandControls = el("#expand-controls", rail);
+  function compactRail(compact) {
+    rail.classList.toggle("compact", compact);
+    expandControls.hidden = !compact;
+    horizons.forEach(([start, end], i) => {
+      const opt = horizon.options[i];
+      opt.label = compact ? (start === end ? `GW${start}` : `GW${start}–${end}`) : opt.text;
+    });
+  }
+  expandControls.onclick = () => compactRail(false);
   if (root.isConnected) {
     railObserver = new IntersectionObserver(([entry]) => {
-      const compact = !entry.isIntersecting && entry.boundingClientRect.top < 65;
-      rail.classList.toggle("compact", compact);
-      el("#max-price", rail).placeholder = compact ? "Max £m" : "Any";
-      el("#min-mins", rail).placeholder = compact ? "Min xMins" : "0";
-      horizons.forEach(([start, end], i) => {
-        const opt = horizon.options[i];
-        opt.label = compact ? (start === end ? `GW${start}` : `GW${start}–${end}`) : opt.text;
-      });
+      pageScrolled = !entry.isIntersecting && entry.boundingClientRect.top < 65;
+      compactRail(pageScrolled || tableScrolled);
     }, { rootMargin: "-65px 0px 0px" });
     railObserver.observe(el("#rail-anchor", root));
   }
+  workspaceBody.addEventListener("scroll", ({ target }) => {
+    if (!target.matches(".table-wrap, .matrix-wrap")) return;
+    const scrolled = target.scrollTop > (tableScrolled ? 4 : 48);
+    if (scrolled === tableScrolled) return;
+    tableScrolled = scrolled;
+    compactRail(pageScrolled || scrolled);
+  }, true);
 
   const weeks = () => horizonWeeks(allWeeks, horizons, Number(horizon.value));
   const activeScatterKeys = () => scatterMode === "custom" ? scatterCustom : SCATTER_GROUPS[scatterMode];
@@ -1625,19 +1659,31 @@ async function explorer(root) {
     });
   }
 
+  let hoveredRow;
   const scatter = mountExplorerScatter(el("#scatter-card", root), {
+    onHover(id) {
+      const row = id && el(`[data-player="${id}"]`, workspaceBody)?.closest("tr");
+      if (hoveredRow === row) return;
+      hoveredRow?.classList.remove("linked-hover");
+      hoveredRow = row;
+      row?.classList.add("linked-hover");
+    },
     onSelect(id) {
       if (id == null) return;
       toggleComparePlayer(id);
       draw();
     },
-    onDetails(id) {
-      if (id != null) addComparePlayer(id);
-      uiState.explorerTab = "details";
-      draw(false);
-      el("#workspace-card", root).scrollIntoView({ behavior: "smooth", block: "start" });
-    },
   });
+
+  let hoveredPoint;
+  function highlightPoint(row) {
+    hoveredPoint?.classList.remove("linked-hover");
+    const id = row?.querySelector("[data-player]")?.dataset.player;
+    hoveredPoint = id && el(`[data-point="${id}"]`, panels);
+    hoveredPoint?.classList.add("linked-hover");
+  }
+  workspaceBody.addEventListener("pointerover", event => highlightPoint(event.target.closest("tr")));
+  workspaceBody.addEventListener("pointerleave", () => highlightPoint(null));
 
   function filteredRows(selected) {
     const pos = el("#position", root).value;
@@ -1654,7 +1700,11 @@ async function explorer(root) {
         const matrixTotal = windowMetricValue(p, selected, keys);
         const matrixGw = {};
         for (const gw of selected) matrixGw[gw] = cellMetricValue(p.weeks?.[gw], keys);
-        return { ...base, scatterTotal: sv.total, scatterPerGameweek: sv.perGameweek, scatterRate: sv.rate, matrixTotal, matrixGw };
+        return {
+          ...base, matrixTotal, matrixGw,
+          metricValue: sv.perGameweek != null && p.price > 0 ? sv.perGameweek / p.price : null,
+          scatterTotal: sv.total, scatterPerGameweek: sv.perGameweek, scatterRate: sv.rate,
+        };
       })
       .filter((p) => (!pos || p.pos === pos)
         && (!club || p.team === club)
@@ -1665,13 +1715,7 @@ async function explorer(root) {
 
   function renderPickerState() {
     const count = uiState.selectedIds.length;
-    pickerLabel.textContent = `Find & select players (${count}/${MAX_COMPARE})`;
-    pickerClear.hidden = count === 0;
-    const chips = uiState.selectedIds.map((id) => {
-      const p = lookup.get(id);
-      return p ? `<span class="player-chip">${posPill(p.pos)}<span>${escape(p.name)}</span><button type="button" data-unpick="${id}" aria-label="Remove ${escape(p.name)}">×</button></span>` : "";
-    }).join("");
-    pickerChips.innerHTML = chips || `<span class="picker-count">No players selected — search above or click any player in the chart/tables to inspect or compare up to ${MAX_COMPARE}.</span>`;
+    pickerInput.placeholder = `Find player or club (${count}/${MAX_COMPARE})`;
     el('[data-wtab="details"]', root).textContent = `Details & Compare (${count})`;
   }
 
@@ -1701,12 +1745,13 @@ async function explorer(root) {
   }
 
   function renderOverview(rows, selected, dreamPlayers) {
+    const metric = { total: "xP", attack: "Att xP", defence: "Def xP", custom: "Custom xP" }[scatterMode];
     const sorted = compareValues(rows, sort, direction);
     const pagesCount = Math.max(1, Math.ceil(sorted.length / size));
     page = Math.min(page, pagesCount - 1);
     const shown = sorted.slice(page * size, (page + 1) * size);
     const identity = [["name", "Player"], ["pos", "Pos"], ["team", "Club"], ["price", "Price"],
-      ["xp", "xP"], ["perGameweek", "xP / GW"]];
+      ["scatterTotal", metric], ["scatterPerGameweek", metric + " / GW"], ["scatterRate", metric + " / 90"]];
     const ownership = ["ownership_pct", "Own %"];
     const projectedMinutes = ["minutes", "xMins / GW"];
     const projected = [
@@ -1725,7 +1770,7 @@ async function explorer(root) {
     ];
     const defconAverage = ["defcon_per_app", "Avg defensive contributions / app"];
     const presets = {
-      summary: [["rate", "xP / 90"], ["value", "xP/GW per £m"], ["xpGi", "xP GI"], ["xpCs", "xP CS"],
+      summary: [["metricValue", metric + "/GW per £m"], ["xpGi", "xP GI"], ["xpCs", "xP CS"],
         projectedMinutes, ["fixtures", "Next fixtures"], ownership],
       reality: [...appearances, projectedMinutes, ["pts_per_90", "Pts / 90"],
         ["actual_goals", "Goals"], ["actual_xg", "xG"], ["xpGoals", "xP Goals"],
@@ -1733,15 +1778,13 @@ async function explorer(root) {
         ["actual_gi", "GI"], ["actual_xgi", "xGI"], ["xpGi", "xP GI"],
         ["actual_clean_sheets", "CS"], ["actual_xgc", "xGC"], ["xpCs", "xP CS"]],
       attack: [
-        [scatterY === "rate" ? "scatterRate" : "scatterPerGameweek", scatterY === "rate" ? "Attack / 90" : "Attack / GW"],
         ["xpGi", "xP GI"], ["xpGoals", "xP Goals"], ["xpAssists", "xP Assists"],
         ["xpBonus", "xP Bonus"], ["actual_xg", "xG"], ["actual_xa", "xA"], projectedMinutes, ownership],
       defence: [
-        [scatterY === "rate" ? "scatterRate" : "scatterPerGameweek", scatterY === "rate" ? "Def / 90" : "Def / GW"],
-        ["xpDefNet", "Def xP"], ["xpCs", "xP CS"], ["xpDefcon", "xP DefCon"], ["xpSaves", "xP Saves"],
+        ...(scatterMode === "defence" ? [] : [["xpDefNet", "Def xP"]]),
+        ["xpCs", "xP CS"], ["xpDefcon", "xP DefCon"], ["xpSaves", "xP Saves"],
         ["xpConceded", "xP Conceded"], ["actual_clean_sheets", "CS"], defconAverage, projectedMinutes, ownership],
       components: [
-        ...(scatterMode === "custom" ? [[scatterY === "rate" ? "scatterRate" : "scatterPerGameweek", scatterY === "rate" ? "Selected / 90" : "Selected / GW"]] : []),
         ["xpGi", "xP GI"], ...projected, projectedMinutes, ownership,
       ],
       underlyingAttack: [...appearances, ...attackRates],
@@ -1757,7 +1800,7 @@ async function explorer(root) {
       pos: (p) => posPill(p.pos),
       team: (p) => escape(p.team),
       price: (p) => Number.isFinite(p.price) ? `£${number(p.price, 1)}m` : "—",
-      perGameweek: (p) => `<span class="fdr-pill ${xpHeatClass(p.perGameweek)}">${number(p.perGameweek, 2)}</span>`,
+      scatterPerGameweek: (p) => `<span class="fdr-pill ${xpHeatClass(p.scatterPerGameweek)}">${number(p.scatterPerGameweek, 2)}</span>`,
       minutes: (p) => number(p.minutes, 1),
       fixtures: (p) => fixturePills(p, selected, 4),
       ownership_pct: (p) => percent(p.ownership_pct),
@@ -1774,6 +1817,10 @@ async function explorer(root) {
     const scope = ["reality", "defence", "underlyingAttack", "underlyingDefence"].includes(preset)
       ? '<p class="muted">Match stats use completed fixtures for the current club where available. FPL Points / 90 uses season totals.</p>' : "";
     workspaceBody.innerHTML = shown.length ? scope + table(headers, bodyRows) : empty("No matching players.");
+    if (scatterMode === "custom") {
+      const description = SCATTER_COMPONENTS.filter(c => scatterCustom.includes(c.key)).map(c => c.label).join(" + ");
+      workspaceBody.querySelectorAll("[data-sort^=scatter], [data-sort=metricValue]").forEach(b => { b.title = description; });
+    }
     paging.innerHTML = pagesCount > 1
       ? `<small class="muted">Page ${page + 1} of ${pagesCount} · ${sorted.length} players</small><div class="row-center"><button type="button" data-page="-1" ${page === 0 ? "disabled" : ""}>Previous</button><button type="button" data-page="1" ${page + 1 === pagesCount ? "disabled" : ""}>Next</button></div>`
       : `<small class="muted">${sorted.length} players</small>`;
@@ -2052,10 +2099,15 @@ async function explorer(root) {
     const label = metricLabel();
     scatterMetricNote.textContent = label;
     el("#dream-focus", root).disabled = !roles.size;
+    renderFilters();
     renderPickerState();
     renderPickerDropdown();
     root.querySelectorAll("[data-wtab]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.wtab === uiState.explorerTab)));
-    presetSeg.hidden = uiState.explorerTab !== "overview";
+    const overview = uiState.explorerTab === "overview";
+    panels.classList.toggle("overview", overview);
+    layouts.hidden = presetSeg.hidden = !overview;
+    if (!overview && el("#scatter-card.is-expanded", root)) el("[data-scatter-expand]", root).click();
+    el("#scatter-card", root).hidden = !overview;
     root.querySelectorAll("[data-preset]").forEach((btn) => btn.classList.toggle("active", btn.dataset.preset === preset));
     if (updateChart) {
       scatter.update({
@@ -2069,9 +2121,16 @@ async function explorer(root) {
         focus: roles.size > 0 && el("#dream-focus", root).checked,
       });
     }
+    const oldTable = el(".table-wrap", workspaceBody);
+    const offset = oldTable && [oldTable.scrollLeft, oldTable.scrollTop];
     if (uiState.explorerTab === "overview") renderOverview(rows, selected, playersSet);
     else if (uiState.explorerTab === "by-gw") renderByGameweek(rows, selected);
     else renderDetailsCompare(selected);
+    const sameTable = overview ? oldTable?.querySelector("[data-sort]")
+      : uiState.explorerTab === "by-gw" && oldTable?.classList.contains("matrix-wrap");
+    if (sameTable) {
+      el(".table-wrap", workspaceBody)?.scrollTo(...offset);
+    }
     syncCompareDock();
     if (uiState.scrollToDetails && uiState.explorerTab === "details") {
       scrollToWorkspaceDetails(el("#workspace-card", root));
@@ -2085,26 +2144,40 @@ async function explorer(root) {
   }
 
   function syncTableFromMetric() {
-    if (scatterMode === "total") {
-      preset = "summary";
-      sort = scatterY === "rate" ? "rate" : "perGameweek";
-    } else if (scatterMode === "attack") {
-      preset = "attack";
-      sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
-    } else if (scatterMode === "defence") {
-      preset = "defence";
-      sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
-    } else {
-      preset = "components";
-      sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
-    }
+    preset = { total: "summary", attack: "attack", defence: "defence", custom: "components" }[scatterMode];
+    sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
     direction = -1;
+    matrixSort = { key: "horizon", dir: -1 };
     page = 0;
     matrixPage = 0;
   }
 
-  for (const selector of ["#position", "#club", "#max-price", "#min-mins", "#hide-unavail"]) {
-    el(selector, root).addEventListener(selector === "#max-price" || selector === "#min-mins" ? "input" : "change", () => {
+  const filters = [...rail.querySelectorAll("#filter-panel input, #filter-panel select")];
+  const chips = el("#filter-chips", rail);
+  function renderFilters() {
+    const active = filters.filter(field => field.type === "checkbox" ? field.checked : field.value);
+    toggle.textContent = active.length ? `Filters (${active.length})` : "Filters";
+    chips.innerHTML = active.map(field => {
+      const label = field.type === "checkbox" ? field.parentElement.textContent : field.parentElement.firstChild.textContent;
+      const value = field.selectedOptions?.[0]?.text || (field.type === "checkbox" ? "" : field.value);
+      return `<button class="chip-clear" data-reset="${field.id}">${escape(label)} ${escape(value)} ×</button>`;
+    }).join("");
+  }
+  function resetFilters(id) {
+    for (const field of filters) {
+      if (id && field.id !== id) continue;
+      if (field.type === "checkbox") field.checked = false;
+      else field.value = "";
+    }
+    page = matrixPage = 0;
+    draw();
+  }
+  el("#reset-filters", rail).onclick = () => resetFilters();
+  chips.onclick = event => {
+    if (event.target.dataset.reset) resetFilters(event.target.dataset.reset);
+  };
+  for (const field of filters) {
+    field.addEventListener(field.type === "number" ? "input" : "change", () => {
       page = 0;
       matrixPage = 0;
       draw();
@@ -2146,7 +2219,6 @@ async function explorer(root) {
   root.querySelectorAll("[data-sy]").forEach((btn) => btn.addEventListener("click", () => {
     scatterY = btn.dataset.sy;
     root.querySelectorAll("[data-sy]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-    if (sort === "perGameweek" || sort === "rate") sort = scatterY === "rate" ? "rate" : "perGameweek";
     if (sort === "scatterPerGameweek" || sort === "scatterRate") sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
     draw();
   }));
@@ -2162,28 +2234,26 @@ async function explorer(root) {
 
   pickerInput.addEventListener("focus", () => { pickerOpen = true; renderPickerDropdown(); });
   pickerInput.addEventListener("input", () => { pickerQuery = pickerInput.value; pickerOpen = true; renderPickerDropdown(); });
-  pickerInput.addEventListener("blur", () => { window.setTimeout(() => { pickerOpen = false; pickerDropdown.hidden = true; }, 160); });
-  pickerDropdown.addEventListener("mousedown", (event) => {
+  pickerInput.parentElement.addEventListener("focusout", event => {
+    if (!pickerInput.parentElement.contains(event.relatedTarget)) {
+      pickerOpen = false;
+      pickerDropdown.hidden = true;
+    }
+  });
+  pickerDropdown.addEventListener("mousedown", (event) => event.preventDefault());
+  pickerDropdown.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-pick]");
     if (!btn) return;
     event.preventDefault();
     toggleComparePlayer(Number(btn.dataset.pick));
+    pickerOpen = false;
+    pickerInput.value = pickerQuery = "";
     draw();
   });
-  pickerChips.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-unpick]");
-    if (!btn) return;
-    uiState.selectedIds = uiState.selectedIds.filter((id) => id !== Number(btn.dataset.unpick));
-    draw();
-  });
-  pickerClear.addEventListener("click", () => {
-    uiState.selectedIds = [];
-    draw();
-  });
-
   paging.addEventListener("click", (event) => {
     if (event.target.dataset.page) { page += Number(event.target.dataset.page); draw(false); }
     if (event.target.dataset.mpage) { matrixPage += Number(event.target.dataset.mpage); draw(false); }
+    if (event.target.closest("button")) el(".table-wrap", workspaceBody)?.scrollTo(0, 0);
   });
   workspaceBody.addEventListener("click", (event) => {
     const sortBtnEl = event.target.closest("[data-sort]");
@@ -2205,15 +2275,10 @@ async function explorer(root) {
       el(`[data-msort="${key}"]`, workspaceBody)?.focus();
       return;
     }
-    const toggleBtn = event.target.closest("[data-toggle-pick]");
-    if (toggleBtn) {
-      toggleComparePlayer(Number(toggleBtn.dataset.togglePick));
+    const pick = event.target.closest("[data-toggle-pick], [data-player]");
+    if (pick) {
+      toggleComparePlayer(Number(pick.dataset.togglePick ?? pick.dataset.player));
       draw();
-      return;
-    }
-    const playerBtn = event.target.closest("[data-player]");
-    if (playerBtn) {
-      inspectPlayerDetails(Number(playerBtn.dataset.player));
       return;
     }
     const unpickBtn = event.target.closest("[data-unpick]");
