@@ -212,11 +212,10 @@ export function sceneSvg(scene, yKey, selected, dreamRoles, selectedIds = [], fo
     xmlns="http://www.w3.org/2000/svg">${floor}${axes}${dots}${label}</svg>`;
 }
 
-export function mountExplorerScatter(root, { onSelect, onDetails }) {
+export function mountExplorerScatter(root, { onSelect, onHover }) {
   const canvas = root.querySelector("[data-scatter-canvas]");
   const preview = root.querySelector("[data-scatter-preview]");
   const matches = root.querySelector("[data-scatter-matches]");
-  const details = root.querySelector("[data-scatter-details]");
   const status = root.querySelector("[data-scatter-status]");
   const expandBtn = root.querySelector("[data-scatter-expand]");
   const viewButtons = [...root.querySelectorAll("[data-view]")];
@@ -348,6 +347,7 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
 
   function showPreview() {
     const player = hovered ?? data.players.find((item) => item.id === selected);
+    onHover?.(hovered?.id);
     preview.textContent = player ? `${playerName(player)} — ${playerValues(player, data.yKey, data.yLabel)}${data.dreamRoles.has(player.id) ? ` · Dream Team ${data.dreamRoles.get(player.id)}` : ""}` : "Select a player to pin their label.";
   }
 
@@ -359,7 +359,6 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
   function select(id) {
     selected = id;
     hovered = null;
-    details.disabled = id === null;
     clearMatches();
     draw();
     showPreview();
@@ -567,7 +566,6 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
     const option = event.target.closest("[data-candidate]");
     if (option) select(Number(option.dataset.candidate));
   });
-  details.addEventListener("click", () => { if (selected !== null) onDetails(selected); });
   viewButtons.forEach((button) => button.addEventListener("click", () => {
     const preset = CAMERA_PRESETS[button.dataset.view];
     if (!preset) return;
@@ -606,7 +604,6 @@ export function mountExplorerScatter(root, { onSelect, onDetails }) {
         unavailable ? `${unavailable} missing a chart value` : "",
         playerId != null && selected === null && rows.some((player) => player.id === playerId) ? "Selected player available in the table" : "",
       ].filter(Boolean).join(" · ");
-      details.disabled = selected === null;
       clearMatches();
       draw();
       showPreview();
