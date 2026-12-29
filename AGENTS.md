@@ -60,6 +60,7 @@ docs/          # Durable project documentation and decision records
 
 ## Safety Rules
 
+- Never use a private email in commit metadata or trailers. Use the authenticated GitHub account’s exact `@users.noreply.github.com` address for both author and committer on new commits. Set `git config --local user.email` for this checkout only. Check both identities before committing and verify outgoing commits before pushing. Keep GitHub email privacy protection enabled.
 - Never commit, print, or paste secret values (from `.env`, credentials, tokens, or chat). App code may read env vars; do not exfiltrate their values.
 - Database migrations — flag, never auto-apply or auto-run.
 - Production configuration files — do not edit without explicit authorization.
