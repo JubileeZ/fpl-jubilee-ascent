@@ -1397,28 +1397,12 @@ async function explorer(root) {
     <p class="notice" id="snapshot-age"></p>
     <div id="rail-anchor"></div>
     <section class="card control-card">
-      <div class="rail-tools">
-          <div class="picker-search-wrap">
-            <input type="search" id="picker-search" aria-label="Find player or club" placeholder="Player or club" autocomplete="off">
-            <div class="picker-dropdown" id="picker-dropdown" hidden></div>
-          </div>
-        <label>Planning Horizon<select id="horizon" ${horizons.length ? "" : "disabled"}>${
+      <div class="rail-row-primary">
+        <label class="rail-horizon">Planning Horizon<select id="horizon" ${horizons.length ? "" : "disabled"}>${
           horizons.map(([start, end], index) => option(index, start === end
             ? `Gameweek ${start}` : `Next ${end - start + 1} Gameweeks (GW ${start}–${end})`, index === uiState.horizonIndex)).join("")
           || option("", "Waiting for refresh")
         }</select></label>
-        <button class="filter-toggle" aria-expanded="false" aria-controls="filter-panel">Filters</button>
-        <button id="reset-filters" title="Reset filters">Reset</button>
-        <button id="expand-controls" aria-label="Expand controls" hidden>⌄</button>
-      </div>
-      <div id="filter-panel" class="row" hidden>
-        <label>Position<select id="position"><option value="">All positions</option>${Object.entries(position).map(([key, label]) => option(key, label)).join("")}</select></label>
-        <label>Club<select id="club"><option value="">All clubs</option>${clubs.map((c) => option(c, c)).join("")}</select></label>
-        <label>Max £m<input id="max-price" type="number" min="3.5" max="20" step="0.5" placeholder="Any"></label>
-        <label>Min xMins<input id="min-mins" type="number" min="0" max="90" step="10" placeholder="0"></label>
-        <label class="check"><input id="hide-unavail" type="checkbox">Hide unavailable</label>
-      </div>
-      <div class="metric-bar">
         <div class="metric-bar-left">
           <span class="metric-label">Shared metric</span>
           <div class="seg" role="group" aria-label="Shared metric preset">
@@ -1431,10 +1415,24 @@ async function explorer(root) {
             <button type="button" data-sy="perGameweek" aria-pressed="true">/ GW</button>
             <button type="button" data-sy="rate" aria-pressed="false">/ 90</button>
           </div>
+          <span id="compact-metric-pill" class="compact-metric-pill">Total xP · / GW</span>
         </div>
-        <div id="scatter-custom-panel" class="comp-chips custom-comp-panel" role="group" aria-label="Custom scoring components" hidden>
-          ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
+        <div class="picker-search-wrap">
+          <input type="search" id="picker-search" aria-label="Find player or club" placeholder="Player or club" autocomplete="off">
+          <div class="picker-dropdown" id="picker-dropdown" hidden></div>
         </div>
+        <button type="button" class="filter-toggle" aria-expanded="false" aria-controls="filter-panel">Filters</button>
+      </div>
+      <div id="filter-panel" class="row rail-row-filters">
+        <label>Position<select id="position"><option value="">All positions</option>${Object.entries(position).map(([key, label]) => option(key, label)).join("")}</select></label>
+        <label>Club<select id="club"><option value="">All clubs</option>${clubs.map((c) => option(c, c)).join("")}</select></label>
+        <label>Max £m<input id="max-price" type="number" min="3.5" max="20" step="0.5" placeholder="Any"></label>
+        <label>Min xMins<input id="min-mins" type="number" min="0" max="90" step="10" placeholder="0"></label>
+        <label class="check"><input id="hide-unavail" type="checkbox">Hide unavailable</label>
+        <button type="button" id="reset-filters" title="Reset filters">Reset</button>
+      </div>
+      <div id="scatter-custom-panel" class="comp-chips custom-comp-panel" role="group" aria-label="Custom scoring components" hidden>
+        ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
       </div>
       <div id="filter-chips" class="chip-list"></div>
     </section>
@@ -1445,11 +1443,6 @@ async function explorer(root) {
           <button type="button" data-wtab="by-gw" aria-pressed="false">By Gameweek</button>
           <button type="button" data-wtab="details" aria-pressed="false">Details &amp; Compare (0)</button>
         </div>
-        <div id="layout-options" class="seg" role="group" aria-label="Overview layout">
-          <button data-layout="split">Split</button>
-          <button data-layout="chart">Chart</button>
-          <button data-layout="table">Table</button>
-        </div>
       </div>
       <div id="explorer-panels">
       <section id="scatter-card">
@@ -1458,6 +1451,7 @@ async function explorer(root) {
           <h2>Value &amp; Differential Landscape</h2>
           <p class="muted sub-note">Y-axis synced to shared metric: <strong id="scatter-metric-note">Total xP / GW</strong> ${helpButton("explorer-chart", "Value and Differential Landscape")}</p>
         </div>
+        <button type="button" class="panel-expand-btn" data-panel-expand="chart" aria-pressed="false" aria-label="Expand chart" title="Expand chart (Esc to restore)">⤢ Expand</button>
       </div>
       <div class="scatter-viewbar">
         <div class="seg scatter-presets" role="group" aria-label="Camera presets">
@@ -1472,7 +1466,6 @@ async function explorer(root) {
         <div class="scatter-canvas" data-scatter-canvas tabindex="0" aria-live="off"></div>
         <div class="scatter-overlay scatter-overlay-tr" role="group" aria-label="View actions">
           <button type="button" data-camera="reset" aria-label="Reset camera view" title="Reset view">↺</button>
-          <button type="button" data-scatter-expand aria-pressed="false" aria-label="Expand chart" title="Expand chart">⤢</button>
         </div>
         <div class="scatter-overlay scatter-overlay-br" role="group" aria-label="Chart camera">
           <div class="scatter-zoom-group">
@@ -1509,17 +1502,17 @@ async function explorer(root) {
         <span class="legend-item">Dot area = projected minutes / GW (up to 90)</span>
       </div>
     </section>
+    <div id="split-handle" class="split-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="55" aria-label="Resize chart and table panels" title="Drag to resize · Double-click to reset 55/45"></div>
     <div id="results-panel">
-      <div class="title-row mb-14">
+      <div class="title-row mb-14 results-head">
         <div class="seg" role="group" aria-label="Table columns" id="preset-seg">
           <button type="button" data-preset="summary" class="active">Summary</button>
           <button type="button" data-preset="reality">Reality Check</button>
-          <button type="button" data-preset="attack">Attacking</button>
-          <button type="button" data-preset="defence">Defensive</button>
           <button type="button" data-preset="components">All Components</button>
           <button type="button" data-preset="underlyingAttack">Underlying Attack</button>
           <button type="button" data-preset="underlyingDefence">Underlying Defence</button>
         </div>
+        <button type="button" class="panel-expand-btn" data-panel-expand="table" aria-pressed="false" aria-label="Expand table" title="Expand table (Esc to restore)">⤢ Expand</button>
       </div>
       <div id="workspace-body"></div>
       <div id="paging" class="paging-bar"></div>
@@ -1530,72 +1523,237 @@ async function explorer(root) {
   const horizon = el("#horizon", root);
   const workspaceBody = el("#workspace-body", root);
   const paging = el("#paging", root);
-  const presetSeg = el("#preset-seg", root);
   const pickerInput = el("#picker-search", root);
   const pickerDropdown = el("#picker-dropdown", root);
   const panels = el("#explorer-panels", root);
-  const layouts = el("#layout-options", root);
-  function setLayout(layout) {
-    panels.dataset.mode = layout;
-    for (const button of layouts.children) {
-      button.setAttribute("aria-pressed", String(button.dataset.layout === layout));
+  const splitHandle = el("#split-handle", root);
+  const resultsHead = el(".results-head", root);
+  const expandBtns = [...root.querySelectorAll("[data-panel-expand]")];
+  let expandedPanel = null;
+  let splitPct = 55;
+  let stickyObserver = null;
+
+  function updateStickyOverviewCols() {
+    const wrap = el(".overview-table-wrap", workspaceBody);
+    const tbl = wrap?.querySelector("table");
+    if (!tbl) return;
+    const ths = tbl.querySelectorAll("thead th");
+    if (ths.length < 4) return;
+    let left = 0;
+    for (let i = 0; i < 3; i++) {
+      left += ths[i].offsetWidth;
+      wrap.style.setProperty(`--sticky-left-${i + 1}`, `${left}px`);
     }
   }
-  layouts.addEventListener("click", (event) => {
-    if (event.target.dataset.layout) setLayout(event.target.dataset.layout);
-  });
-  setLayout("split");
 
+  function observeOverviewTable(wrap) {
+    stickyObserver?.disconnect();
+    stickyObserver = null;
+    if (!wrap || typeof ResizeObserver === "undefined") return;
+    const tbl = wrap.querySelector("table");
+    if (!tbl) return;
+    stickyObserver = new ResizeObserver(() => updateStickyOverviewCols());
+    stickyObserver.observe(tbl);
+  }
+
+  function applyLayout() {
+    const overview = uiState.explorerTab === "overview";
+    panels.dataset.mode = overview && expandedPanel ? expandedPanel : "split";
+    panels.style.setProperty("--split-chart", `${splitPct}fr`);
+    panels.style.setProperty("--split-table", `${100 - splitPct}fr`);
+    splitHandle.hidden = !overview || expandedPanel !== null;
+    splitHandle.setAttribute("aria-valuenow", String(Math.round(splitPct)));
+    for (const btn of expandBtns) {
+      const target = btn.dataset.panelExpand;
+      const isExp = expandedPanel === target;
+      const noun = target === "chart" ? "chart" : "table";
+      btn.setAttribute("aria-pressed", String(isExp));
+      btn.setAttribute("aria-label", isExp ? `Restore split from ${noun}` : `Expand ${noun}`);
+      btn.title = isExp ? "Return to split view (Esc)" : `Expand ${noun} (Esc to restore)`;
+      btn.textContent = isExp ? "⤡ Split" : "⤢ Expand";
+    }
+    requestAnimationFrame(updateStickyOverviewCols);
+  }
+
+  for (const btn of expandBtns) {
+    btn.addEventListener("click", () => {
+      expandedPanel = expandedPanel === btn.dataset.panelExpand ? null : btn.dataset.panelExpand;
+      applyLayout();
+    });
+  }
+
+  let draggingSplit = false;
+  splitHandle.addEventListener("pointerdown", (event) => {
+    draggingSplit = true;
+    splitHandle.classList.add("is-dragging");
+    splitHandle.setPointerCapture(event.pointerId);
+  });
+  splitHandle.addEventListener("pointermove", (event) => {
+    if (!draggingSplit) return;
+    const rect = panels.getBoundingClientRect();
+    const handleWidth = splitHandle.getBoundingClientRect().width || 14;
+    const usable = rect.width - handleWidth;
+    if (!(usable > 0)) return;
+    splitPct = Math.min(70, Math.max(30, ((event.clientX - rect.left - handleWidth / 2) / usable) * 100));
+    applyLayout();
+  });
+  const stopSplitDrag = () => {
+    if (!draggingSplit) return;
+    draggingSplit = false;
+    splitHandle.classList.remove("is-dragging");
+  };
+  splitHandle.addEventListener("pointerup", stopSplitDrag);
+  splitHandle.addEventListener("pointercancel", stopSplitDrag);
+  splitHandle.addEventListener("dblclick", () => {
+    splitPct = 55;
+    applyLayout();
+  });
+  splitHandle.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") splitPct = Math.max(30, splitPct - 5);
+    else if (event.key === "ArrowRight") splitPct = Math.min(70, splitPct + 5);
+    else return;
+    event.preventDefault();
+    applyLayout();
+  });
+
+  const onEscapeExpand = (event) => {
+    if (!root.isConnected) {
+      document.removeEventListener("keydown", onEscapeExpand);
+      return;
+    }
+    if (event.key === "Escape" && expandedPanel) {
+      expandedPanel = null;
+      applyLayout();
+    }
+  };
+  document.addEventListener("keydown", onEscapeExpand);
+
+  const onResizeSticky = () => {
+    if (!root.isConnected) {
+      window.removeEventListener("resize", onResizeSticky);
+      stickyObserver?.disconnect();
+      return;
+    }
+    updateStickyOverviewCols();
+  };
+  window.addEventListener("resize", onResizeSticky);
 
   const scatterMetricNote = el("#scatter-metric-note", root);
   const customPanel = el("#scatter-custom-panel", root);
 
   const rail = el(".control-card", root);
+  const compactMetricPill = el("#compact-metric-pill", rail);
   const toggle = el(".filter-toggle", rail);
   toggle.addEventListener("click", () => {
-    const filterPanel = el("#filter-panel", rail);
-    filterPanel.hidden = !filterPanel.hidden;
-    toggle.setAttribute("aria-expanded", String(!filterPanel.hidden));
+    const open = rail.classList.toggle("filters-open");
+    toggle.setAttribute("aria-expanded", String(open));
   });
-  // Compact selects forward to the same actions as the expanded segments.
-  for (const key of ["smetric", "sy"]) {
-    const buttons = [...rail.querySelectorAll(`[data-${key}]`)];
-    const group = buttons[0].parentElement;
-    const select = document.createElement("select");
-    select.className = "compact-metric";
-    select.setAttribute("aria-label", group.getAttribute("aria-label"));
-    for (const button of buttons) {
-      select.add(new Option(button.textContent, button.dataset[key]));
-      button.addEventListener("click", () => { select.value = button.dataset[key]; });
-    }
-    select.addEventListener("change", () => buttons[select.selectedIndex].click());
-    group.after(select);
-  }
+
   let pageScrolled = false;
   let tableScrolled = false;
-  const expandControls = el("#expand-controls", rail);
-  function compactRail(compact) {
+  let pointerInside = false;
+  let railHoverOpen = false;
+  let railClickOpen = false;
+  let collapseTimer = null;
+
+  function compactMetricText() {
+    const scale = scatterY === "rate" ? "/ 90" : "/ GW";
+    const name = {
+      total: "Total xP",
+      attack: "Attacking",
+      defence: "Defensive",
+      custom: `Custom (${scatterCustom.length})`,
+    }[scatterMode];
+    return `${name} · ${scale}`;
+  }
+
+  function syncRailCompact() {
+    const compact = (pageScrolled || tableScrolled) && !railHoverOpen && !railClickOpen;
     rail.classList.toggle("compact", compact);
-    expandControls.hidden = !compact;
+    compactMetricPill.textContent = compactMetricText();
     horizons.forEach(([start, end], i) => {
       const opt = horizon.options[i];
       opt.label = compact ? (start === end ? `GW${start}` : `GW${start}–${end}`) : opt.text;
     });
   }
-  expandControls.onclick = () => compactRail(false);
+
+  function scheduleCompact(delay = 250) {
+    clearTimeout(collapseTimer);
+    collapseTimer = setTimeout(() => {
+      if (!rail.isConnected) return;
+      if (pointerInside || pickerOpen) return;
+      if (rail.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
+      railHoverOpen = false;
+      syncRailCompact();
+    }, delay);
+  }
+
+  function expandFromHover() {
+    if (railHoverOpen) return;
+    railHoverOpen = true;
+    syncRailCompact();
+  }
+  rail.addEventListener("pointerenter", (event) => {
+    if (event.pointerType !== "mouse") return;
+    pointerInside = true;
+    clearTimeout(collapseTimer);
+    if (document.elementFromPoint(event.clientX, event.clientY)?.closest("#filter-chips")) return;
+    expandFromHover();
+  });
+  rail.addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "mouse" || !pointerInside || railHoverOpen) return;
+    if (event.target.closest("#filter-chips")) return;
+    expandFromHover();
+  });
+  rail.addEventListener("pointerleave", (event) => {
+    if (event.pointerType !== "mouse") return;
+    pointerInside = false;
+    scheduleCompact(250);
+  });
+  rail.addEventListener("focusin", (event) => {
+    if (event.target.closest?.("[data-reset]")) return;
+    clearTimeout(collapseTimer);
+    railHoverOpen = true;
+    syncRailCompact();
+  });
+  rail.addEventListener("focusout", () => {
+    scheduleCompact(120);
+  });
+  rail.addEventListener("click", (event) => {
+    if (rail.classList.contains("compact") && !event.target.closest("[data-reset]")) {
+      railClickOpen = true;
+      syncRailCompact();
+    }
+  });
+  const onOutsideRail = (event) => {
+    if (!rail.isConnected) {
+      document.removeEventListener("pointerdown", onOutsideRail);
+      clearTimeout(collapseTimer);
+      return;
+    }
+    if (railClickOpen && !rail.contains(event.target)) {
+      railClickOpen = false;
+      syncRailCompact();
+    }
+  };
+  document.addEventListener("pointerdown", onOutsideRail);
+
   if (root.isConnected) {
     railObserver = new IntersectionObserver(([entry]) => {
       pageScrolled = !entry.isIntersecting && entry.boundingClientRect.top < 65;
-      compactRail(pageScrolled || tableScrolled);
+      syncRailCompact();
     }, { rootMargin: "-65px 0px 0px" });
     railObserver.observe(el("#rail-anchor", root));
   }
   workspaceBody.addEventListener("scroll", ({ target }) => {
     if (!target.matches(".table-wrap, .matrix-wrap")) return;
+    if (target.classList.contains("overview-table-wrap")) {
+      target.classList.toggle("is-scrolled-x", target.scrollLeft > 4);
+    }
     const scrolled = target.scrollTop > (tableScrolled ? 4 : 48);
     if (scrolled === tableScrolled) return;
     tableScrolled = scrolled;
-    compactRail(pageScrolled || scrolled);
+    syncRailCompact();
   }, true);
 
   const weeks = () => horizonWeeks(allWeeks, horizons, Number(horizon.value));
@@ -1777,13 +1935,6 @@ async function explorer(root) {
         ["actual_assists", "Assists"], ["actual_xa", "xA"], ["xpAssists", "xP Assists"],
         ["actual_gi", "GI"], ["actual_xgi", "xGI"], ["xpGi", "xP GI"],
         ["actual_clean_sheets", "CS"], ["actual_xgc", "xGC"], ["xpCs", "xP CS"]],
-      attack: [
-        ["xpGi", "xP GI"], ["xpGoals", "xP Goals"], ["xpAssists", "xP Assists"],
-        ["xpBonus", "xP Bonus"], ["actual_xg", "xG"], ["actual_xa", "xA"], projectedMinutes, ownership],
-      defence: [
-        ...(scatterMode === "defence" ? [] : [["xpDefNet", "Def xP"]]),
-        ["xpCs", "xP CS"], ["xpDefcon", "xP DefCon"], ["xpSaves", "xP Saves"],
-        ["xpConceded", "xP Conceded"], ["actual_clean_sheets", "CS"], defconAverage, projectedMinutes, ownership],
       components: [
         ["xpGi", "xP GI"], ...projected, projectedMinutes, ownership,
       ],
@@ -1814,9 +1965,16 @@ async function explorer(root) {
       const cells = columns.map(([key]) => formats[key] ? formats[key](p) : number(p[key], counts.has(key) ? 0 : 2));
       return uiState.selectedIds.includes(p.id) ? { cls: "highlight-row", cells } : cells;
     });
-    const scope = ["reality", "defence", "underlyingAttack", "underlyingDefence"].includes(preset)
+    const scope = ["reality", "underlyingAttack", "underlyingDefence"].includes(preset)
       ? '<p class="muted">Match stats use completed fixtures for the current club where available. FPL Points / 90 uses season totals.</p>' : "";
     workspaceBody.innerHTML = shown.length ? scope + table(headers, bodyRows) : empty("No matching players.");
+    const overviewWrap = workspaceBody.querySelector(".table-wrap");
+    observeOverviewTable(overviewWrap);
+    if (overviewWrap) {
+      overviewWrap.classList.add("overview-table-wrap");
+      overviewWrap.classList.toggle("is-scrolled-x", overviewWrap.scrollLeft > 4);
+      requestAnimationFrame(updateStickyOverviewCols);
+    }
     if (scatterMode === "custom") {
       const description = SCATTER_COMPONENTS.filter(c => scatterCustom.includes(c.key)).map(c => c.label).join(" + ");
       workspaceBody.querySelectorAll("[data-sort^=scatter], [data-sort=metricValue]").forEach(b => { b.title = description; });
@@ -2105,9 +2263,10 @@ async function explorer(root) {
     root.querySelectorAll("[data-wtab]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.wtab === uiState.explorerTab)));
     const overview = uiState.explorerTab === "overview";
     panels.classList.toggle("overview", overview);
-    layouts.hidden = presetSeg.hidden = !overview;
-    if (!overview && el("#scatter-card.is-expanded", root)) el("[data-scatter-expand]", root).click();
+    resultsHead.hidden = !overview;
     el("#scatter-card", root).hidden = !overview;
+    applyLayout();
+    syncRailCompact();
     root.querySelectorAll("[data-preset]").forEach((btn) => btn.classList.toggle("active", btn.dataset.preset === preset));
     if (updateChart) {
       scatter.update({
@@ -2129,7 +2288,11 @@ async function explorer(root) {
     const sameTable = overview ? oldTable?.querySelector("[data-sort]")
       : uiState.explorerTab === "by-gw" && oldTable?.classList.contains("matrix-wrap");
     if (sameTable) {
-      el(".table-wrap", workspaceBody)?.scrollTo(...offset);
+      const nextWrap = el(".table-wrap", workspaceBody);
+      nextWrap?.scrollTo(...offset);
+      if (nextWrap?.classList.contains("overview-table-wrap")) {
+        nextWrap.classList.toggle("is-scrolled-x", nextWrap.scrollLeft > 4);
+      }
     }
     syncCompareDock();
     if (uiState.scrollToDetails && uiState.explorerTab === "details") {
@@ -2144,7 +2307,6 @@ async function explorer(root) {
   }
 
   function syncTableFromMetric() {
-    preset = { total: "summary", attack: "attack", defence: "defence", custom: "components" }[scatterMode];
     sort = scatterY === "rate" ? "scatterRate" : "scatterPerGameweek";
     direction = -1;
     matrixSort = { key: "horizon", dir: -1 };
@@ -2154,13 +2316,15 @@ async function explorer(root) {
 
   const filters = [...rail.querySelectorAll("#filter-panel input, #filter-panel select")];
   const chips = el("#filter-chips", rail);
+  const resetBtn = el("#reset-filters", rail);
   function renderFilters() {
     const active = filters.filter(field => field.type === "checkbox" ? field.checked : field.value);
     toggle.textContent = active.length ? `Filters (${active.length})` : "Filters";
+    resetBtn.textContent = active.length ? `Reset (${active.length})` : "Reset";
     chips.innerHTML = active.map(field => {
       const label = field.type === "checkbox" ? field.parentElement.textContent : field.parentElement.firstChild.textContent;
       const value = field.selectedOptions?.[0]?.text || (field.type === "checkbox" ? "" : field.value);
-      return `<button class="chip-clear" data-reset="${field.id}">${escape(label)} ${escape(value)} ×</button>`;
+      return `<button type="button" class="chip-clear" data-reset="${field.id}">${escape(label)} ${escape(value)} ×</button>`;
     }).join("");
   }
   function resetFilters(id) {
@@ -2172,9 +2336,10 @@ async function explorer(root) {
     page = matrixPage = 0;
     draw();
   }
-  el("#reset-filters", rail).onclick = () => resetFilters();
+  resetBtn.onclick = () => resetFilters();
   chips.onclick = event => {
-    if (event.target.dataset.reset) resetFilters(event.target.dataset.reset);
+    const id = event.target.closest("[data-reset]")?.dataset.reset;
+    if (id) resetFilters(id);
   };
   for (const field of filters) {
     field.addEventListener(field.type === "number" ? "input" : "change", () => {
@@ -2224,6 +2389,8 @@ async function explorer(root) {
   }));
   root.querySelectorAll("[data-wtab]").forEach((btn) => btn.addEventListener("click", () => {
     uiState.explorerTab = btn.dataset.wtab;
+    tableScrolled = false;
+    if (uiState.explorerTab !== "overview") observeOverviewTable(null);
     draw(false);
   }));
   root.querySelectorAll("[data-preset]").forEach((btn) => btn.addEventListener("click", () => {
