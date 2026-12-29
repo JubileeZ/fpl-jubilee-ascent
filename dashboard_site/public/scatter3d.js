@@ -4,13 +4,13 @@ const COLORS = { G: "#ffba65", D: "#60e5b2", M: "#68b6ff", F: "#ff8078" };
 const POSITIONS = { G: "GKP", D: "DEF", M: "MID", F: "FWD" };
 const MIN_ZOOM = 0.65;
 const MAX_ZOOM = 4.0;
-const CAMERA = { yaw: 0.62, pitch: 0.30, zoom: 1, panX: 0, panY: 0 };
 export const CAMERA_PRESETS = {
-  "3d": { yaw: 0.62, pitch: 0.30, zoom: 1, panX: 0, panY: 0 },
+  "3d": { yaw: 0.20, pitch: 0.24, zoom: 1, panX: 0, panY: 0 },
   "value-price": { yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0 },
   "value-ownership": { yaw: -Math.PI / 2, pitch: 0, zoom: 1, panX: 0, panY: 0 },
   "ownership-price": { yaw: 0, pitch: -Math.PI / 2, zoom: 1, panX: 0, panY: 0 },
 };
+const CAMERA = CAMERA_PRESETS["3d"];
 export const SCATTER_COMPONENTS = [
   { key: "xpGoals", label: "Goals" },
   { key: "xpAssists", label: "Assists" },
@@ -217,7 +217,6 @@ export function mountExplorerScatter(root, { onSelect, onHover }) {
   const preview = root.querySelector("[data-scatter-preview]");
   const matches = root.querySelector("[data-scatter-matches]");
   const status = root.querySelector("[data-scatter-status]");
-  const expandBtn = root.querySelector("[data-scatter-expand]");
   const viewButtons = [...root.querySelectorAll("[data-view]")];
   let camera = { ...CAMERA };
   let viewport = { width: WIDTH, height: HEIGHT };
@@ -392,31 +391,6 @@ export function mountExplorerScatter(root, { onSelect, onHover }) {
     });
     observer.observe(canvas);
   }
-
-  function setExpanded(expanded) {
-    root.classList.toggle("is-expanded", expanded);
-    document.body.classList.toggle("scatter-expanded", expanded);
-    if (expandBtn) {
-      expandBtn.setAttribute("aria-pressed", String(expanded));
-      expandBtn.setAttribute("aria-label", expanded ? "Exit expanded chart" : "Expand chart");
-      expandBtn.setAttribute("title", expanded ? "Exit expanded chart" : "Expand chart");
-      expandBtn.textContent = expanded ? "×" : "⤢";
-    }
-    requestAnimationFrame(() => {
-      if (syncViewport()) draw();
-    });
-  }
-
-  expandBtn?.addEventListener("click", () => setExpanded(!root.classList.contains("is-expanded")));
-  const onEscape = (event) => {
-    if (!root.isConnected) {
-      document.removeEventListener("keydown", onEscape);
-      document.body.classList.remove("scatter-expanded");
-      return;
-    }
-    if (event.key === "Escape" && root.classList.contains("is-expanded")) setExpanded(false);
-  };
-  document.addEventListener("keydown", onEscape);
 
   canvas.addEventListener("wheel", (event) => {
     event.preventDefault();

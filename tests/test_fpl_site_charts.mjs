@@ -268,6 +268,7 @@ test("camera presets hide collapsed depth axes and keep Ownership vs Price orien
   ];
   const labelMatches = (svg) => [...svg.matchAll(/class="scatter-axis-label">([^<]+)</g)].map((m) => m[1]);
 
+  assert.deepEqual(CAMERA_PRESETS["3d"], { yaw: 0.20, pitch: 0.24, zoom: 1, panX: 0, panY: 0 });
   const threeD = sceneSvg(projectionScene(players, "perGameweek", CAMERA_PRESETS["3d"]), "perGameweek", null, new Map(), []);
   assert.deepEqual(labelMatches(threeD), ["Price (£m)", "xP / GW", "Ownership (%)"]);
 
