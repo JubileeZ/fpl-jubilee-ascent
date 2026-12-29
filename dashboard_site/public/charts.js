@@ -668,12 +668,12 @@ export function realityCheckTriadHtml({
 }
 
 export function clubXgHistoryChartSvg(fixtures) {
-  const rows = (fixtures ?? []).filter((f) => Number.isFinite(f?.xg) || Number.isFinite(f?.xga));
+  const rows = fixtures ?? [];
   if (!rows.length) return `<p class="muted">No completed fixtures for this filter.</p>`;
 
-  const W = 720;
-  const H = 200;
-  const pad = { top: 20, right: 16, bottom: 38, left: 36 };
+  const W = 52 + rows.length * 84;
+  const H = 278;
+  const pad = { top: 20, right: 16, bottom: 102, left: 36 };
   const innerW = W - pad.left - pad.right;
   const innerH = H - pad.top - pad.bottom;
   const maxVal = Math.max(1.5, ...rows.flatMap((r) => [Number(r.xg) || 0, Number(r.xga) || 0]));
@@ -698,18 +698,22 @@ export function clubXgHistoryChartSvg(fixtures) {
     const yXg = yScale(xg);
     const yXga = yScale(xga);
     const score = r.goals_for != null && r.goals_against != null ? ` ${r.goals_for}-${r.goals_against}` : "";
-    const tip = `GW${r.gw} ${r.label || ""}${score} · xG ${fmt(r.xg, 2)} vs xGA ${fmt(r.xga, 2)}`;
-    const showLabel = rows.length <= 16 || i % Math.ceil(rows.length / 12) === 0 || i === rows.length - 1;
-    const opp = String(r.opponent || "").slice(0, 3);
-    const lbl = showLabel
-      ? `<text x="${cx.toFixed(1)}" y="${H - 18}" text-anchor="middle" font-size="9.5" fill="#d7d7dc">G${r.gw}</text>`
-        + `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#ababb3">${esc(opp)}</text>`
-      : "";
+    const delta = Number.isFinite(r.net_xgd) ? r.net_xgd : null;
+    const net = (delta > 0 ? "+" : "") + fmt(delta, 2);
+    const tip = `GW${r.gw} ${r.label || ""}${score} · xG ${fmt(r.xg, 2)} vs xGA ${fmt(r.xga, 2)} · Net xGD ${net}`;
+    const color = (v) => v > 0 ? "#60e5b2" : v < 0 ? "#ff8078" : "#d7d7dc";
+    const line = (y, value, fill = "#ababb3") =>
+      `<text x="${cx}" y="${y}" text-anchor="middle" font-size="12" fill="${fill}">${esc(value)}</text>`;
+    const lbl = line(195, `${fmt(r.xg, 2)} / ${fmt(r.xga, 2)}`)
+      + line(215, `G${r.gw}`)
+      + line(232, r.label || r.opponent, "#f5f5f7")
+      + line(251, score ? `${r.result || ""}${score.replace("-", "–")}` : "—", color(r.goals_for - r.goals_against))
+      + line(270, net, color(delta));
     return `<g><title>${esc(tip)}</title>`
-      + `<rect x="${(cx - pairW / 2).toFixed(1)}" y="${yXg.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, pad.top + innerH - yXg).toFixed(1)}" rx="2" fill="#60e5b2" fill-opacity="0.88"/>`
-      + `<rect x="${(cx - pairW / 2 + barW + 2).toFixed(1)}" y="${yXga.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, pad.top + innerH - yXga).toFixed(1)}" rx="2" fill="#ff8078" fill-opacity="0.85"/>`
+      + `<rect x="${(cx - pairW / 2).toFixed(1)}" y="${yXg.toFixed(1)}" width="${barW.toFixed(1)}" height="${(pad.top + innerH - yXg).toFixed(1)}" rx="2" fill="#60e5b2" fill-opacity="0.88"/>`
+      + `<rect x="${(cx - pairW / 2 + barW + 2).toFixed(1)}" y="${yXga.toFixed(1)}" width="${barW.toFixed(1)}" height="${(pad.top + innerH - yXga).toFixed(1)}" rx="2" fill="#ff8078" fill-opacity="0.85"/>`
       + `</g>${lbl}`;
   }).join("");
 
-  return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Club past Gameweek xG versus xGA">${grid}${bars}</svg>`;
+  return `<svg class="history-chart" width="${W}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Club past Gameweek xG versus xGA, result and Net xGD">${grid}${bars}</svg>`;
 }
