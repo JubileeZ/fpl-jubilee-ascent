@@ -90,6 +90,7 @@ const uiState = {
   lastMatchupHasXg: null,
   selectedClubId: null,
   clubVenueFilter: "all",
+  clubHistoryWindow: 10,
   clubShareMetric: "xgi",
   clubShareWindow: "season",
   clubShareShowAll: false,
@@ -97,6 +98,7 @@ const uiState = {
 };
 const playerCatalog = new Map();
 let activeViewSync = null;
+let railObserver;
 let currentPage = "my-season";
 let currentHelpContext = {};
 
@@ -1093,11 +1095,17 @@ async function clubFixture(root) {
               <h3>Past Gameweek Performance</h3>
               <div class="club-chart-legend"><span><i class="dot-emerald"></i>xG For</span><span><i class="dot-coral"></i>xGA Against</span></div>
             </div>
+            <select id="history-window" aria-label="Chart match window">
+              ${[5, 10, 15, 0].map(n => option(n, n ? `Last ${n} matches` : "All matches", n === uiState.clubHistoryWindow)).join("")}
+            </select>
             <div class="seg" role="group" aria-label="Venue filter">
               ${[["all", "All"], ["home", "Home"], ["away", "Away"]].map(([v, lbl]) => `<button type="button" data-cvenue="${v}" aria-pressed="${venue === v}">${lbl}</button>`).join("")}
             </div>
           </div>
-          ${clubXgHistoryChartSvg(filteredPast)}
+          <div class="history-scroll" tabindex="0" role="region" aria-label="Match history">
+            ${clubXgHistoryChartSvg(filteredPast.slice(-uiState.clubHistoryWindow))}
+          </div>
+          <p class="muted sub-note">xG / xGA · Gameweek · Opponent (venue) · Result (selected club first) · Net xGD</p>
           <div class="past-results-wrap">${table(["GW", "Opponent", "Score", "Res", "xG", "xGA", "Net xGD"], pastTableRows)}</div>
         </div>
         <div class="club-subsection">
@@ -1121,6 +1129,8 @@ async function clubFixture(root) {
         </div>`;
     }
 
+    const history = el(".history-scroll", detailsEl);
+    if (history) history.scrollLeft = history.scrollWidth;
     if (animate) {
       detailsEl.classList.remove("is-animating");
       void detailsEl.offsetWidth;
@@ -1302,6 +1312,11 @@ async function clubFixture(root) {
   });
 
   detailsEl.addEventListener("change", (event) => {
+    if (event.target.id === "history-window") {
+      uiState.clubHistoryWindow = Number(event.target.value);
+      renderClubDetails(false);
+      el("#history-window", detailsEl).focus({ preventScroll: true });
+    }
     if (event.target.id === "club-detail-select") {
       selectClub(event.target.value, false);
     }
@@ -1377,7 +1392,10 @@ async function explorer(root) {
   root.innerHTML = `<h1>Player Explorer</h1>
     <p class="muted">Champion ${escape(meta.default_model)} · Projections generated ${escape(stamp(meta.projection_generated_at))}${meta.transfer_plan_deadline ? ` · FPL deadline ${escape(stamp(meta.transfer_plan_deadline))}` : ""} ${helpButton("explorer-projections", "Player Explorer projections")}</p>
     <p class="notice" id="snapshot-age"></p>
+    <div id="rail-anchor"></div>
     <section class="card control-card">
+      <button type="button" class="filter-toggle" aria-expanded="false" aria-controls="filter-panel">Filters &amp; player search</button>
+      <div id="filter-panel">
       <div class="row">
         <label>Position<select id="position"><option value="">All positions</option>${Object.entries(position).map(([key, label]) => option(key, label)).join("")}</select></label>
         <label>Club<select id="club"><option value="">All clubs</option>${clubs.map((c) => option(c, c)).join("")}</select></label>
@@ -1412,12 +1430,13 @@ async function explorer(root) {
         <div class="multi-picker-head">
           <span class="metric-label" id="picker-label">Find &amp; select players (0/${MAX_COMPARE})</span>
           <div class="picker-search-wrap">
-            <input type="search" id="picker-search" placeholder="Search player or club to highlight / compare…" autocomplete="off">
+            <input type="search" id="picker-search" aria-label="Find player or club" placeholder="Player or club" autocomplete="off">
             <div class="picker-dropdown" id="picker-dropdown" hidden></div>
           </div>
           <button type="button" class="chip-clear" id="picker-clear" hidden>Clear all</button>
         </div>
         <div class="chip-list" id="picker-chips"></div>
+      </div>
       </div>
     </section>
     <section class="card" id="scatter-card">
@@ -1511,6 +1530,39 @@ async function explorer(root) {
   const pickerClear = el("#picker-clear", root);
   const scatterMetricNote = el("#scatter-metric-note", root);
   const customPanel = el("#scatter-custom-panel", root);
+
+  const rail = el(".control-card", root);
+  const toggle = el(".filter-toggle", rail);
+  toggle.addEventListener("click", () => {
+    toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+  });
+  // Compact selects forward to the same actions as the expanded segments.
+  for (const key of ["smetric", "sy"]) {
+    const buttons = [...rail.querySelectorAll(`[data-${key}]`)];
+    const group = buttons[0].parentElement;
+    const select = document.createElement("select");
+    select.className = "compact-metric";
+    select.setAttribute("aria-label", group.getAttribute("aria-label"));
+    for (const button of buttons) {
+      select.add(new Option(button.textContent, button.dataset[key]));
+      button.addEventListener("click", () => { select.value = button.dataset[key]; });
+    }
+    select.addEventListener("change", () => buttons[select.selectedIndex].click());
+    group.after(select);
+  }
+  if (root.isConnected) {
+    railObserver = new IntersectionObserver(([entry]) => {
+      const compact = !entry.isIntersecting && entry.boundingClientRect.top < 65;
+      rail.classList.toggle("compact", compact);
+      el("#max-price", rail).placeholder = compact ? "Max £m" : "Any";
+      el("#min-mins", rail).placeholder = compact ? "Min xMins" : "0";
+      horizons.forEach(([start, end], i) => {
+        const opt = horizon.options[i];
+        opt.label = compact ? (start === end ? `GW${start}` : `GW${start}–${end}`) : opt.text;
+      });
+    }, { rootMargin: "-65px 0px 0px" });
+    railObserver.observe(el("#rail-anchor", root));
+  }
 
   const weeks = () => horizonWeeks(allWeeks, horizons, Number(horizon.value));
   const activeScatterKeys = () => scatterMode === "custom" ? scatterCustom : SCATTER_GROUPS[scatterMode];
@@ -2193,6 +2245,7 @@ async function renderPage(moveFocus = false) {
   const hash = location.hash.slice(1);
   const page = Object.hasOwn(views, hash) ? hash : "my-season";
   currentPage = page;
+  railObserver?.disconnect();
   activeViewSync = null;
   currentHelpContext = {};
   document.title = `${pageTitles[page]} · FPL Jubilee Ascent`;

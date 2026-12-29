@@ -367,6 +367,25 @@ test("summarizeScheduleAnomalies reports empty state and detects BGW/DGW clubs",
   });
 });
 
+test("long club histories label every match and separate wins from negative Net xGD", () => {
+  const svg = clubXgHistoryChartSvg(Array.from({ length: 38 }, (_, i) => ({
+    gw: i + 1, opponent: "BRE", label: "BRE (H)", is_home: true, result: "W",
+    goals_for: 2, goals_against: 1, xg: 0.85, xga: 2.1, net_xgd: -1.25,
+  })));
+  assert.equal(svg.match(/>BRE \(H\)</g)?.length, 38);
+  assert.match(svg, />G38</);
+  assert.match(svg, /fill="#60e5b2">W 2–1</);
+  assert.match(svg, /fill="#ff8078">-1.25</);
+});
+
+test("completed matches without expected goals retain their actual score", () => {
+  const svg = clubXgHistoryChartSvg([{ gw: 7, label: "AVL (A)", result: "D", goals_for: 0, goals_against: 0 }]);
+  assert.match(svg, />D 0–0</);
+  assert.match(svg, />— \/ —</);
+  assert.match(svg, /Net xGD —/);
+  assert.equal(svg.match(/height="0.0"/g)?.length, 2);
+});
+
 test("clubXgHistoryChartSvg renders accessible grouped bars and handles empty input", () => {
   assert.match(clubXgHistoryChartSvg([]), /No completed fixtures/);
   const svg = clubXgHistoryChartSvg([
