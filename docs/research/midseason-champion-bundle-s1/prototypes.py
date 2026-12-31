@@ -881,6 +881,11 @@ class Arm2CalRate(MidseasonBundleModel):
     cal_rate = True
 
 
+class Arm2Ast86HalfOnly(MidseasonBundleModel):
+    variant_name = "arm2_ast86_half_only"
+    ast86_spill_scale = 0.5
+
+
 class Arm2CalRateAst86Half(MidseasonBundleModel):
     variant_name = "arm2_cal_rate_ast86_half"
     cal_rate = True
@@ -896,6 +901,11 @@ class Arm2CalRateAst86Full(MidseasonBundleModel):
 class Arm3GkSavesK1800(MidseasonBundleModel):
     variant_name = "arm3_gk_saves_k1800"
     gk_saves_k1800 = True
+
+
+class Arm3MidCsGlmOnly(MidseasonBundleModel):
+    variant_name = "arm3_mid_cs_glm_only"
+    mid_cs_glm = True
 
 
 class Arm3GkSavesPenMidcs(MidseasonBundleModel):
@@ -921,9 +931,11 @@ PROTOTYPES: dict[str, type[MidseasonBundleModel]] = {
     "arm1_bonus_adr86_a30": Arm1BonusAdr86A30,
     "arm1_bonus_adr86_a45": Arm1BonusAdr86A45,
     "arm2_cal_rate": Arm2CalRate,
+    "arm2_ast86_half_only": Arm2Ast86HalfOnly,
     "arm2_cal_rate_ast86_half": Arm2CalRateAst86Half,
     "arm2_cal_rate_ast86_full": Arm2CalRateAst86Full,
     "arm3_gk_saves_k1800": Arm3GkSavesK1800,
+    "arm3_mid_cs_glm_only": Arm3MidCsGlmOnly,
     "arm3_gk_saves_pen_midcs": Arm3GkSavesPenMidcs,
     "arm4_dc_split_k180": Arm4DcSplitK180,
     "arm4_dc_split_k180_r20": Arm4DcSplitK180R20,

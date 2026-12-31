@@ -186,8 +186,8 @@ def test_all_variants_reconcile_and_oracle_passthrough() -> None:
         assert np.isfinite(pred[["projected_points", "projected_minutes", *LEDGER_COMPONENTS]].to_numpy()).all(), vname
         comp_sum = pred[list(LEDGER_COMPONENTS)].sum(axis=1)
         assert np.allclose(comp_sum, pred["projected_points"], atol=1e-6), vname
-        # Ensure star forward xmins_if_start <= 90 on arm2_*
-        if vname.startswith("arm2_"):
+        # Ensure star forward xmins_if_start <= 90 and goals reduced on calibrated arm2_cal_rate*
+        if vname.startswith("arm2_cal_rate"):
             assert float(pred["xmins_if_start"].max()) <= 90.0 + 1e-9, vname
             # Star forward goals reduced vs uncalibrated Champion
             c_g = float(champ_pred.loc[champ_pred["player_id"] == 118, "xp_goals"].item())
@@ -433,3 +433,143 @@ def test_arm2_cal_rate_cancels_ceiling_tilt_exact() -> None:
     assert np.isclose(pred.loc[pred["player_id"] == 118, "xmins_if_start"].item(), 88.0, atol=1e-9)
     assert np.isclose(pred.loc[pred["player_id"] == 119, "xmins_if_start"].item(), 90.0, atol=1e-9)
     assert float(pred["xmins_if_start"].max()) <= 90.0 + 1e-12
+
+
+def test_arm2_ast86_half_only_isolated() -> None:
+    """Arm2Ast86HalfOnly must isolate fantasy-assist spillover with zero goal/GK-bonus/mins bleed."""
+    mod = _load_mod()
+    hist = _synthetic_history(5)
+    feat = _synthetic_features(6)
+
+    champ = GlmDefL10SupK8Model()
+    champ.fit(hist)
+    c_pred = champ.predict(feat, 1)
+
+    m = mod.PROTOTYPES["arm2_ast86_half_only"]()
+    m.fit(hist)
+    v_pred = m.predict(feat, 1)
+
+    assert np.allclose(v_pred["xp_goals"], c_pred["xp_goals"], atol=1e-10)
+    assert np.allclose(v_pred["xmins_if_start"], c_pred["xmins_if_start"], atol=1e-10)
+    gk_mask = feat["position_id"].to_numpy() == 1
+    assert np.allclose(v_pred.loc[gk_mask, "xp_bonus"], c_pred.loc[gk_mask, "xp_bonus"], atol=1e-10)
+    assert np.allclose(v_pred[list(LEDGER_COMPONENTS)].sum(axis=1), v_pred["projected_points"], atol=1e-6)
+
+    # Inject deterministic positive spillover on FWD -> raises xp_assists without inflating xbps by 9*delta_ast
+    m._use_arms_for_predict = True
+    fwd_row = feat.loc[feat["player_id"] == 118].iloc[0]
+    m._ast86_models = {}
+    c_base = m._project_event_components(fwd_row, "F", 90.0, clean_sheet_minutes=90.0, p_sixty_mins=1.0)
+    m._ast86_models[4] = (np.array([0.2, 0.0, 0.0, 0.0]), np.zeros(3), np.ones(3))
+    c_ast = m._project_event_components(fwd_row, "F", 90.0, clean_sheet_minutes=90.0, p_sixty_mins=1.0)
+    assert c_ast["xp_assists"] > c_base["xp_assists"]
+    assert np.isclose(c_ast["opta_assists_qty"], c_base["xp_assists"] / 3.0, atol=1e-10)
+    assert np.isclose(c_ast["xbps"], c_base["xbps"], atol=1e-10)
+
+    # Oracle pass-through
+    oracle_feat = feat.copy()
+    oracle_feat["oracle_p_start"] = oracle_feat["p_start"]
+    oracle_feat["oracle_p_sub_in"] = oracle_feat["p_sub_in"]
+    oracle_feat["oracle_p_dnp"] = oracle_feat["p_dnp"]
+    oracle_feat["oracle_minutes"] = np.where(oracle_feat["p_start"] > 0.5, 90.0, 10.0)
+    oracle_feat["oracle_p_60"] = np.where(oracle_feat["p_start"] > 0.5, 1.0, 0.0)
+    assert np.allclose(m.predict(oracle_feat, 1)["projected_points"], champ.predict(oracle_feat, 1)["projected_points"], atol=1e-10)
+
+
+def test_arm3_mid_cs_glm_only_isolated() -> None:
+    """Arm3MidCsGlmOnly must isolate MID CS GLM with zero GK saves/pen-saved bleed."""
+    mod = _load_mod()
+    hist = _synthetic_history(5)
+    feat = _synthetic_features(6)
+
+    champ = GlmDefL10SupK8Model()
+    champ.fit(hist)
+    c_pred = champ.predict(feat, 1)
+
+    m = mod.PROTOTYPES["arm3_mid_cs_glm_only"]()
+    m.fit(hist)
+    v_pred = m.predict(feat, 1)
+
+    assert np.allclose(v_pred["xp_saves"], c_pred["xp_saves"], atol=1e-10)
+    assert np.allclose(v_pred["xp_penalties_saved"], c_pred["xp_penalties_saved"], atol=1e-10)
+    assert np.allclose(v_pred[list(LEDGER_COMPONENTS)].sum(axis=1), v_pred["projected_points"], atol=1e-6)
+
+    # Divergent _mid_glm_rates alters MID xp_clean_sheet
+    m._use_arms_for_predict = True
+    m._mid_glm_rates = {(108, 61): 0.4}
+    m._mid_club_counts = {1: 12, 2: 12}
+    mid_row = feat.loc[feat["player_id"] == 108].iloc[0]
+    c_mid_v = m._project_event_components(mid_row, "M", 90.0, clean_sheet_minutes=90.0, p_sixty_mins=1.0)
+    m_base = mod.Arm3MidCsGlmOnly()
+    m_base.fit(hist)
+    m_base._use_arms_for_predict = True
+    m_base._mid_glm_rates = {}
+    c_mid_c = m_base._project_event_components(mid_row, "M", 90.0, clean_sheet_minutes=90.0, p_sixty_mins=1.0)
+    assert c_mid_v["xp_clean_sheet"] > c_mid_c["xp_clean_sheet"]
+
+    # Oracle pass-through
+    oracle_feat = feat.copy()
+    oracle_feat["oracle_p_start"] = oracle_feat["p_start"]
+    oracle_feat["oracle_p_sub_in"] = oracle_feat["p_sub_in"]
+    oracle_feat["oracle_p_dnp"] = oracle_feat["p_dnp"]
+    oracle_feat["oracle_minutes"] = np.where(oracle_feat["p_start"] > 0.5, 90.0, 10.0)
+    oracle_feat["oracle_p_60"] = np.where(oracle_feat["p_start"] > 0.5, 1.0, 0.0)
+    assert np.allclose(m.predict(oracle_feat, 1)["projected_points"], champ.predict(oracle_feat, 1)["projected_points"], atol=1e-10)
+
+
+def test_bundle_prototypes_parity_and_invariants() -> None:
+    """Self-contained bundle_prototypes.py must match prototypes.py exactly and satisfy contracts."""
+    b_path = Path("docs/research/midseason-champion-bundle-s1/bundle_prototypes.py")
+    spec = importlib.util.spec_from_file_location("midseason_bundle_micro_test", b_path)
+    assert spec is not None and spec.loader is not None
+    bmod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = bmod
+    spec.loader.exec_module(bmod)
+
+    mod = _load_mod()
+    hist = _synthetic_history(8)
+    feat = _synthetic_features(9)
+    hist_short = _synthetic_history(2)
+    feat_gw3 = _synthetic_features(3)
+
+    champ = GlmDefL10SupK8Model()
+    champ.fit(hist)
+    oracle_feat = feat.copy()
+    oracle_feat["oracle_p_start"] = oracle_feat["p_start"]
+    oracle_feat["oracle_p_sub_in"] = oracle_feat["p_sub_in"]
+    oracle_feat["oracle_p_dnp"] = oracle_feat["p_dnp"]
+    oracle_feat["oracle_minutes"] = np.where(oracle_feat["p_start"] > 0.5, 90.0, 10.0)
+    oracle_feat["oracle_p_60"] = np.where(oracle_feat["p_start"] > 0.5, 1.0, 0.0)
+    champ_oracle = champ.predict(oracle_feat, 1)
+
+    combos = (
+        ("bundle_saves_ast86", True, 0.5, False),
+        ("bundle_saves_bugfix", True, 0.0, True),
+        ("bundle_ast86_bugfix", False, 0.5, True),
+        ("bundle_saves_ast86_bugfix", True, 0.5, True),
+    )
+    for vname, saves, ast_s, bugfix in combos:
+        bm = bmod.PROTOTYPES[vname]()
+        bm.fit(hist)
+        b_pred = bm.predict(feat, 1)
+
+        ref = mod.MidseasonBundleModel(
+            variant_name=vname,
+            gk_saves_k1800=saves,
+            ast86_spill_scale=ast_s,
+            fix_bonus_bugs=bugfix,
+        )
+        ref.fit(hist)
+        r_pred = ref.predict(feat, 1)
+
+        assert np.isfinite(b_pred[["projected_points", "projected_minutes", *LEDGER_COMPONENTS]].to_numpy()).all(), vname
+        assert np.allclose(b_pred[list(LEDGER_COMPONENTS)].sum(axis=1), b_pred["projected_points"], atol=1e-6), vname
+        for col in ("projected_points", "projected_minutes", *LEDGER_COMPONENTS):
+            assert np.allclose(b_pred[col], r_pred[col], atol=1e-10), (vname, col)
+
+        assert np.allclose(bm.predict(oracle_feat, 1)["projected_points"], champ_oracle["projected_points"], atol=1e-10), vname
+
+        bm_short = bmod.PROTOTYPES[vname]()
+        bm_short.fit(hist_short)
+        s_pred = bm_short.predict(feat_gw3, 1)
+        assert np.isfinite(s_pred["projected_points"].to_numpy()).all(), vname

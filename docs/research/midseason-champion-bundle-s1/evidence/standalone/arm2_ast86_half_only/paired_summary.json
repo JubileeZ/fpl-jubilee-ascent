@@ -1,0 +1,38 @@
+[
+  {
+    "champion": "glm_def_l10_sup_k8",
+    "guardrail_passed": null,
+    "hac_p_sup_blend50": 0.10734988862967741,
+    "hard_core_guards_ok": true,
+    "micro_event_tail_ok": true,
+    "model": "arm2_ast86_half_only",
+    "nonzero_delta_gws_blend50": 2,
+    "s1_dev_gate": {
+      "guards_passed": true,
+      "meets_mpes": false,
+      "meets_realized_noninferiority": false,
+      "meets_significance": false,
+      "meets_support": false,
+      "nonzero_delta_gws_blend50": 2,
+      "p_value_superiority_blend50": 0.10734988862967741,
+      "reasons": [
+        "realized sum_delta=-1.000 < 0.0",
+        "blend50 sum_delta=0.335 < MPES=10.0",
+        "nonzero_gws_blend50=2 < 6",
+        "p_sup_blend50=0.1073 > 0.10"
+      ],
+      "status": "reject",
+      "sum_delta_blend50": 0.33499999999999375,
+      "sum_delta_realized": -1.0
+    },
+    "s1_dev_gate_status": "reject",
+    "season": "2025-26",
+    "sum_delta_blend50": 0.33499999999999375,
+    "sum_delta_hgw_decayed_blend50": 3.068203818904095,
+    "sum_delta_hgw_decayed_process": 2.3153054827488972,
+    "sum_delta_hgw_decayed_realized": 3.8211021550592363,
+    "sum_delta_process": 1.6700000000000088,
+    "sum_delta_realized": -1.0,
+    "tiered_projection_guards_ok": true
+  }
+]
