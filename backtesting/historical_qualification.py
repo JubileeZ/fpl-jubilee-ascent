@@ -475,7 +475,7 @@ def evaluate_s1_dev_gate(
 
     if guards.passed and meets_real and meets_mpes and meets_support and meets_sig:
         status: S1DevDisposition = "finalist_eligible"
-    elif guards.passed and meets_real and 0.0 < paired.sum_delta_blend50 < mpes_threshold:
+    elif guards.passed and meets_real and paired.sum_delta_blend50 > 0.0:
         status = "bundle_pool_eligible"
     else:
         status = "reject"

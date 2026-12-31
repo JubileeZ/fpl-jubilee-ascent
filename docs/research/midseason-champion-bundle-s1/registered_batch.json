@@ -1,0 +1,71 @@
+{
+  "batch_id": "map476-track13-micro-bundle-s1",
+  "adr": "ADR 0075",
+  "champion": "glm_def_l10_sup_k8",
+  "season": "2025-26",
+  "seed": "2024-25",
+  "s2_looks_spent": 0,
+  "standalone_prototype_path": "docs/research/midseason-champion-bundle-s1/prototypes.py",
+  "standalone_prototype_sha256": "e688d0509725dad03f4b198b3e92378a66cf2dd1c82aaa502c55b97c4c5bf3f3",
+  "bundle_prototype_path": "docs/research/midseason-champion-bundle-s1/bundle_prototypes.py",
+  "bundle_prototype_sha256": "a9241f4c51a6a4bd3c96654061fdce7842fb11f16094cb27f70594a6006c100c",
+  "mechanisms": [
+    "saves_k1800",
+    "ast86_half",
+    "bonus_bugfix"
+  ],
+  "standalone_variants": {
+    "saves_k1800": "arm3_gk_saves_k1800",
+    "ast86_half": "arm2_ast86_half_only",
+    "bonus_bugfix": "arm1_bonus_bugfix"
+  },
+  "configurations": [
+    {
+      "name": "bundle_saves_ast86",
+      "members": [
+        "saves_k1800",
+        "ast86_half"
+      ],
+      "loo_removals": [
+        "arm3_gk_saves_k1800",
+        "arm2_ast86_half_only"
+      ]
+    },
+    {
+      "name": "bundle_saves_bugfix",
+      "members": [
+        "saves_k1800",
+        "bonus_bugfix"
+      ],
+      "loo_removals": [
+        "arm3_gk_saves_k1800",
+        "arm1_bonus_bugfix"
+      ]
+    },
+    {
+      "name": "bundle_ast86_bugfix",
+      "members": [
+        "ast86_half",
+        "bonus_bugfix"
+      ],
+      "loo_removals": [
+        "arm2_ast86_half_only",
+        "arm1_bonus_bugfix"
+      ]
+    },
+    {
+      "name": "bundle_saves_ast86_bugfix",
+      "members": [
+        "saves_k1800",
+        "ast86_half",
+        "bonus_bugfix"
+      ],
+      "loo_removals": [
+        "bundle_saves_ast86",
+        "bundle_saves_bugfix",
+        "bundle_ast86_bugfix"
+      ]
+    }
+  ],
+  "note": "Predeclared before any bundle MILP solve. Micro-bundle tests the only positive/near-zero standalone mechanisms from Phase 1.3A."
+}

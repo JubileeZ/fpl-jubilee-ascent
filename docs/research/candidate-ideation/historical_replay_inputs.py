@@ -50,6 +50,14 @@ _PERFORMANCE_NAMES = {
     "opponent_team": "opponent_club_id",
     "value": "price",
 }
+_ADR0086_OPTIONAL_COLS: tuple[str, ...] = (
+    "total_shots",
+    "shots_on_target",
+    "key_passes",
+    "interceptions",
+    "fouls",
+    "fouls_won",
+)
 
 
 def _checked_bytes(path: Path, digest: str, source_url: str | None = None) -> bytes:
@@ -91,6 +99,9 @@ def _admitted_history(
     )
     if parsed["was_home"].isna().any():
         raise ValueError(f"Invalid empirical home/away flag before GW{gw}")
+    for col in _ADR0086_OPTIONAL_COLS:
+        if col in schema.columns and col not in parsed.columns:
+            parsed[col] = 0
     return parsed[schema.columns].astype(schema.dtypes.to_dict())
 
 

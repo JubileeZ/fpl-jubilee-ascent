@@ -66,3 +66,21 @@ def test_g2_lock_reclassifications_and_permanent_leakage() -> None:
 
     assert by_lever.loc["Terminal archive columns as model inputs", "status"] == "dead"
     assert by_lever.loc["Terminal archive columns as model inputs", "revisit_after"] == "never"
+
+
+def test_map476_legacy_proxy_reclassifications_and_milp_locks_preserved() -> None:
+    df = _ledger()
+    for tried_as_exact in (
+        "A2 atk_* def_* sharp_* tilt_*",
+        "smoke def_05_06_k900 def_05_06_k1800 def_05_06_k3420 def_05_06_kinf (4)",
+        "smoke def_03_mix_r15_12 def_03_mix_r8p5_7 def_03_r20_16 def_03_r15_12 def_03_r25_20 def_03_mix_r20_16 (6)",
+        "calibrated_rate_challenger (smoke att2_nosharp_notrim_notilt)",
+    ):
+        matched = df[df["tried_as"] == tried_as_exact]
+        assert len(matched) == 1, tried_as_exact
+        assert matched["status"].item() == "inconclusive", tried_as_exact
+        assert matched["revisit_after"].item() == "", tried_as_exact
+
+    goal_glm = df[df["tried_as"] == "goal_rate_blend_l10"]
+    assert goal_glm["status"].item() == "dead"
+    assert goal_glm["revisit_after"].item() == "2027-12-12"

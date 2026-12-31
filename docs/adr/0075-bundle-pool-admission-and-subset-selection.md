@@ -17,4 +17,4 @@ The +10-point cutoff excluded levers with larger Development gains when weekly s
 3. Among registered configurations that clear the full Development gate and applicable guardrails, select the highest `blend50`, breaking ties in favor of fewer members. This includes the standalone-passers subset. A failing full combination leaves its predeclared subsets eligible for selection.
 4. Freeze the selected configuration before one untuned `S-2` look, subject to existing family and spent-look rules. Historical qualification requires the existing paired and three-calendar rolling gates. Record a bundle on its own Candidate Ledger row. Qualification applies to the exact frozen combination. Independent component use requires its own standalone qualification.
 
-Evaluator implementation pending. Existing `bundle_pool_eligible` output reflects ADR 0074 until updated.
+`bundle_pool_eligible` admission updated in `backtesting/historical_qualification.py::evaluate_s1_dev_gate` (2026-12-31, Map `#476`); batch/subset selection handled outside that helper.

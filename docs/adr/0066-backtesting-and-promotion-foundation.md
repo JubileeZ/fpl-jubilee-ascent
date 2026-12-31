@@ -13,6 +13,7 @@
 - Reconciles [ADR 0020](0020-transfer-plan-walk-forward-first-half.md) (GW1–19 first-half walkforward retained as optional historical diagnostic; replaced by continuous 6-GW rolling replay primary).
 - Freezes [ADR 0065](0065-strategic-arm-horizon-penalty-scaling-and-ft-schedule.md) (Strategic arm horizon scaling and diminishing FT schedule frozen as active research baseline).
 - Sealed holdout boundary updated by [ADR 0069](0069-annual-rolling-validation-and-dual-tier-promotion.md) (annual rolling validation firewall replaces static `2026-27 GW6+` lock; runtime guards migrating under `#185`).
+- Legacy lock amendment (`2026-12-31`, Map `#476`): operator authorized reclassification of pre-ADR-0066 1-GW-proxy `dead` locks Rows 15 (`sharp_*`/`tilt_*`), 69 (`def_05_06_*`, GKP-only scope), 80 (`def_03_*`), and 86 (`calibrated_rate_challenger`) to `inconclusive` (zero MILP replay; evaluated 4–6 Champions ago). Post-ADR-0066 MILP `dead` locks (`goal_rate_blend_l10`, `component_score_head`, `static_goals_a`) and `never` leakage locks (Row 35) preserved. Reopened levers require full `ADR 0074`/`0076` qualification.
 
 ---
 

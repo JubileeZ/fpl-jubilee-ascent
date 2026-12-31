@@ -30,6 +30,7 @@ from features.builder import (
     completed_performance_rows,
     history_before_target,
 )
+from historical_replay_inputs import _ADR0086_OPTIONAL_COLS
 from models.base import BaseModel
 from run_s1_replay import _factory, issue_forecast, replay_directory
 
@@ -66,6 +67,9 @@ def _history(manifest: dict[str, Any], gw: int, schema: pd.DataFrame) -> pd.Data
     )
     if parsed["was_home"].isna().any():
         raise ValueError("Invalid admitted history home/away flags")
+    for col in _ADR0086_OPTIONAL_COLS:
+        if col in schema.columns and col not in parsed.columns:
+            parsed[col] = 0
     return parsed.loc[parsed["gameweek_id"].lt(gw), schema.columns].astype(
         schema.dtypes.to_dict()
     )
