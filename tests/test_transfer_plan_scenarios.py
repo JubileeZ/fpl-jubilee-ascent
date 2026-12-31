@@ -301,6 +301,28 @@ def test_compute_scenarios_digest_sensitivity(tmp_path: Path) -> None:
     )
     assert d6 != d7
 
+    # starter_dnp_penalty defaults to 0.0, clamps negatives, honors aliases, and invalidates digest
+    assert normalize_strategic_options({})["starter_dnp_penalty"] == 0.0
+    assert normalize_strategic_options({"starter_dnp_penalty": -2.5})["starter_dnp_penalty"] == 0.0
+    assert normalize_strategic_options({"strategic_starter_dnp_penalty": 2.0})["starter_dnp_penalty"] == 2.0
+    assert normalize_strategic_options({"starter_start_risk_penalty": 3.0})["starter_dnp_penalty"] == 3.0
+    assert normalize_strategic_options({"strategic_start_risk_penalty": 4.0})["starter_dnp_penalty"] == 4.0
+    d8 = compute_scenarios_digest(
+        processed_dir=p_dir,
+        target_gw=5,
+        horizon=6,
+        champion="linear_baseline",
+        booked_chips={"use_wc": [6]},
+        gap=0.01,
+        strategic_options={
+            "spare_ft_hold_weight": 0.15,
+            "xmins_ramp_width": 0.0,
+            "bench_cover_mode": "legacy_15",
+            "starter_dnp_penalty": 2.0,
+        },
+    )
+    assert d7 != d8
+
 
 def test_execute_transfer_plan_scenarios_reuses_cache(tmp_path: Path) -> None:
     from commands.transfer_plan_scenarios import execute_transfer_plan_scenarios

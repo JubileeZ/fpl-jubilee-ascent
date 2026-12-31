@@ -138,6 +138,7 @@ SUPPORTED_DYNAMIC_OVERRIDES = frozenset({
     "spare_ft_hold_weight",
     "starter_xmins_floor",
     "starter_xmins_penalty",
+    "starter_dnp_penalty",
     "strategic_bb_waive_bench_cover",
     "strategic_bench_cover_min",
     "strategic_bench_cover_mode",
@@ -155,6 +156,7 @@ SUPPORTED_DYNAMIC_OVERRIDES = frozenset({
     "strategic_options",
     "strategic_starter_min_xmins",
     "strategic_starter_xmins_penalty",
+    "strategic_starter_dnp_penalty",
     "team_id",
     "team_data",
     "transfer_itb_buffer",
@@ -718,6 +720,16 @@ def main() -> None:
         type=float,
         default=None,
         help="Strategic variance control: objective penalty per starter below floor (default: 4.0)",
+    )
+    parser.add_argument(
+        "--starter-dnp-penalty",
+        "--starter_dnp_penalty",
+        "--strategic-starter-dnp-penalty",
+        "--strategic_starter_dnp_penalty",
+        dest="starter_dnp_penalty",
+        type=float,
+        default=None,
+        help="Strategic variance control: additive objective penalty per starter scaled by p_dnp (default: 0.0)",
     )
     parser.add_argument(
         "--xmins-ramp-width",
