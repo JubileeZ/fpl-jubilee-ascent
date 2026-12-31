@@ -1,0 +1,20 @@
+{
+  "season": "2025-26",
+  "seed": "2024-25",
+  "champion": "glm_def_l10_sup_k8",
+  "prototype_sha256": "1dd1dc20c1c8fb9fc5e80d441d67806374deccdd2d2fe411d266827350d072e2",
+  "s2_looks_spent": 0,
+  "s_2026_27_touched": false,
+  "adr86_active_gws": 31,
+  "gate1_data_availability": "PASS",
+  "gate2_data_quality": "PASS",
+  "gate3_historical_causality": "PASS",
+  "gate4_baseline_replay": "PASS",
+  "gate5_experimental_feasibility": "PASS",
+  "gate6_prototypes_non_inert": "PASS",
+  "n_origins": 38,
+  "n_variants": 10,
+  "elapsed_s": 76.46,
+  "compute_mode": "4 spawn workers (BLAS=1)",
+  "note": "GW1-7 upstream vaastav prefix includes CBI/recoveries and omits 6 ADR 0086 columns (zero-filled); GW8-38 archive carries all 8 audited ADR 0086 columns."
+}

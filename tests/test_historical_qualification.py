@@ -271,9 +271,14 @@ def test_layer1_gates_bundle_pool_and_decimal_podium_ranking() -> None:
     neg_real = _paired_report("2025-26", "cand_neg_r", sum_blend50=15.0, sum_realized=-0.5)
     assert evaluate_s1_dev_gate(neg_real, s1_guards).status == "reject"
 
-    # Insufficient support GWs -> reject (below MPES threshold requires 0 < blend50 < 10 for bundle pool)
+    # ADR 0075: above MPES but missing support/significance -> bundle_pool_eligible (no upper blend50 cap)
     low_sup = _paired_report("2025-26", "cand_low_sup", sum_blend50=15.0, sum_realized=2.0, nonzero_gws=5, p_sup=0.05)
-    assert evaluate_s1_dev_gate(low_sup, s1_guards).status == "reject"
+    assert evaluate_s1_dev_gate(low_sup, s1_guards).status == "bundle_pool_eligible"
+    high_p = _paired_report("2025-26", "cand_high_p", sum_blend50=19.7, sum_realized=34.0, nonzero_gws=28, p_sup=0.23)
+    assert evaluate_s1_dev_gate(high_p, s1_guards).status == "bundle_pool_eligible"
+    # Non-positive blend50 -> reject even with passing guards and realized >= 0
+    zero_blend = _paired_report("2025-26", "cand_zero_b", sum_blend50=0.0, sum_realized=2.0, nonzero_gws=8, p_sup=0.05)
+    assert evaluate_s1_dev_gate(zero_blend, s1_guards).status == "reject"
 
     # S-2 filter requires blend50 > 0 and realized >= 0
     assert evaluate_s2_filter_gate(_paired_report("2024-25", "cand_a", sum_blend50=5.0, sum_realized=0.0), s2_guards).passed
