@@ -1,13 +1,13 @@
 # Availability-Masked Minutes & Post-Return Recovery Screen (S-1)
 
-**Updated**: 2026-12-27T00:28:00+07:00  
+**Updated**: 2027-01-01T07:52:00+07:00  
 **Data stamp**: 2025-26 GW1–38 (`S-1` Development, seed `2024-25`, empirical mirror bootstraps `gw01..38.json.xz`)  
 **Season**: `2025-26` (`S-1` Dev); `2024-25` (`S-2`) unspent; `2026-27` (`S`) sealed  
 **Status**: Closed (`inconclusive`; FAIL PATH stopped after certified `S-1` paired MILP)  
 **Purpose**: Evaluate whether excluding `Unavailable GW` rows from historical `Participation State` denominators (`m1_*`), gating post-return recovery on `starts_since_return >= 1` (`m2_*`), relaxing the brittle `K=3` consecutive `Trailing Start Window` (`m3_*`), or feeding causal `Unavailable GW` covariates into mass-preserving Layer 1 `learned_start` (`l1_*`) improve returning-starter xMins and `ADR 0074` decision value.  
 **Scope**: Included: `EVAL-CANON.md` Gates 1–5 audit, 10 Phase 1 Layer 2 / pure-history TSW prototype arms, 4 Phase 2 (Step A) Layer 1 mass-preserving availability-covariate arms vs serving Champion (`glm_def_l10_sup_k8` + `SP_Soft_Shield_M1`), `Returning-Starter Cohort` diagnostic, and certified `S-1` `1-GW` Common-State Paired MILP + `15/15` tiered projection guards on Stage-1 winner `l1_healthy_frac` ([ADR 0085](../../adr/0085-layer1-causal-availability-learned-start.md)). Excluded: `S-1 K=3` and `S-2` (`2024-25`) filter looks (stopped on `S-1` paired FAIL), `2026-27` reads, and `models/`/`features/` edits.  
 **Related**: [ADR 0085](../../adr/0085-layer1-causal-availability-learned-start.md) · [ADR 0073](../../adr/0073-internal-minutes-baseline-v2-and-causal-availability-history.md) · [ADR 0074](../../adr/0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md) · [ADR 0076](../../adr/0076-s2-two-path-non-inferiority-and-forecast-fidelity-gate.md) · [Scoring & Minutes Glossary](../../glossary/scoring-and-minutes.md) · [Broad Pool Shield Continuity](../internal-minutes-baseline/continuity.md) · [Candidate Ledger](../candidate-ledger/candidate_ledger.csv)  
-**Artifact**: [Gates 1–5 Summary](gates_1_5_summary.json) · [Gates 1–5 Audit](gates_1_5_audit.csv) · [Phase 1 Stage 1](s1_stage1_summary.csv) `stage1_pass` · [Phase 1 Cohort](s1_returning_cohort.csv) · [Phase 2 L1 Stage 1](l1_avail_stage1_summary.csv) `stage1_pass` · [Phase 2 L1 Cohort](l1_avail_returning_cohort.csv) · [Learned Coeffs](l1_avail_coeffs.json) · [S-1 Projection Guards](s1_projection_guards.csv) `status` / `estimate` · [S-1 Guard Margins](s1_guard_margins.json) · [S-1 Paired Summary](s1_paired_summary.json) `paired_delta_blend50` / `s1_dev_gate` · [S-1 Paired Deadlines](s1_paired_deadlines.csv) · [Stage 1 Runner](stage1_runner.py) · [L1 Runner](l1_avail_runner.py) · [Stage 2 Runner](stage2_qual_runner.py)
+**Artifact**: [Gates 1–5 Summary](gates_1_5_summary.json) · [Gates 1–5 Audit](gates_1_5_audit.csv) · [Phase 1 Stage 1](s1_stage1_summary.csv) `stage1_pass` · [Phase 1 Cohort](s1_returning_cohort.csv) · [Phase 2 L1 Stage 1](l1_avail_stage1_summary.csv) `stage1_pass` · [Phase 2 L1 Cohort](l1_avail_returning_cohort.csv) · [Learned Coeffs](l1_avail_coeffs.json) · [S-1 Projection Guards](s1_projection_guards.csv) `status` / `estimate` · [S-1 Guard Margins](s1_guard_margins.json) · [S-1 Paired Summary](s1_paired_summary.json) `paired_delta_blend50` / `s1_dev_gate` · [S-1 Paired Deadlines](s1_paired_deadlines.csv) · [Phase 4 Full-Row Stage 1](l1_fullrow_stage1_summary.csv) `stage1_pass` · [Phase 4 Cohort](l1_fullrow_returning_cohort.csv) · [Phase 4 Coeffs](l1_fullrow_coeffs.json) · [Phase 4 Guards](l1_fullrow_projection_guards.csv) · [Phase 4 Paired Comparison](l1_fullrow_paired_comparison.csv) `paired_delta_blend50` · [Phase 4 Deadlines](l1_fullrow_paired_deadlines.csv) · [Stage 1 Runner](stage1_runner.py) · [L1 Runner](l1_avail_runner.py) · [Stage 2 Runner](stage2_qual_runner.py) · [Full-Row Runner](l1_unavail_fullrow_runner.py)
 
 ## Sources
 
@@ -121,6 +121,36 @@ Following [ADR 0085](../../adr/0085-layer1-causal-availability-learned-start.md)
   - Agreement: `9` nonzero GWs, `0` captain diffs, `78.95%` transfer agreement, `10.579` mean XI overlap.
   - Nonzero GWs (`delta_blend50`): positive on `GW5 (+0.015)`, `GW22 (+2.745)`, `GW24 (+4.945)`, `GW29 (+0.190)`; negative on `GW9 (-1.135)`, `GW27 (-4.355)`, `GW28 (-7.085)`, `GW34 (-1.250)`, `GW37 (-6.295)`.
   - **`s1_dev_gate.status = "reject"`** (fails `realized >= 0.0`, `blend50 >= +10.0`, and `p_sup <= 0.10`; harm floor `t < -1.50` **not** breached).
+
+## Phase 4 — Full-Row (Unfiltered-Intercept) `l1_unavail_lags` & Start-Risk Solver Paired MILP Comparison (`#485`, 2027-01-01)
+
+Following Map [#481](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/481) / Track 2.4 ([#485](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/485)), [l1_unavail_fullrow_runner.py](l1_unavail_fullrow_runner.py) retrained `l1_unavail_lags` **without filtering unavailable training rows** (`filter_unavail_train=False`, zero edits to `models/` or `features/`, GW10 baseline parity `0.00e+00`, `GATE4_PARITY_PASS`, `0` `S-2` looks, `2026-27` sealed). A secondary diagnostic arm (`l1_unavail_lags_fullrow_u0`) adds `is_unavail` so lagged availability weights are not confounded by ongoing multi-GW injuries.
+
+### Stage 1 & Returning-Starter Cohort ([l1_fullrow_stage1_summary.csv](l1_fullrow_stage1_summary.csv), [l1_fullrow_returning_cohort.csv](l1_fullrow_returning_cohort.csv), [l1_fullrow_coeffs.json](l1_fullrow_coeffs.json))
+
+| Arm | `t=0` MAE ↓ | `t=0..5` MAE ↓ | `t=0` Brier ↓ | `t=0` FS % ↓ | `t=0..5` FS % ↓ | `points_mse` Δ ↓ | Cohort `t=0` MAE ↓ | Cohort `t=0` Bias | Cohort `t=0` Brier ↓ | `stage1_pass` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `shield` (ref) | `17.0511` | `20.4913` | `0.23410` | `15.990%` | `27.100%` | — | `24.2805` | `-8.3757` | `0.48662` | REF |
+| `l1_unavail_lags_fullrow` | `17.1434` | `20.5183` | `0.23272` | `16.458%` | `27.308%` | `-0.012976` | `24.1306` | `-6.8323` | `0.48083` | `False` (MAE + FS) |
+| `l1_unavail_lags_fullrow_u0` | **`16.8642`** | **`20.4019`** | **`0.22742`** | `17.036%` | `27.490%` | **`-0.052493`** | **`23.0807`** | **`-4.2878`** | **`0.45292`** | `False` (FS only) |
+
+- **Intercept repair verified (`l1_fullrow_coeffs.json`):** Restoring full training rows shifted `l1_unavail_lags_fullrow` intercept from filtered `-0.606` (GW20) / `-0.652` (GW38) back to **`-1.782679`** / **`-1.933454`**, recovering `0.7522m` of `t=0` active MAE (`17.8956 -> 17.1434`). However, omitting `is_unavail` caused `unavail_lag1` (`-0.692984` GW20 / `-0.902830` GW38) to absorb ongoing multi-GW injuries.
+- **Diagnostic `l1_unavail_lags_fullrow_u0`:** Adding `is_unavail` (`-2.217021` GW20 / `-2.418695` GW38) lifted `unavail_last3` (`+0.267134` / `+0.322131`) and improved `t=0` MAE (`-0.1869m`), `t=0..5` MAE (`-0.0894m`), `t=0` Brier (`-0.00668`), `points_mse_delta` (`-0.052493`, CI upper `-0.042117`), and every returning-cohort metric, yet breached both false-start guards (`17.036%`, `27.490%`).
+- **Tiered Projection Guards ([l1_fullrow_projection_guards.csv](l1_fullrow_projection_guards.csv)):** `l1_unavail_lags_fullrow` passed **`15/15 PASS`** (`points_mse = -0.004839`, CI `[-0.006606, -0.003072]`; `minutes_points_mse = -0.001207`; `bonus_points_mse = -0.000136`; `minutes_mae = +0.015045`).
+
+### 3-Regime Certified `S-1` Paired MILP Comparison ([l1_fullrow_paired_comparison.csv](l1_fullrow_paired_comparison.csv), [l1_fullrow_paired_deadlines.csv](l1_fullrow_paired_deadlines.csv))
+
+All 3 regimes solved `38/38 OPTIMAL` (`gap=0.0`, `threads=1`, `600s` cap) on identical `shared_chip_calendar` (`l1_unavail_lags_fullrow` vs `shield`, each model supplying its own `{w}_p_dnp`):
+
+| `solver_regime` | `dnp_pen` | `xmins_pen` | `bench_cover` | `gk_risk` | `blend50` | `realized` | `process` | `hgw_decayed_blend50` | `hgw_decayed_realized` | `t_blend50` | `p_sup` / `p_harm` | `nz` | `tx_agree` | `xi_overlap` |
+|---|---:|---:|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|
+| `adr0074_frozen_dnp0` | `0.0` | `10.0` | `legacy_15` | `False` | `-1.315` | `-2.0` | `-0.63` | `-2.3786` | `-3.3879` | `-0.1487` | `0.5587` / `0.4413` | `11` | `0.7632` | `10.5263` |
+| `live_f3_dnp0` | `0.0` | `4.0` | `outfield_unified` | `True` | `+1.960` | `+1.0` | `+2.92` | `+1.4387` | `+1.6145` | `+0.2199` | `0.4136` / `0.5864` | `9` | `0.7895` | `10.6316` |
+| `live_f3_dnp_2p0` | `2.0` | `4.0` | `outfield_unified` | `True` | `-6.445` | `-3.0` | `-9.89` | `+1.1014` | `+4.7788` | `-1.2929` | `0.8980` / `0.1020` | `4` | `0.8684` | `10.7368` |
+
+### `ADR 0074 §1` `replay_solver_identity` Rotation Recommendation
+
+- **Verdict — Do NOT rotate `replay_solver_identity` now.** Both `l1_unavail_lags_fullrow` and `l1_unavail_lags_fullrow_u0` are recorded as **`inconclusive`** (no calibrated harm-floor breach `t < -1.50` / `p_harm < 0.05` on frozen `adr0074_frozen_dnp0`; `15/15` guards `PASS`). While moving from frozen `ADR 0074` (`-1.315`) to `live_f3_dnp0` nudged `l1_unavail_lags_fullrow` slightly positive (`+1.960`), adding the calibrated live start-risk term (`live_f3_dnp_2p0`, `starter_dnp_penalty=2.0`) flipped `1-GW` paired `blend50` negative (`-6.445`, `t=-1.2929`, `nz=4`; `hgw_decayed_realized=+4.7788`). Thus `starter_dnp_penalty=2.0` did **not** unlock `l1_unavail_lags_fullrow` in certified `S-1` paired MILP, so a separate `ADR 0074 §1` `replay_solver_identity` rotation is **not warranted** for Layer 1 availability unlock at this time.
 
 ## Decision
 

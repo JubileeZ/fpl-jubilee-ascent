@@ -1,0 +1,7 @@
+arm,horizon_slice,n_rows,n_active_rows,n_players,active_mae,signed_bias,missed_starter_pct,false_start_pct,brier
+shield,t0,4557,4446,264,24.2805,-8.3757,24.962,17.588,0.48662
+shield,t05,23760,23342,264,29.2581,-5.4386,33.874,27.458,0.55964
+l1_unavail_lags_fullrow,t0,4557,4446,264,24.1306,-6.8323,24.04,18.768,0.48083
+l1_unavail_lags_fullrow,t05,23760,23342,264,29.1965,-4.64,33.236,28.015,0.55643
+l1_unavail_lags_fullrow_u0,t0,4557,4446,264,23.0807,-4.2878,20.353,19.488,0.45292
+l1_unavail_lags_fullrow_u0,t05,23760,23342,264,28.7256,-3.281,30.771,28.298,0.54373
