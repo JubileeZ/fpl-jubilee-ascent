@@ -30,7 +30,9 @@ from features.internal_xmins import (
     SOFT_CURVE_MAX_STEP,
     build_internal_minutes_baseline,
 )
+from features.expected_role_prior import LIVE_SEASON
 from models import get_default_model_name, get_model, list_model_names, resolve_model_or_champion
+from models.scoring_matrix import EventComponent, Position, event_points
 from models.planner_selection import (
     PlannerSelectionPreflight,
     check_remote_main_freshness,
@@ -290,10 +292,40 @@ def load_user_chips(processed_dir: Path) -> list[dict[str, Any]]:
     return df.to_dict(orient="records")
 
 
+_HISTORY_EVENTS: tuple[tuple[str, EventComponent, str], ...] = (
+    ("xp_minutes", "minutes", "minutes"),
+    ("xp_goals", "goals", "goals_scored"),
+    ("xp_assists", "assists", "assists"),
+    ("xp_clean_sheet", "clean_sheets", "clean_sheets"),
+    ("xp_conceded", "goals_conceded", "goals_conceded"),
+    ("xp_defcon", "defensive_contributions", "defensive_contribution"),
+    ("xp_saves", "saves", "saves"),
+    ("xp_bonus", "bonus", "bonus"),
+)
+_HISTORY_POSITIONS: dict[int, Position] = {1: "GK", 2: "D", 3: "M", 4: "F"}
+
+
+def _fixture_component_points(row: dict[str, Any], position: Position) -> dict[str, float | None]:
+    points: dict[str, float | None] = {}
+    for key, event, field in _HISTORY_EVENTS:
+        value = _safe_float(row.get(field), math.nan)
+        if not math.isfinite(value):
+            points[key] = None
+            continue
+        if event == "defensive_contributions":
+            value = float(value >= (10 if position == "D" else 12))
+        points[key] = event_points(event, position, value, rules_version=LIVE_SEASON)
+    total = _safe_float(row.get("total_points"), math.nan)
+    known = [value for value in points.values() if value is not None]
+    points["other_points"] = total - sum(known) if len(known) == len(points) and math.isfinite(total) else None
+    return points
+
+
 def _load_player_actuals(
     processed_dir: Path,
     finished_gws: set[int] | None = None,
     player_clubs: dict[int, int] | None = None,
+    player_positions: dict[int, int] | None = None,
 ) -> dict[int, dict[str, Any]]:
     perf_path = processed_dir / "player_performances.parquet"
     if not perf_path.exists():
@@ -306,10 +338,13 @@ def _load_player_actuals(
         return {}
 
     fixtures_path = processed_dir / "fixtures.parquet"
+    known_fixtures: set[int] = set()
     if "fixture_id" in perf_df.columns and fixtures_path.exists():
         try:
             df_fix = pd.read_parquet(fixtures_path)
             perf_df = completed_performance_rows(perf_df, df_fix)
+            if {"id", "finished"} <= set(df_fix.columns):
+                known_fixtures = set(df_fix["id"].dropna())
             if player_clubs:
                 perf_df = _attach_fixture_clubs(perf_df, df_fix)
         except Exception:
@@ -327,19 +362,30 @@ def _load_player_actuals(
             "goals_scored", "assists", "expected_goals", "expected_assists", "bonus",
         )
         order = [key for key in ("gameweek_id", "kickoff_time", "fixture_id") if key in group]
-        recent = group.sort_values(order, ascending=False) if order else group
-        recent = recent.loc[:, [key for key in history_fields if key in recent]].head(6)
+        history = group.sort_values(order, ascending=False) if order else group
+        if "fixture_id" in history:
+            history = history.drop_duplicates("fixture_id")
+        recent = history.loc[:, [key for key in history_fields if key in history]].copy()
         for key in ("expected_goals", "expected_assists"):
             if key in recent:
                 recent[key] = pd.to_numeric(recent[key], errors="coerce")
-        recent_records = recent.astype(object).where(recent.notna(), None).to_dict("records")
+        recent_records = recent.iloc[:6].astype(object).where(recent.iloc[:6].notna(), None).to_dict("records")
+        verified = recent.get("fixture_id", pd.Series(index=recent.index, dtype=float)).isin(known_fixtures)
+        verified |= recent.get("gameweek_id", pd.Series(index=recent.index, dtype=float)).isin(finished_gws or ())
+        recent = recent.loc[verified]
+        history_records = recent.astype(object).where(recent.notna(), None).to_dict("records")
+        position = _HISTORY_POSITIONS.get((player_positions or {}).get(pid, 0))
+        if position is not None:
+            for record, stats in zip(history_records, history.loc[verified].to_dict("records"), strict=True):
+                record.update(_fixture_component_points(stats, position))
+        histories = {"recent_history": recent_records, "fixture_history": history_records}
         if player_clubs and pid in player_clubs and "club_id_at_fixture" in group.columns:
             target_club = player_clubs[pid]
             known_clubs = group["club_id_at_fixture"].notna()
             if known_clubs.any():
                 group = group[~known_clubs | (group["club_id_at_fixture"] == target_club)]
             if group.empty:
-                actuals[int(pid)] = {"recent_history": recent_records}
+                actuals[int(pid)] = histories
                 continue
         mins = float(group["minutes"].sum()) if "minutes" in group.columns else 0.0
         played = group[group["minutes"] > 0] if "minutes" in group.columns else group
@@ -374,7 +420,7 @@ def _load_player_actuals(
             "xa": xa,
             "xgc": xgc,
             "defcons": defcons,
-            "recent_history": recent_records,
+            **histories,
         }
     return actuals
 
@@ -452,7 +498,10 @@ def build_dashboard_dataset(
         if "id" in players_df.columns and "club_id" in players_df.columns
         else None
     )
-    player_actuals = _load_player_actuals(processed_dir, finished_gws, player_clubs=player_clubs)
+    player_positions = players_df.set_index("id")["position_id"].dropna().to_dict() if "position_id" in players_df else {}
+    player_actuals = _load_player_actuals(
+        processed_dir, finished_gws, player_clubs=player_clubs, player_positions=player_positions,
+    )
 
     players_data: List[Dict[str, Any]] = []
 
@@ -720,6 +769,7 @@ def build_dashboard_dataset(
             "defcon_hit_rate": defcon_hit_rate,
             "defcon_per_app": defcon_per_app,
             "recent_history": act.get("recent_history", []),
+            "fixture_history": act.get("fixture_history", []),
             "actual_saves": act_saves,
             "saves_per_90": saves_per_90,
             "saves_per_app": saves_per_app,

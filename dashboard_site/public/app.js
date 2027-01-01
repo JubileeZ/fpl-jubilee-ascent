@@ -25,6 +25,7 @@ import {
 import { helpButton, initHelpDialog, openHelpDialog } from "./help.js";
 import { snapshotAge } from "./snapshot.js";
 import { table } from "./table.js";
+import { searchPlayers } from "./player-search.js";
 
 const main = document.querySelector("#main");
 const position = { G: "GKP", D: "DEF", M: "MID", F: "FWD" };
@@ -593,6 +594,13 @@ const components = {
   xp_minutes: "Appearance", xp_goals: "Goals", xp_assists: "Assists", xp_clean_sheet: "Clean sheets",
   xp_conceded: "Conceded", xp_defcon: "DefCon", xp_saves: "Saves", xp_bonus: "Bonus",
 };
+const historyMetrics = { total_points: "Points", minutes: "Minutes", ...components, other_points: "Other points" };
+const fixtureHistory = (player) => player.fixture_history ?? player.recent_history ?? [];
+
+function sumFixtureMetric(fixtures, key) {
+  return fixtures.length && fixtures.every((row) => Number.isFinite(row[key]))
+    ? fixtures.reduce((sum, row) => sum + row[key], 0) : null;
+}
 
 function totals(player, weeks) {
   const cells = weeks.map((week) => player.weeks[week]);
@@ -1382,6 +1390,8 @@ async function explorer(root) {
   let page = 0;
   let pickerQuery = "";
   let pickerOpen = false;
+  let historyRange = "recent";
+  let historyMetric = "total_points";
   const size = 30;
   const matrixPageSize = 25;
   const allWeeks = meta.unfinished_gameweeks ?? [];
@@ -2035,11 +2045,7 @@ async function explorer(root) {
       pickerDropdown.hidden = true;
       return;
     }
-    const query = pickerQuery.trim().toLowerCase();
-    const matches = players
-      .filter((p) => !query || `${p.name} ${p.full_name} ${p.team} ${p.team_full}`.toLowerCase().includes(query))
-      .sort((a, b) => (b.ownership_pct || 0) - (a.ownership_pct || 0))
-      .slice(0, 12);
+    const matches = searchPlayers(players, pickerQuery).slice(0, 12);
     pickerDropdown.innerHTML = matches.map((p) => {
       const picked = uiState.selectedIds.includes(p.id);
       return `<button type="button" class="picker-option${picked ? " is-picked" : ""}" data-pick="${p.id}">
@@ -2187,6 +2193,18 @@ async function explorer(root) {
       : `<small class="muted">${sorted.length} players</small>`;
   }
 
+  function historyControls(compare, fullAvailable) {
+    return `<div class="row-center mb-8">
+      <label>History <select id="history-range">
+        ${option("recent", compare ? "Last 6 completed Gameweeks" : "Last 6 completed fixtures", historyRange === "recent" || !fullAvailable)}
+        ${fullAvailable ? option("full", "Full season", historyRange === "full") : ""}
+      </select></label>
+      ${compare ? `<label>Metric <select id="history-metric">
+        ${Object.entries(historyMetrics).map(([key, label]) => option(key, label, historyMetric === key)).join("")}
+      </select></label>` : ""}
+    </div>`;
+  }
+
   function renderDetailsCompare(selected) {
     paging.innerHTML = "";
     const picked = uiState.selectedIds.map((id) => lookup.get(id)).filter(Boolean);
@@ -2238,16 +2256,20 @@ async function explorer(root) {
         ${table(["Avg contributions / app", "Threshold hits", "Appearances", "DefCon Hit Rate"], [[
           number(p.defcon_per_app, 2), integer(p.defcon_hits), integer(p.apps), percent(p.defcon_hit_rate),
         ]])}</div>` : "";
-      const history = p.recent_history ?? [];
+      const fullAvailable = Array.isArray(p.fixture_history);
+      const history = fixtureHistory(p).slice(0, historyRange === "full" && fullAvailable ? undefined : 6);
+      const componentKeys = Object.keys(components);
       const historyRows = history.map((row) => {
         const opponent = clubNames.get(row.opponent_club_id);
         const fixture = opponent ? `${opponent}${typeof row.was_home === "boolean" ? ` (${row.was_home ? "H" : "A"})` : ""}` : "—";
-        return [row.gameweek_id, escape(fixture), integer(row.total_points), integer(row.minutes),
-          number(row.minutes > 0 ? row.total_points * 90 / row.minutes : null, 2), integer(row.goals_scored),
-          integer(row.assists), number(row.expected_goals, 2), number(row.expected_assists, 2), integer(row.bonus)];
+        return [row.gameweek_id, "Actual", escape(fixture), "—", integer(row.total_points), integer(row.minutes),
+          ...componentKeys.map((key) => integer(row[key])), integer(row.other_points)];
       });
-      const historyAvg = (key) => history.length && history.every((row) => Number.isFinite(row[key]))
-        ? history.reduce((sum, row) => sum + row[key], 0) / history.length : null;
+      const projectedRows = gwRows.map((r) => {
+        const tier = fdrTier(r.difficulty);
+        return [r.gw, "Projected", escape(r.fixture), `<span class="fdr-pill ${tier.cls}">${tier.label}</span>`,
+          number(r.xp, 2), number(r.xmins, 1), ...componentKeys.map((key) => number(p.weeks[r.gw]?.[key], 2)), "—"];
+      });
 
       workspaceBody.innerHTML = `<div class="detail-head">
           <div>
@@ -2265,6 +2287,20 @@ async function explorer(root) {
           ${tile("Position Rank", rank > 0 ? `#${rank}` : "—", `of ${peers.length} ${position[p.pos]}s`)}
         </div>
         <div class="detail-section">
+          <h3>Fixtures &amp; projections</h3>
+          ${historyControls(false, fullAvailable)}
+          <p class="muted">Scoring components are shown in FPL points.</p>
+          ${history.length ? "" : empty("No completed fixture history in this snapshot.")}
+          ${table(["GW", "Type", "Fixture", "Modified FDR", "Points", "Minutes", ...Object.values(components), "Other points"], [...historyRows, ...projectedRows])}
+          ${history.length ? `<details><summary>Actual attacking stats by fixture</summary>
+            ${table(["GW", "Fixture", "Pts / 90", "Goals", "Assists", "xG", "xA"], history.map((row, index) => [
+              row.gameweek_id, historyRows[index][2], number(row.minutes > 0 && Number.isFinite(row.total_points) ? row.total_points * 90 / row.minutes : null, 2),
+              integer(row.goals_scored), integer(row.assists), number(row.expected_goals, 2), number(row.expected_assists, 2),
+            ]))}</details>` : ""}
+          ${gwProjectionBarsSvg(gwRows)}
+          <p class="muted">Modified FDR averages fixture difficulty across a Double Gameweek, after a −0.25 home or +0.25 away adjustment.</p>
+        </div>
+        <div class="detail-section">
           <h3>Projected scoring breakdown</h3>
           <p class="muted">Chart percentages show each component’s share of positive xP.</p>
           ${componentStackHtml(compEntries)}
@@ -2274,15 +2310,6 @@ async function explorer(root) {
               ["Horizon", ...compEntries.map(({ value }) => number(value, 2)), number(t.xp, 2)],
               ["Per GW", ...compEntries.map(({ value }) => number(value != null ? value / selected.length : null, 2)), number(t.perGameweek, 2)],
             ])}</details>
-        </div>
-        <div class="detail-section">
-          <h3>Fixtures &amp; projections</h3>
-          ${gwProjectionBarsSvg(gwRows)}
-          ${table(["GW", "Fixture", "Modified FDR", "xP", "xMins"], gwRows.map((r) => {
-            const tier = fdrTier(r.difficulty);
-            return [r.gw, escape(r.fixture), `<span class="fdr-pill ${tier.cls}">${tier.label}</span>`, number(r.xp, 2), number(r.xmins, 1)];
-          }))}
-          <p class="muted">Modified FDR uses Official difficulty shifted by −0.25 at home or +0.25 away, averaged across fixtures in a Double Gameweek.</p>
         </div>
         <div class="detail-section">
           <h3>Reality Check</h3>
@@ -2330,20 +2357,17 @@ async function explorer(root) {
         </div>
         ${defcon}
         <div class="detail-section">
-          <details><summary>FPL season totals and recent fixtures</summary>
+          <details><summary>FPL season</summary>
             ${table(["Points", "Minutes", "Starts", "Pts / start", "ICT / 90", "Influence / 90", "Creativity / 90", "Threat / 90"], [[
               integer(p.total_points), integer(seasonMins), integer(p.starts), number(p.starts > 0 ? p.pts_per_start : null, 2),
               ...[p.ict_per_90, p.inf_per_90, p.cre_per_90, p.thr_per_90].map((value) => number(seasonMins > 0 ? value : null, 2)),
             ]])}
-            ${history.length ? `<p class="muted">Last ${history.length} completed fixtures · ${number(historyAvg("total_points"), 1)} FPL pts and ${number(historyAvg("minutes"), 1)} minutes per fixture</p>
-              ${table(["GW", "Fixture", "Pts", "Mins", "Pts / 90", "Goals", "Assists", "xG", "xA", "Bonus"], historyRows)}` : empty("Recent fixture history unavailable in this snapshot.")}
           </details>
         </div>`;
       return;
     }
 
     const enriched = picked.map((p) => ({ ...p, ...totals(p, selected) }));
-    const keys = activeScatterKeys();
     const metricDefs = [
       ["Price (£m)", (p) => p.price, (v) => `£${number(v, 1)}m`, -1],
       ["Ownership", (p) => p.ownership_pct, (v) => percent(v, 1), 0],
@@ -2381,16 +2405,25 @@ async function explorer(root) {
       const best = goal === 0 || !valid.length ? null : goal > 0 ? Math.max(...valid) : Math.min(...valid);
       return `<tr><td>${label}</td>${vals.map((v) => `<td class="${best !== null && v === best ? "best-val" : ""}">${fmt(v)}</td>`).join("")}</tr>`;
     }).join("");
-    const gwCompareRows = selected.map((gw) => {
-      const vals = enriched.map((p) => cellMetricValue(p.weeks?.[gw], keys));
+    const fullAvailable = picked.every((p) => Array.isArray(p.fixture_history));
+    const histories = picked.map(fixtureHistory);
+    const actualWeeks = [...new Set(meta.finished_gameweeks ?? histories.flat().map((row) => row.gameweek_id))]
+      .filter((gw) => Number.isInteger(gw) && !selected.includes(gw)).sort((a, b) => b - a)
+      .slice(0, historyRange === "full" && fullAvailable ? undefined : 6);
+    const projectionKey = { total_points: "total_xp", minutes: "xmins" }[historyMetric] ?? historyMetric;
+    const gwCompareRows = [...actualWeeks, ...selected].map((gw, index) => {
+      const actual = index < actualWeeks.length;
+      const vals = actual
+        ? histories.map((rows) => sumFixtureMetric(rows.filter((row) => row.gameweek_id === gw), historyMetric))
+        : enriched.map((p) => p.weeks?.[gw]?.[projectionKey]);
       const valid = vals.filter(Number.isFinite);
       const best = valid.length ? Math.max(...valid) : null;
-      return `<tr><td>GW${gw}</td>${enriched.map((p, idx) => {
+      return `<tr><td>GW${gw}</td><td>${actual ? "Actual" : "Projected"}</td>${enriched.map((p, idx) => {
         const c = p.weeks?.[gw];
         const val = vals[idx];
         const tier = fdrTier(c?.difficulty);
         const opp = shortFixture(c);
-        return `<td class="${best !== null && val === best ? "best-val" : ""}">${number(val, 2)} <span class="fdr-pill ${tier.cls}">${escape(opp)}</span></td>`;
+        return `<td class="${best !== null && val === best ? "best-val" : ""}">${actual ? integer(val) : number(val, 2)}${actual ? "" : ` <span class="fdr-pill ${tier.cls}">${escape(opp)}</span>`}</td>`;
       }).join("")}</tr>`;
     }).join("");
     workspaceBody.innerHTML = `<div class="detail-head">
@@ -2399,12 +2432,14 @@ async function explorer(root) {
       </div>
       <div class="compare-grid">${cards}</div>
       <div class="detail-section">
-        <h3>Key Metrics &amp; Components</h3>
-        <div class="table-wrap compare-table"><table><thead><tr><th>Metric</th>${enriched.map((p) => `<th>${escape(p.name)}</th>`).join("")}</tr></thead><tbody>${compRows}</tbody></table></div>
+        <h3>GW-by-GW Comparison (${historyMetric === "total_points" ? "FPL points / xP per GW" : historyMetrics[historyMetric]})</h3>
+        ${historyControls(true, fullAvailable)}
+        ${actualWeeks.length ? "" : empty("No completed Gameweeks in this snapshot.")}
+        <div class="table-wrap compare-table" tabindex="0"><table><thead><tr><th>GW</th><th>Type</th>${enriched.map((p) => `<th>${escape(p.name)}</th>`).join("")}</tr></thead><tbody>${gwCompareRows}</tbody></table></div>
       </div>
       <div class="detail-section">
-        <h3>GW-by-GW Comparison (${escape(metricLabel())})</h3>
-        <div class="table-wrap compare-table"><table><thead><tr><th>GW</th>${enriched.map((p) => `<th>${escape(p.name)}</th>`).join("")}</tr></thead><tbody>${gwCompareRows}</tbody></table></div>
+        <h3>Key Metrics &amp; Components</h3>
+        <div class="table-wrap compare-table"><table><thead><tr><th>Metric</th>${enriched.map((p) => `<th>${escape(p.name)}</th>`).join("")}</tr></thead><tbody>${compRows}</tbody></table></div>
       </div>`;
   }
 
@@ -2648,6 +2683,14 @@ async function explorer(root) {
     if (event.target.dataset.page) { page += Number(event.target.dataset.page); draw(false); }
     if (event.target.dataset.mpage) { matrixPage += Number(event.target.dataset.mpage); draw(false); }
     if (event.target.closest("button")) el(".table-wrap", workspaceBody)?.scrollTo(0, 0);
+  });
+  workspaceBody.addEventListener("change", (event) => {
+    const { id, value } = event.target;
+    if (id === "history-range") historyRange = value;
+    else if (id === "history-metric") historyMetric = value;
+    else return;
+    draw(false);
+    el(`#${id}`, workspaceBody)?.focus();
   });
   workspaceBody.addEventListener("click", (event) => {
     const sortBtnEl = event.target.closest("[data-sort]");

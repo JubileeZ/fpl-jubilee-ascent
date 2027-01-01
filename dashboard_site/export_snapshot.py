@@ -20,7 +20,7 @@ PLAYER_FIELDS = (
     "actual_starts", "pts_per_90", "bonus", "actual_goals", "actual_assists",
     "actual_xg", "actual_xa", "actual_minutes", "actual_clean_sheets",
     "actual_goals_conceded", "actual_xgc", "defcon_hits", "defcon_hit_rate",
-    "actual_saves", "defcon_per_app", "actuals_scope", "recent_history", "club_fixtures", "event_point_factors",
+    "actual_saves", "defcon_per_app", "actuals_scope", "recent_history", "fixture_history", "club_fixtures", "event_point_factors",
     "pts_per_start", "ict_per_90", "inf_per_90", "cre_per_90", "thr_per_90",
     "actual_gi", "actual_xgi", "goals_per_90", "assists_per_90", "gi_per_90",
     "xg_per_90", "xa_per_90", "xgi_per_90", "goals_per_app", "assists_per_app", "gi_per_app",
@@ -28,7 +28,7 @@ PLAYER_FIELDS = (
     "saves_per_90", "saves_per_app",
 )
 META_FIELDS = (
-    "default_model", "target_gw", "unfinished_gameweeks", "planning_gw_ids", "max_horizon",
+    "default_model", "target_gw", "unfinished_gameweeks", "finished_gameweeks", "planning_gw_ids", "max_horizon",
     "projection_generated_at", "inputs_updated_at", "global_gameweeks", "transfer_plan_deadline",
 )
 CELL_FIELDS = ("total_xp", "xmins", *COMPONENT_KEYS)

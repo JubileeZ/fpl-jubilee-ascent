@@ -118,7 +118,8 @@ def test_site_snapshot_counts_defensive_contributions_by_completed_appearance(tm
     ]).to_parquet(tmp_path / "fixtures.parquet")
     pd.DataFrame([
         {"player_id": pid, "fixture_id": fixture, "gameweek_id": 1, "minutes": minutes,
-         "defensive_contribution": actions, "total_points": 2, "was_home": True}
+         "defensive_contribution": actions, "total_points": 2, "was_home": True,
+         "goals_scored": 0, "assists": 0, "goals_conceded": 0, "clean_sheets": 0, "saves": 0, "bonus": 0}
         for pid, fixture, minutes, actions in [
             (1, 1, 90, 9), (1, 2, 10, 10), (1, 3, 90, 20), (1, 4, 0, 18),
             (2, 1, 90, 11), (2, 2, 10, 12), (3, 1, 90, 10), (4, 1, 3, 0), (5, 1, 10, None),
@@ -129,6 +130,10 @@ def test_site_snapshot_counts_defensive_contributions_by_completed_appearance(tm
     defender, midfielder, goalkeeper, zero, missing = snapshot["players"]
     assert (defender["apps"], defender["defcon_per_app"], defender["defcon_hits"], defender["defcon_hit_rate"]) == (2, 9.5, 1, 50.0)
     assert [fixture["fixture_id"] for fixture in defender["recent_history"]] == [4, 2, 1]
+    assert [fixture["fixture_id"] for fixture in defender["fixture_history"]] == [4, 2, 1]
+    assert [fixture["xp_minutes"] for fixture in defender["fixture_history"]] == [0, 1, 2]
+    assert defender["fixture_history"][1]["xp_defcon"] == 2
+    assert defender["fixture_history"][1]["other_points"] == -1
     assert (midfielder["defcon_per_app"], midfielder["defcon_hits"], midfielder["defcon_hit_rate"]) == (11.5, 1, 50.0)
     assert goalkeeper["defcon_per_app"] is None
     assert (zero["defcon_per_app"], zero["defcon_hits"], zero["defcon_hit_rate"]) == (0.0, 0, 0.0)
