@@ -55,6 +55,8 @@ Initial setup requires workflow on `main`, public Site deployment, and these set
 
 To verify immediately on main, dispatch `check` with overdue snapshot, verify newer Explorer timestamp and saved Dream Teams, then repeat `check` and confirm prepare, solve and publish skipped. For a manual live refresh, run the workflow with task `daily`. Verify new projection timestamp and saved Dream Teams for multiple horizons in Player Explorer. If a batch fails, rerun all jobs. Task `refresh` replays the current Git pin with no FPL fetch. My Season fetches Entry History on load.
 
+After a successful manual publish, match public `/projections.json` metadata `source_run` and `source_sha` to the Actions run number and commit. Check each of the five budget keys against all declared Dream Team horizons. Check `fixture_count` in projected and live cells. `live_weeks` can be empty outside a live Gameweek. [Daily run #52](https://github.com/JubileeZ/fpl-jubilee-ascent/actions/runs/53201978937) verified the first five-tier R2 batch with 55 projected teams and GW19 live cells.
+
 ## Publish UI or bundled content changes
 
 Follow the [publish-fpl-site skill](../../.agents/skills/publish-fpl-site/SKILL.md) to republish from `main`. Site code publish retains the active R2 snapshot. Check the anonymously served `/projections.json` for the expected schema after publishing. Verify or run [Update FPL Site](../../.github/workflows/update-fpl-site.yml) with task `daily` when changes require new snapshot fields, including `meta.dream_team_budgets`, `dream_teams_by_budget`, and player `live_weeks` with `fixture_count`. Bundled seed includes Season So Far variants and projections. Saved projected Dream Teams arrive with the complete R2 batch.
