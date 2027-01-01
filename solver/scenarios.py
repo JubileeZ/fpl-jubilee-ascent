@@ -11,7 +11,7 @@ from projections.expected_gw_score import PlayerGw, auto_captain_alternatives, e
 from solver.ft_policy import DEFAULT_FT_OPTIONS
 from solver.paths import DATA_DIR
 from solver.utils import DEFAULT_PLANNING_HORIZON
-from solver.xmins_risk import DEFAULT_STARTER_DNP_PENALTY, DEFAULT_XMINS_RAMP_WIDTH
+from solver.xmins_risk import DEFAULT_XMINS_RAMP_WIDTH
 
 ARM_STRATEGIC = "strategic"
 ARM_UNCONSTRAINED = "unconstrained"
@@ -54,7 +54,7 @@ DEFAULT_STRATEGIC_OPTIONS: dict[str, Any] = {
     "hit_friction": 1.8,
     "starter_xmins_floor": 65.0,
     "starter_xmins_penalty": 4.0,
-    "starter_dnp_penalty": DEFAULT_STARTER_DNP_PENALTY,
+    "starter_dnp_penalty": 2.0,
     "xmins_ramp_width": DEFAULT_XMINS_RAMP_WIDTH,
     "include_gk_starter_risk": True,
     "bench_cover_mode": "outfield_unified",

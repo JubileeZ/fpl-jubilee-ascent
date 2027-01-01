@@ -729,7 +729,7 @@ def main() -> None:
         dest="starter_dnp_penalty",
         type=float,
         default=None,
-        help="Strategic variance control: additive objective penalty per starter scaled by p_dnp (default: 0.0)",
+        help="Strategic variance control: additive objective penalty per starter scaled by p_dnp (default: 2.0)",
     )
     parser.add_argument(
         "--xmins-ramp-width",

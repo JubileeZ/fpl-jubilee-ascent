@@ -1452,9 +1452,9 @@ def test_starter_dnp_risk_additive_with_f3_explicit_fallback_gk_and_bb(tmp_path:
             sol = solve_multi_period_fpl(prep_data(my_data, opts), opts)[0]
         return sol
 
-    # 1. Exact 0.0 baseline matches omitted starter_dnp_penalty identically
-    sol_omitted = _solve_with_pdnp(
-        "dnp_omitted", xmins_by_id={1: 50.0, 2: 0.0, 5: 50.0}, pts_by_id={1: 20.0, 2: 0.0, 5: 20.0},
+    # 1. Default starter_dnp_penalty is 2.0 (ADR 0081 amendment #484); explicit 0.0 disables DNP risk
+    sol_default = _solve_with_pdnp(
+        "dnp_default", xmins_by_id={1: 50.0, 2: 0.0, 5: 50.0}, pts_by_id={1: 20.0, 2: 0.0, 5: 20.0},
         pdnp_by_id={1: 0.5, 2: 1.0, 5: 0.25}, extra_opts={"num_transfers": 0},
     )
     sol_zero = _solve_with_pdnp(
@@ -1462,7 +1462,12 @@ def test_starter_dnp_risk_additive_with_f3_explicit_fallback_gk_and_bb(tmp_path:
         pdnp_by_id={1: 0.5, 2: 1.0, 5: 0.25}, strategic_overrides={"starter_dnp_penalty": 0.0},
         extra_opts={"num_transfers": 0},
     )
-    assert sol_zero["score"] == pytest.approx(sol_omitted["score"], abs=1e-9)
+    assert sol_default["strategic_audit"]["parameters"]["starter_dnp_penalty"] == 2.0
+    assert {e["player_id"]: e["penalty"] for e in sol_default["strategic_audit"]["dnp_risk_starters"]} == {
+        1: pytest.approx(1.0, abs=1e-4),
+        5: pytest.approx(0.5, abs=1e-4),
+    }
+    assert sol_default["score"] == pytest.approx(sol_zero["score"] - 1.5, abs=1e-6)
     assert sol_zero["strategic_audit"]["parameters"]["starter_dnp_penalty"] == 0.0
     assert sol_zero["strategic_audit"]["dnp_risk_starters"] == []
     assert not any("Starter DNP Risk" in line for line in format_strategic_audit_lines(sol_zero["strategic_audit"]))

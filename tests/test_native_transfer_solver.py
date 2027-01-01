@@ -242,6 +242,7 @@ def test_native_and_live_solver_interior_ramp_objective_parity(tmp_path: Path) -
     )
     replay_equiv = {
         "starter_xmins_penalty": 10.0,
+        "starter_dnp_penalty": 0.0,
         "bench_cover_min": 12,
         "bench_cover_mode": "legacy_15",
         "include_gk_starter_risk": False,

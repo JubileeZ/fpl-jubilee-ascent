@@ -33,6 +33,7 @@ from solver.ft_policy import (
 from solver.planning import chip_set_for_gw
 from solver.scenarios import (
     BENCH_COVER_MODES,
+    DEFAULT_STRATEGIC_OPTIONS,
     DEFAULT_STRATEGIC_SPARE_FT_HOLD_WEIGHT,
     FH_BENCH_COVER_MODES,
     OUTFIELD_POS_COVER_MIN,
@@ -41,7 +42,6 @@ from solver.scenarios import (
 from solver.utils import cached_request, get_random_id, load_solver_static
 from solver.vendor import UPSTREAM_COMMIT
 from solver.xmins_risk import (
-    DEFAULT_STARTER_DNP_PENALTY,
     DEFAULT_XMINS_RAMP_WIDTH,
     bench_cover_contribution,
     outfield_starter_risk_penalty,
@@ -303,7 +303,14 @@ def _exact_k_domination_prune(
     starter_pen = float(_resolve_strategic_param(options, sopts, "starter_xmins_penalty", 4.0 if strategic else 0.0))
     starter_dnp_pen = max(
         0.0,
-        float(_resolve_strategic_param(options, sopts, "starter_dnp_penalty", DEFAULT_STARTER_DNP_PENALTY if strategic else 0.0)),
+        float(
+            _resolve_strategic_param(
+                options,
+                sopts,
+                "starter_dnp_penalty",
+                DEFAULT_STRATEGIC_OPTIONS["starter_dnp_penalty"] if strategic else 0.0,
+            )
+        ),
     )
     ramp_width = max(
         0.0,
@@ -1520,7 +1527,14 @@ def solve_multi_period_fpl(data, options):
     starter_xmins_penalty = float(_resolve_strategic_param(options, strategic_opts, "starter_xmins_penalty", 4.0 if strategic_enabled else 0.0))
     starter_dnp_penalty = max(
         0.0,
-        float(_resolve_strategic_param(options, strategic_opts, "starter_dnp_penalty", DEFAULT_STARTER_DNP_PENALTY if strategic_enabled else 0.0)),
+        float(
+            _resolve_strategic_param(
+                options,
+                strategic_opts,
+                "starter_dnp_penalty",
+                DEFAULT_STRATEGIC_OPTIONS["starter_dnp_penalty"] if strategic_enabled else 0.0,
+            )
+        ),
     )
     xmins_ramp_width = max(
         0.0,

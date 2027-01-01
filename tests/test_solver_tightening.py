@@ -176,6 +176,7 @@ def test_v3_plus_tightening_exact_parity_and_golden_oracle(
         ft_overflow_penalty=0.0,
         itb_value=0.08,
         gk_transfer_friction=1.5 if extra_opts.get("strategic_mode") else 0.0,
+        starter_dnp_penalty=0.0,
     )
 
     if case_name == "force_keep_booked":
