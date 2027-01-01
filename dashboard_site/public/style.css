@@ -680,6 +680,51 @@ button.filter-pill.is-default:hover { border-color: #545866; color: #e2e5ed; }
   color: #f5f5f7;
   box-shadow: inset 0 0 0 1px rgba(245, 245, 247, .26);
 }
+.seg.seg-soft button:disabled { opacity: .38; cursor: not-allowed; }
+.seg.seg-soft button:disabled:hover { background: transparent; color: #b8bac2; }
+
+/* Dream Team & Explorer Budget Tier controls */
+.dt-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+  margin: 10px 0 6px; padding-top: 10px; border-top: 1px solid var(--line);
+}
+.dt-ctrl-group, .explorer-dream-ctrl {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  min-width: 0; max-width: 100%;
+}
+.explorer-dream-ctrl { flex-wrap: nowrap; }
+.dt-ctrl-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: .78rem; font-weight: 600; color: var(--muted); white-space: nowrap;
+}
+.dt-budget-seg, .explorer-dt-seg {
+  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%;
+}
+.dt-budget-seg::-webkit-scrollbar, .explorer-dt-seg::-webkit-scrollbar { display: none; }
+.dt-lock-note { font-size: .76rem; color: var(--muted); white-space: nowrap; }
+.tile-cap { font-size: .84rem; font-weight: 500; color: var(--muted); margin-left: 3px; white-space: nowrap; }
+#workspace-nav .explorer-dt-seg button {
+  min-height: 28px; padding: 3px 9px; font-size: .78rem; white-space: nowrap; flex: none;
+}
+@media (max-width: 719px), (pointer: coarse) {
+  #workspace-nav .explorer-dt-seg button { min-height: 36px; padding: 4px 10px; font-size: .78rem; }
+}
+@media (max-width: 719px) {
+  #workspace-nav .explorer-dream-ctrl { flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; }
+}
+@media (max-width: 560px) {
+  .horizon-inline:has(#dt-horizon) {
+    flex-direction: column; align-items: stretch; gap: 5px; width: 100%;
+    font-size: .78rem; font-weight: 600; color: var(--muted);
+  }
+  .horizon-inline:has(#dt-horizon) select { width: 100%; font-size: .92rem; color: #f5f5f7; }
+  .dt-controls .dt-budget-seg, #workspace-nav .explorer-dt-seg { padding: 3px; gap: 1px; width: 100%; justify-content: space-between; }
+  .dt-controls .seg.seg-soft.dt-budget-seg button, #workspace-nav .explorer-dt-seg button {
+    min-height: 36px; padding: 4px 6px; font-size: .73rem; flex: 1 1 auto; text-align: center;
+  }
+  .tile b { font-size: 1.38rem; }
+  .tile-cap { font-size: .78rem; margin-left: 2px; }
+}
 
 #results-panel, #scatter-card { min-width: 0; max-width: 100%; }
 .overview[data-mode=chart] #results-panel, .overview[data-mode=table] #scatter-card,

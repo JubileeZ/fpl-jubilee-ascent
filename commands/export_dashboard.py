@@ -425,6 +425,24 @@ def _load_player_actuals(
     return actuals
 
 
+def _load_bootstrap_cost_change_start(processed_dir: Path) -> Dict[int, int]:
+    """Fallback map of player_id -> cost_change_start from sibling raw bootstrap_static.json."""
+    bs_path = processed_dir.parent / "raw" / "bootstrap_static.json"
+    if not bs_path.is_file():
+        return {}
+    try:
+        elements = json.loads(bs_path.read_text(encoding="utf-8")).get("elements") or []
+    except (OSError, json.JSONDecodeError, ValueError, TypeError):
+        return {}
+    mapping: Dict[int, int] = {}
+    for el in elements:
+        pid = el.get("id")
+        delta = el.get("cost_change_start")
+        if pid is not None and delta is not None:
+            mapping[int(pid)] = int(delta)
+    return mapping
+
+
 def build_dashboard_dataset(
     processed_dir: Path,
     predictions_df: pd.DataFrame | Dict[str, pd.DataFrame],
@@ -441,6 +459,9 @@ def build_dashboard_dataset(
     players_df = pd.read_parquet(processed_dir / "players.parquet")
     clubs_df = pd.read_parquet(processed_dir / "clubs.parquet")
     price_deltas = _price_change_by_player(processed_dir)
+    bootstrap_cost_deltas = (
+        {} if "cost_change_start" in players_df.columns else _load_bootstrap_cost_change_start(processed_dir)
+    )
 
     club_map = dict(zip(clubs_df["id"], clubs_df["short_name"]))
     club_name_map = dict(zip(clubs_df["id"], clubs_df["name"]))
@@ -704,6 +725,16 @@ def build_dashboard_dataset(
         chance_val = None if pd.isna(raw_chance) or raw_chance is None else int(raw_chance)
         purchase_eligible = p.get("purchase_eligible")
 
+        raw_now_cost = _safe_float(p.get("now_cost"), math.nan)
+        raw_cost_delta = p.get("cost_change_start")
+        if raw_cost_delta is None or pd.isna(raw_cost_delta):
+            raw_cost_delta = bootstrap_cost_deltas.get(pid)
+        start_price = (
+            _clean_json_obj(_rate(raw_now_cost - float(raw_cost_delta), 10.0, 1))
+            if raw_cost_delta is not None and math.isfinite(raw_now_cost)
+            else None
+        )
+
         player_dict = {
             "id": pid,
             "code": int(p.get("code", pid)),
@@ -715,7 +746,8 @@ def build_dashboard_dataset(
             "team": team_short,
             "team_full": team_full,
             "team_id": club_id,
-            "price": _clean_json_obj(_rate(_safe_float(p.get("now_cost"), math.nan), 10.0, 1)),
+            "price": _clean_json_obj(_rate(raw_now_cost, 10.0, 1)),
+            "start_price": start_price,
             "purchase_eligible": None if pd.isna(purchase_eligible) else bool(purchase_eligible),
             "status": str(p.get("status", "a")),
             "chance": chance_val,

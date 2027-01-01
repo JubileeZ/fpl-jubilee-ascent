@@ -143,3 +143,74 @@ test("signed-out homepage loads and CSP allows Inter font stylesheet and files f
   assert.match(csp, /style-src 'self' https:\/\/fonts\.googleapis\.com/);
   assert.match(csp, /font-src 'self' https:\/\/fonts\.gstatic\.com/);
 });
+
+test("publishes multi-budget Dream Teams and mirrors 100 into dream_teams", async () => {
+  const env = { BUCKET: memoryBucket(), FPL_SITE_WRITE_KEY: "fixture" };
+  const origin = "https://dashboard.example";
+  const service = { "X-FPL-Publish-Key": "fixture" };
+  const budgets = ["100", "102", "104", "106", "uncapped"];
+  const multiHorizons = [[17, 18], [17, 17]];
+  const multiMeta = { ...meta, source_run: 25, dream_team_horizons: multiHorizons, dream_team_budgets: budgets };
+  const multiSnap = { meta: multiMeta, players, dream_team_actual: actual };
+  const multiInputs = {
+    model: meta.default_model, unfinished_gameweeks: meta.unfinished_gameweeks, max_horizon: 10,
+    dream_team_horizons: multiHorizons, dream_team_budgets: budgets,
+    bootstrap: { elements: [] }, fixtures: [], projections_csv: "official CSV",
+  };
+  const visit = (path, options = {}) => worker.fetch(new Request(origin + path, options), env);
+  const send = (action, body, run = "200-1") => visit(`/api/automation/${action}?run=${run}`, {
+    method: "POST", headers: service, body: JSON.stringify(body),
+  });
+  const makeResult = (start, horizon, budgetKey, offset = 0, extra = {}) => ({
+    model: meta.default_model,
+    horizon_start: start,
+    horizon,
+    budget_key: budgetKey,
+    budget: budgetKey === "uncapped" ? null : Number(budgetKey),
+    leftover: budgetKey === "uncapped" ? null : 0.4,
+    spent: budgetKey === "uncapped" ? 111.8 : Number(budgetKey) - 0.4,
+    player_ids: players.slice(offset, offset + 15).map((p) => p.id),
+    ...extra,
+  });
+
+  // Reject mismatched budgets on stage.
+  assert.equal((await send("stage", {
+    snapshot: multiSnap,
+    solver: { ...multiInputs, dream_team_budgets: ["100"] },
+    parts: 2,
+  })).status, 400);
+
+  assert.equal((await send("stage", { snapshot: multiSnap, solver: multiInputs, parts: 2 })).status, 200);
+  const allResults = multiHorizons.flatMap(([s, e]) =>
+    budgets.map((b, i) => makeResult(s, e - s + 1, b, i % 2))
+  );
+
+  // Reject incomplete budget coverage.
+  await send("shard", { part: 0, results: allResults.slice(0, 5) });
+  await send("shard", { part: 1, results: allResults.slice(5, 9) });
+  assert.equal((await send("finish", {})).status, 409);
+
+  // Reject inconsistent budget value.
+  await send("shard", {
+    part: 1,
+    results: [...allResults.slice(5, 9), { ...allResults[9], budget: 106 }],
+  });
+  assert.equal((await send("finish", {})).status, 409);
+
+  // Accept complete valid multi-budget shards.
+  await send("shard", { part: 1, results: allResults.slice(5) });
+  assert.deepEqual(await (await send("finish", {})).json(), {
+    updated: multiMeta.projection_generated_at,
+    dream_teams: 10,
+  });
+
+  const published = await (await visit("/projections.json")).json();
+  assert.deepEqual(Object.keys(published.dream_teams_by_budget), budgets);
+  assert.deepEqual(Object.keys(published.dream_teams_by_budget["100"]).sort(), ["17-17", "17-18"]);
+  assert.deepEqual(published.dream_teams, published.dream_teams_by_budget["100"]);
+  assert.equal(published.dream_teams_by_budget["uncapped"]["17-18"].budget, null);
+  assert.equal(published.dream_teams_by_budget["uncapped"]["17-18"].leftover, null);
+  assert.equal(published.dream_teams_by_budget["uncapped"]["17-18"].spent, 111.8);
+  assert.equal(published.dream_teams_by_budget["104"]["17-17"].budget, 104);
+  assert.equal(published.dream_teams_by_budget["104"]["17-17"].spent, 103.6);
+});

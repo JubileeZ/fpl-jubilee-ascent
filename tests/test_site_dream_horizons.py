@@ -25,16 +25,17 @@ def test_site_snapshot_exports_projections_without_research_or_methodology(tmp_p
 
 def test_actual_dream_team_prioritizes_xi_then_squad_points_then_price(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     players = [
-        {"id": i, "pos": pos, "price": 6, "team_id": i % 5, "total_points": -i, "minutes": 90}
+        {"id": i, "pos": pos, "price": 6.0, "start_price": 5.5, "team_id": i % 5, "total_points": -i, "minutes": 90}
         for i, pos in enumerate("GGDDDDDMMMMMFFF", 1)
     ]
     players.extend([
-        {**players[0], "id": 16, "price": 17, "total_points": 90},  # Exceeds budget.
-        {**players[0], "id": 17, "price": 5, "total_points": 30},
-        {**players[0], "id": 18, "price": 4, "total_points": 30, "status": "i"},
-        {**players[1], "id": 19, "total_points": 15},
-        {**players[0], "id": 20, "total_points": 100, "status": "u"},
-        {**players[0], "id": 21, "total_points": 101, "purchase_eligible": False, "status": "a"},
+        {**players[2], "id": 16, "price": 29.0, "start_price": 29.0, "total_points": 90},  # Exceeds £100m, legal under uncapped
+        {**players[0], "id": 17, "price": 5.0, "start_price": 5.0, "total_points": 30},
+        {**players[0], "id": 18, "price": 4.0, "start_price": 4.0, "total_points": 30, "status": "i"},
+        {**players[1], "id": 19, "price": 6.0, "start_price": 5.5, "total_points": 15},
+        {**players[1], "id": 20, "price": 6.5, "start_price": 5.0, "total_points": 100, "status": "u"},
+        {**players[0], "id": 21, "price": 6.5, "start_price": 5.0, "total_points": 101, "purchase_eligible": False, "status": "a"},
+        {**players[0], "id": 22, "price": 4.0, "start_price": 4.0, "total_points": 0, "minutes": 0, "status": "u"},  # Departed 0-min fodder
     ])
     dataset = tmp_path / "dashboard_data.json"
     meta = {"unfinished_gameweeks": [], "planning_gw_ids": [], "max_horizon": 0}
@@ -45,18 +46,76 @@ def test_actual_dream_team_prioritizes_xi_then_squad_points_then_price(tmp_path:
 
     exported = json.loads((snapshot / "projections.json").read_text(encoding="utf-8"))
     assert exported["meta"]["dream_team_horizons"] == []
+    assert exported["meta"]["dream_team_budgets"] == ["100", "102", "104", "106", "uncapped"]
     result = exported["dream_team_actual"]
     assert result is not None
-    assert result["captain_id"] == 18
-    assert result["bench_ids"][0] == 19
+    assert result["price_basis"] == "start"
+    assert result["budget"] == 100.0
+    assert result["captain_id"] == 21
+    assert result["bench_ids"][0] == 20
     squad = {p["id"]: p for p in players if p["id"] in result["player_ids"]}
     assert len(squad) == 15
     assert len(result["lineup_ids"]) == 11
     assert all(sum(p["team_id"] == club for p in squad.values()) <= 3 for club in range(5))
-    assert result["leftover"] == 100 - sum(p["price"] for p in squad.values())
-    assert result["xi_points"] == 30 + sum(squad[i]["total_points"] for i in result["lineup_ids"])
+    assert result["spent"] == round(sum(p["start_price"] for p in squad.values()), 1)
+    assert result["current_value"] == round(sum(p["price"] for p in squad.values()), 1)
+    assert result["leftover"] == round(100.0 - result["spent"], 1)
+    assert result["xi_points"] == 101 + sum(squad[i]["total_points"] for i in result["lineup_ids"])
     assert result["squad_points"] == sum(p["total_points"] for p in squad.values())
-    assert not {16, 17, 20, 21} & squad.keys()
+    assert {20, 21} <= squad.keys()
+    assert not {16, 17, 18, 22} & squad.keys()
+
+    variants = exported["dream_team_actual_variants"]
+    assert variants["start"] == result
+    assert list(variants["current"].keys()) == ["100", "102", "104", "106", "uncapped"]
+    cur_100 = variants["current"]["100"]
+    assert cur_100["price_basis"] == "current"
+    assert cur_100["budget"] == 100.0
+    assert cur_100["leftover"] == round(100.0 - cur_100["spent"], 1)
+    assert 16 not in cur_100["player_ids"]
+    uncapped = variants["current"]["uncapped"]
+    assert uncapped["price_basis"] == "current"
+    assert uncapped["budget"] is None
+    assert uncapped["leftover"] is None
+    assert 16 in uncapped["player_ids"]
+    assert uncapped["squad_points"] >= cur_100["squad_points"]
+
+
+def test_dashboard_and_snapshot_compute_start_price(tmp_path: Path) -> None:
+    pd.DataFrame([
+        {"id": 1, "club_id": 1, "position_id": 3, "now_cost": 62, "cost_change_start": 2, "minutes": 90},
+        {"id": 2, "club_id": 1, "position_id": 4, "now_cost": 55, "cost_change_start": -5, "minutes": 90},
+    ]).to_parquet(tmp_path / "players.parquet")
+    pd.DataFrame([{"id": 1, "name": "Arsenal", "short_name": "ARS"}]).to_parquet(tmp_path / "clubs.parquet")
+    pd.DataFrame([{"id": 1, "gameweek_id": 1, "finished": True, "home_club_id": 1, "away_club_id": 2}]).to_parquet(tmp_path / "fixtures.parquet")
+    pd.DataFrame(columns=["player_id", "fixture_id", "gameweek_id", "minutes", "total_points"]).to_parquet(tmp_path / "player_performances.parquet")
+    predictions = pd.DataFrame(columns=["player_id", "gameweek_id", "projected_points", "projected_minutes"])
+    snapshot = projection_snapshot(build_dashboard_dataset(tmp_path, predictions, target_gw=1, horizon=1))
+    assert snapshot["players"][0]["price"] == 6.2
+    assert snapshot["players"][0]["start_price"] == 6.0
+    assert snapshot["players"][1]["price"] == 5.5
+    assert snapshot["players"][1]["start_price"] == 6.0
+
+
+def test_dashboard_start_price_uses_bootstrap_fallback_and_none_when_absent(tmp_path: Path) -> None:
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    pd.DataFrame([
+        {"id": 1, "club_id": 1, "position_id": 3, "now_cost": 73, "minutes": 90},
+    ]).to_parquet(processed / "players.parquet")
+    pd.DataFrame([{"id": 1, "name": "Arsenal", "short_name": "ARS"}]).to_parquet(processed / "clubs.parquet")
+    pd.DataFrame([{"id": 1, "gameweek_id": 1, "finished": True, "home_club_id": 1, "away_club_id": 2}]).to_parquet(processed / "fixtures.parquet")
+    pd.DataFrame(columns=["player_id", "fixture_id", "gameweek_id", "minutes", "total_points"]).to_parquet(processed / "player_performances.parquet")
+    predictions = pd.DataFrame(columns=["player_id", "gameweek_id", "projected_points", "projected_minutes"])
+
+    missing_snap = projection_snapshot(build_dashboard_dataset(processed, predictions, target_gw=1, horizon=1))
+    assert missing_snap["players"][0]["start_price"] is None
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "bootstrap_static.json").write_text(json.dumps({"elements": [{"id": 1, "cost_change_start": 3}]}), encoding="utf-8")
+    fallback_snap = projection_snapshot(build_dashboard_dataset(processed, predictions, target_gw=1, horizon=1))
+    assert fallback_snap["players"][0]["start_price"] == 7.0
 
 
 def test_default_horizon_stops_at_a_gap_but_single_weeks_remain_available() -> None:

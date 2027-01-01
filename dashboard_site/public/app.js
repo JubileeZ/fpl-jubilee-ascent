@@ -23,6 +23,16 @@ import {
   scatterMetricLabel,
 } from "./scatter3d.js";
 import { helpButton, initHelpDialog, openHelpDialog } from "./help.js";
+import {
+  DEFAULT_DREAM_BUDGET,
+  availableDreamBudgets,
+  budgetLabel,
+  hasStartPriceActual,
+  playerDisplayPrice,
+  resolveActualDreamTeam,
+  resolveProjectedDreamTeam,
+  summarizeDreamBudget,
+} from "./dream-team.js";
 import { snapshotAge } from "./snapshot.js";
 import { table } from "./table.js";
 import { searchPlayers } from "./player-search.js";
@@ -86,6 +96,9 @@ const uiState = {
   explorerTab: "overview",
   dreamMode: "pitch",
   dreamPeriod: "actual",
+  dreamPriceBasis: "start",
+  dreamBudget: DEFAULT_DREAM_BUDGET,
+  explorerDreamBudget: DEFAULT_DREAM_BUDGET,
   matchupMode: "overall",
   fdrSort: null,
   lastMatchupHasXg: null,
@@ -700,6 +713,9 @@ async function dreamTeam(root) {
   const { players, meta } = data;
   indexPlayers(players);
   const horizons = snapshotHorizons(data);
+  const budgets = availableDreamBudgets(data);
+  const hasStart = hasStartPriceActual(data);
+  if (!budgets.includes(uiState.dreamBudget)) uiState.dreamBudget = budgets.includes(DEFAULT_DREAM_BUDGET) ? DEFAULT_DREAM_BUDGET : budgets[0];
   const projectedPeriods = new Map(horizons.map(([start, end]) => [`${start}-${end}`, [start, end]]));
   if (uiState.dreamPeriod !== "actual" && !projectedPeriods.has(uiState.dreamPeriod)) {
     uiState.dreamPeriod = "actual";
@@ -723,6 +739,22 @@ async function dreamTeam(root) {
           <button type="button" data-dmode="table" aria-pressed="${uiState.dreamMode === "table"}">Table View</button>
         </div>
       </div>
+      <div class="dt-controls" id="dt-controls">
+        <div class="dt-ctrl-group" id="dt-prices-group">
+          <span class="dt-ctrl-label">Prices</span>
+          <div class="seg seg-soft" role="group" aria-label="Dream Team price basis">
+            <button type="button" data-dprice="start" aria-pressed="${uiState.dreamPriceBasis === "start"}">Start of Season</button>
+            <button type="button" data-dprice="current" aria-pressed="${uiState.dreamPriceBasis === "current"}">Current Prices</button>
+          </div>
+        </div>
+        <div class="dt-ctrl-group" id="dt-budget-group">
+          <span class="dt-ctrl-label">Budget</span>
+          <div class="seg seg-soft dt-budget-seg" role="group" aria-label="Dream Team budget tier">
+            ${budgets.map((key) => `<button type="button" data-dbudget="${escape(key)}" aria-pressed="${key === uiState.dreamBudget}">${escape(budgetLabel(key))}</button>`).join("")}
+          </div>
+          <span class="dt-lock-note" id="dt-lock-note" hidden>Fixed at £100m · Launch Prices</span>
+        </div>
+      </div>
       <p id="dream-status" role="status" class="notice"></p>
       <div id="dream-result"></div>
     </section>`;
@@ -731,15 +763,40 @@ async function dreamTeam(root) {
   const statusEl = el("#dream-status", root);
   const resultEl = el("#dream-result", root);
   const descriptionEl = el("#dream-description", root);
+  const controlsEl = el("#dt-controls", root);
+  const pricesGroup = el("#dt-prices-group", root);
+  const budgetGroup = el("#dt-budget-group", root);
+  const lockNote = el("#dt-lock-note", root);
 
   function draw() {
     const actual = uiState.dreamPeriod === "actual";
     const [firstWeek, lastWeek] = projectedPeriods.get(uiState.dreamPeriod) ?? [];
     const selected = actual ? [] : (meta.unfinished_gameweeks ?? []).filter((gw) => gw >= firstWeek && gw <= lastWeek);
-    const result = actual ? data.dream_team_actual : data.dream_teams?.[uiState.dreamPeriod];
+    const resolvedActual = actual ? resolveActualDreamTeam(data, uiState.dreamPriceBasis, uiState.dreamBudget) : null;
+    const effectivePriceBasis = actual ? resolvedActual.effectivePriceBasis : "current";
+    const effectiveBudget = actual ? resolvedActual.effectiveBudget : uiState.dreamBudget;
+    const lockedStart = actual && effectivePriceBasis === "start";
+    const result = actual ? resolvedActual.result : resolveProjectedDreamTeam(data, firstWeek, lastWeek, effectiveBudget);
+
+    pricesGroup.hidden = !actual || !hasStart;
+    budgetGroup.hidden = budgets.length <= 1 && !lockedStart;
+    controlsEl.hidden = pricesGroup.hidden && budgetGroup.hidden;
+    lockNote.hidden = !lockedStart;
+    root.querySelectorAll("[data-dprice]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.dprice === effectivePriceBasis));
+    });
+    root.querySelectorAll("[data-dbudget]").forEach((btn) => {
+      const key = btn.dataset.dbudget;
+      btn.disabled = lockedStart && key !== DEFAULT_DREAM_BUDGET;
+      btn.setAttribute("aria-pressed", String(key === (lockedStart ? DEFAULT_DREAM_BUDGET : uiState.dreamBudget)));
+    });
+
+    const tierLabel = budgetLabel(effectiveBudget);
     descriptionEl.textContent = actual
-      ? "Best £100m squad based on actual FPL points at the latest refresh."
-      : `Best £100m squad based on projected points · Champion ${meta.default_model}`;
+      ? lockedStart
+        ? "Best £100m squad built at start-of-season Launch Prices, scored on actual FPL points to date."
+        : `Best ${effectiveBudget === "uncapped" ? "uncapped" : tierLabel} squad at current prices, scored on actual FPL points to date.`
+      : `Best ${effectiveBudget === "uncapped" ? "uncapped" : tierLabel} squad at current prices · Champion ${meta.default_model}`;
     resultEl.replaceChildren();
     if (!result) {
       statusEl.textContent = !actual ? "Projected Dream Teams will appear after the first complete refresh."
@@ -749,17 +806,19 @@ async function dreamTeam(root) {
     }
     const squad = result.player_ids.map((id) => lookup.get(id)).filter(Boolean);
     const xi = pickStartingXI(squad, selected, result);
-    const spentPct = Math.min(100, (xi.totalCost / 100) * 100);
+    const budgetInfo = summarizeDreamBudget(result, squad, { priceBasis: effectivePriceBasis, budgetKey: effectiveBudget });
     const periodLabel = firstWeek === lastWeek ? `GW ${firstWeek}` : `GW ${firstWeek}–${lastWeek}`;
     const playerScore = (p, digits) => actual ? integer(p.total_points) : number(totals(p, selected).xp, digits);
     const scoreUnit = actual ? "pts" : "xP";
+    const capMarkup = budgetInfo.cap != null ? `<span class="tile-cap">/ £${number(budgetInfo.cap, 0)}m</span>` : "";
+    const barMarkup = budgetInfo.showBar ? `<div class="budget-bar">${percentBarSvg(budgetInfo.spentPct, { fill: "#60e5b2", height: 7 })}</div>` : "";
     const summary = `<div class="tiles">
       ${tile("Formation", escape(xi.formation), `${xi.starters.length} XI + ${xi.bench.length} Bench`)}
       ${actual ? tile("Starting XI Points", integer(result.xi_points), "Includes captain bonus")
         : tile(`GW${firstWeek} XI xP (w/ C)`, number(xi.gw1XiXp, 1), "Starting XI + Captain bonus")}
       ${actual ? tile("Squad Points", integer(result.squad_points), "All 15 players")
         : tile("Projected Squad xP", number(result.total_xp ?? xi.horizonSquadXp, 1), periodLabel)}
-      <div class="tile"><small>Budget Spent</small><b>£${number(xi.totalCost, 1)}m</b><span class="sub">£${number(result.leftover ?? Math.max(0, 100 - xi.totalCost), 1)}m ITB</span><div class="budget-bar">${percentBarSvg(spentPct, { fill: "#60e5b2", height: 7 })}</div></div>
+      <div class="tile"><small>${escape(budgetInfo.tileLabel)}</small><b>£${number(budgetInfo.spent, 1)}m${capMarkup}</b><span class="sub">${escape(budgetInfo.subText)}</span>${barMarkup}</div>
     </div>`;
 
     if (uiState.dreamMode === "pitch") {
@@ -767,14 +826,16 @@ async function dreamTeam(root) {
         const isC = p.id === xi.captainId;
         const isV = p.id === xi.viceId;
         const badge = isC ? `<span class="cap-badge" title="Captain">C</span>` : isV ? `<span class="cap-badge vc" title="Vice-Captain">V</span>` : "";
-        return `<button type="button" class="pitch-card pos-border-${escape(p.pos)}" data-player="${p.id}" aria-label="${escape(`${position[p.pos] || p.pos} ${p.name}, ${p.team}, £${number(p.price, 1)}m, ${playerScore(p, 1)} ${scoreUnit}`)}">
+        const displayPrice = playerDisplayPrice(p, effectivePriceBasis);
+        const nowHint = lockedStart && Number.isFinite(p.price) && p.price !== displayPrice ? ` · Now £${number(p.price, 1)}m` : "";
+        return `<button type="button" class="pitch-card pos-border-${escape(p.pos)}" data-player="${p.id}" title="${escape(`${p.name} · £${number(displayPrice, 1)}m${nowHint}`)}" aria-label="${escape(`${position[p.pos] || p.pos} ${p.name}, ${p.team}, £${number(displayPrice, 1)}m${nowHint}, ${playerScore(p, 1)} ${scoreUnit}`)}">
           <span class="pc-top">
             ${slot ? `<span class="pc-slot">${escape(slot)}</span>` : ""}
             <span class="pc-pos pos-${escape(p.pos)}">${escape(position[p.pos] || p.pos)}</span>
             ${badge}
           </span>
           <span class="pc-name">${escape(p.name)}</span>
-          <span class="pc-meta">${escape(p.team)} · £${number(p.price, 1)}m</span>
+          <span class="pc-meta">${escape(p.team)} · £${number(displayPrice, 1)}m</span>
           <span class="pc-xp">${playerScore(p, 1)} ${scoreUnit}</span>
         </button>`;
       };
@@ -788,19 +849,38 @@ async function dreamTeam(root) {
         <div class="bench-tray"><small class="bench-label">Bench (Auto-sub order)</small><div class="pitch-row">${xi.bench.map((p, i) => card(p, benchSlots[i] || String(i + 1))).join("")}</div></div>`;
     } else {
       const ordered = [...xi.starters, ...xi.bench];
-      resultEl.innerHTML = `${summary}${table(["Role", "Player", "Pos", "Club", "Price", actual ? "Points" : "Projected xP"], ordered.map((p) => {
+      const headers = lockedStart
+        ? ["Role", "Player", "Pos", "Club", "Start Price", "Now", "Points"]
+        : ["Role", "Player", "Pos", "Club", "Price", actual ? "Points" : "Projected xP"];
+      resultEl.innerHTML = `${summary}${table(headers, ordered.map((p) => {
         const benchIdx = xi.bench.indexOf(p);
         const role = p.id === xi.captainId ? "C" : p.id === xi.viceId ? "VC" : benchIdx >= 0 ? (benchIdx === 0 ? "Bench GKP" : `Bench ${benchIdx}`) : "XI";
-        return [role, `<button type="button" class="link" data-player="${p.id}">${escape(p.name)}</button>`, posPill(p.pos), escape(p.team), `£${number(p.price, 1)}m`, playerScore(p, 2)];
+        const displayPrice = playerDisplayPrice(p, effectivePriceBasis);
+        if (lockedStart) {
+          return [role, `<button type="button" class="link" data-player="${p.id}">${escape(p.name)}</button>`, posPill(p.pos), escape(p.team), `£${number(displayPrice, 1)}m`, `£${number(p.price, 1)}m`, playerScore(p, 2)];
+        }
+        return [role, `<button type="button" class="link" data-player="${p.id}">${escape(p.name)}</button>`, posPill(p.pos), escape(p.team), `£${number(displayPrice, 1)}m`, playerScore(p, 2)];
       }))}`;
     }
-    statusEl.textContent = `${actual ? "Season So Far" : periodLabel}${result.leftover != null ? ` · £${number(result.leftover, 1)}m remaining` : ""}`;
+    const modeNote = actual
+      ? lockedStart ? "Season So Far · Start prices" : `Season So Far · Current prices · ${effectiveBudget === "uncapped" ? "Uncapped" : `${tierLabel} cap`}`
+      : `${periodLabel} · ${effectiveBudget === "uncapped" ? "Uncapped" : `${tierLabel} cap`}`;
+    statusEl.textContent = `${modeNote} · ${budgetInfo.statusSuffix}`;
   }
 
   el("#dt-horizon", root).addEventListener("change", (event) => {
     uiState.dreamPeriod = event.target.value;
     draw();
   });
+  root.querySelectorAll("[data-dprice]").forEach((btn) => btn.addEventListener("click", () => {
+    uiState.dreamPriceBasis = btn.dataset.dprice;
+    draw();
+  }));
+  root.querySelectorAll("[data-dbudget]").forEach((btn) => btn.addEventListener("click", () => {
+    if (btn.disabled) return;
+    uiState.dreamBudget = btn.dataset.dbudget;
+    draw();
+  }));
   root.querySelectorAll("[data-dmode]").forEach((btn) => btn.addEventListener("click", () => {
     uiState.dreamMode = btn.dataset.dmode;
     root.querySelectorAll("[data-dmode]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
@@ -1396,6 +1476,10 @@ async function explorer(root) {
   const matrixPageSize = 25;
   const allWeeks = meta.unfinished_gameweeks ?? [];
   const horizons = snapshotHorizons(data);
+  const explorerBudgets = availableDreamBudgets(data);
+  if (!explorerBudgets.includes(uiState.explorerDreamBudget)) {
+    uiState.explorerDreamBudget = explorerBudgets.includes(DEFAULT_DREAM_BUDGET) ? DEFAULT_DREAM_BUDGET : explorerBudgets[0];
+  }
   if (uiState.horizonIndex >= horizons.length) uiState.horizonIndex = 0;
   const clubs = [...new Set(players.map((p) => p.team).filter(Boolean))].sort();
   const clubNames = new Map(players.map((player) => [player.team_id, player.team]));
@@ -1506,6 +1590,12 @@ async function explorer(root) {
           <button type="button" data-wtab="by-gw" aria-pressed="false">By Gameweek</button>
           <button type="button" data-wtab="details" aria-pressed="false">Details &amp; Compare (0)</button>
         </div>
+        <div class="explorer-dream-ctrl" id="explorer-dream-ctrl">
+          <span class="dt-ctrl-label"><i class="legend-ring legend-ring-xi" aria-hidden="true"></i>Dream Team</span>
+          <div class="seg seg-soft explorer-dt-seg" role="group" aria-label="Explorer Dream Team budget">
+            ${explorerBudgets.map((key) => `<button type="button" data-ebudget="${escape(key)}" aria-pressed="${key === uiState.explorerDreamBudget}">${escape(budgetLabel(key))}</button>`).join("")}
+          </div>
+        </div>
       </div>
       <div id="explorer-panels">
       <section id="scatter-card">
@@ -1550,7 +1640,7 @@ async function explorer(root) {
           <div class="scatter-footer">
             <div class="row-center">
               <label class="check"><input id="include-no-appearances" type="checkbox">Include players with no season minutes</label>
-              <label class="check"><input id="dream-focus" type="checkbox" disabled>Focus Dream Team</label>
+              <label class="check"><input id="dream-focus" type="checkbox" disabled><span id="dream-focus-label">Focus Dream Team</span></label>
             </div>
             <p class="notice" data-scatter-status role="status"></p>
           </div>
@@ -1923,7 +2013,7 @@ async function explorer(root) {
   function dreamSets(selected) {
     const first = selected[0];
     const last = selected.at(-1);
-    const result = data.dream_teams?.[`${first}-${last}`];
+    const result = resolveProjectedDreamTeam(data, first, last, uiState.explorerDreamBudget);
     const playersSet = new Set(result?.player_ids ?? []);
     const roles = new Map();
     if (result) {
@@ -2103,7 +2193,8 @@ async function explorer(root) {
     const columns = [...identity, ...presets[preset]];
     const nameCell = (p) => {
       const picked = uiState.selectedIds.includes(p.id);
-      return `<button type="button" class="link" data-player="${p.id}" aria-label="${escape(`${p.full_name || p.name} · ${p.team} · ${position[p.pos] || p.pos}`)}">${escape(p.name)}</button>${availFlag(p)}${dreamPlayers.has(p.id) ? `<span class="pill dream-pill">Dream</span>` : ""}<button type="button" class="table-select-btn${picked ? " is-selected" : ""}" data-toggle-pick="${p.id}" aria-label="${picked ? "Remove" : "Compare"} ${escape(p.name)}">${picked ? "✓" : "+"}</button>`;
+      const dreamTitle = `Dream Team (${budgetLabel(uiState.explorerDreamBudget)})`;
+      return `<button type="button" class="link" data-player="${p.id}" aria-label="${escape(`${p.full_name || p.name} · ${p.team} · ${position[p.pos] || p.pos}`)}">${escape(p.name)}</button>${availFlag(p)}${dreamPlayers.has(p.id) ? `<span class="pill dream-pill" title="${escape(dreamTitle)}">Dream</span>` : ""}<button type="button" class="table-select-btn${picked ? " is-selected" : ""}" data-toggle-pick="${p.id}" aria-label="${picked ? "Remove" : "Compare"} ${escape(p.name)}">${picked ? "✓" : "+"}</button>`;
     };
     const formats = {
       name: nameCell,
@@ -2451,6 +2542,14 @@ async function explorer(root) {
     scatterMetricNote.textContent = label;
     if (railMatchCount) railMatchCount.textContent = `${rows.length} players`;
     el("#dream-focus", root).disabled = !roles.size;
+    const focusLabel = el("#dream-focus-label", root);
+    if (focusLabel) {
+      focusLabel.textContent = explorerBudgets.length > 1
+        ? `Focus Dream Team (${budgetLabel(uiState.explorerDreamBudget)})`
+        : "Focus Dream Team";
+    }
+    const dreamCtrl = el("#explorer-dream-ctrl", root);
+    if (dreamCtrl) dreamCtrl.hidden = !(uiState.explorerTab === "overview" && explorerBudgets.length > 1);
     renderFilters();
     renderPickerState();
     renderPickerDropdown();
@@ -2618,6 +2717,11 @@ async function explorer(root) {
   });
   el("#include-no-appearances", root).addEventListener("change", () => draw());
   el("#dream-focus", root).addEventListener("change", () => draw());
+  root.querySelectorAll("[data-ebudget]").forEach((btn) => btn.addEventListener("click", () => {
+    uiState.explorerDreamBudget = btn.dataset.ebudget;
+    root.querySelectorAll("[data-ebudget]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    draw(true);
+  }));
 
   root.querySelectorAll("[data-smetric]").forEach((btn) => btn.addEventListener("click", () => {
     const next = btn.dataset.smetric;

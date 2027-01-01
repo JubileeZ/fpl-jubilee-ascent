@@ -9,6 +9,11 @@ const snapshotKey = "dashboard/projections.json";
 const json = (value, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
 const validId = (id) => Number.isSafeInteger(id) && id > 0;
 const gitSha = (sha) => typeof sha === "string" && /^[a-f0-9]{40}$/.test(sha);
+const CANONICAL_BUDGET_KEYS = new Set(["100", "102", "104", "106", "uncapped"]);
+const allowedBudgetKey = (k) => typeof k === "string" && CANONICAL_BUDGET_KEYS.has(k);
+const snapshotBudgets = (meta) => Array.isArray(meta?.dream_team_budgets) && meta.dream_team_budgets.length
+  ? meta.dream_team_budgets : ["100"];
+const resultBudgetKey = (result) => result?.budget_key ?? (result?.budget === 100 ? "100" : null);
 
 function canPublish(request, env) {
   const expected = env.FPL_SITE_WRITE_KEY;
@@ -45,12 +50,20 @@ async function readPayload(request) {
 
 function completeDreamTeams(snapshot, results) {
   const { dream_team_horizons, default_model } = snapshot.meta;
+  const budgets = snapshotBudgets(snapshot.meta);
   const players = new Set(snapshot.players.map((player) => player.id));
-  const expected = new Set(dream_team_horizons.map(([start, end]) => `${start}-${end}`));
+  const expected = new Set();
+  for (const budgetKey of budgets) {
+    for (const [start, end] of dream_team_horizons) expected.add(`${budgetKey}:${start}-${end}`);
+  }
   return results.length === expected.size && results.every((result) => {
     const { horizon_start: start, horizon, model, player_ids: ids, budget } = result ?? {};
-    return expected.delete(`${start}-${start + horizon - 1}`) && model === default_model &&
-      budget === 100 && Array.isArray(ids) && ids.length === 15 && new Set(ids).size === 15 &&
+    const budgetKey = resultBudgetKey(result);
+    const budgetMatches = budgetKey === "uncapped"
+      ? budget == null
+      : budgetKey != null && budget != null && Number(budgetKey) === Number(budget);
+    return budgetMatches && expected.delete(`${budgetKey}:${start}-${start + horizon - 1}`) &&
+      model === default_model && Array.isArray(ids) && ids.length === 15 && new Set(ids).size === 15 &&
       ids.every((id) => players.has(id));
   });
 }
@@ -64,6 +77,9 @@ async function updateSnapshot(bucket, snapshot) {
     meta.source_run < latestRun) {
     return json({ error: "This snapshot is older than the one on the Site." }, 409);
   }
+  const dreamCount = snapshot.dream_teams_by_budget
+    ? Object.values(snapshot.dream_teams_by_budget).reduce((sum, map) => sum + Object.keys(map ?? {}).length, 0)
+    : Object.keys(snapshot.dream_teams ?? {}).length;
   const saved = await bucket.put(snapshotKey, JSON.stringify(snapshot), {
     onlyIf: current ? { etagMatches: current.etag } : { etagDoesNotMatch: "*" },
     customMetadata: { meta: JSON.stringify({
@@ -72,7 +88,7 @@ async function updateSnapshot(bucket, snapshot) {
       projection_generated_at: meta.projection_generated_at,
     }) },
   });
-  return saved ? json({ updated: meta.projection_generated_at, dream_teams: Object.keys(snapshot.dream_teams ?? {}).length })
+  return saved ? json({ updated: meta.projection_generated_at, dream_teams: dreamCount })
     : json({ error: "A refresh just completed. Try again." }, 409);
 }
 
@@ -90,8 +106,18 @@ async function automation(request, url, bucket) {
   const data = await readPayload(request);
   if (action === "stage") {
     const { snapshot, solver, parts } = data ?? {};
+    const metaBudgets = snapshot?.meta?.dream_team_budgets;
+    const solverBudgets = solver?.dream_team_budgets;
+    const hasBudgets = metaBudgets !== undefined || solverBudgets !== undefined;
+    const budgetsValid = !hasBudgets || (
+      Array.isArray(metaBudgets) && metaBudgets.length > 0 &&
+      metaBudgets.every(allowedBudgetKey) &&
+      new Set(metaBudgets).size === metaBudgets.length &&
+      JSON.stringify(solverBudgets) === JSON.stringify(metaBudgets)
+    );
     if (!snapshotValid(snapshot) || !gitSha(snapshot.meta.source_sha) || !validId(snapshot.meta.source_run) ||
       !Array.isArray(snapshot.meta.dream_team_horizons) || snapshot.meta.dream_team_horizons.length > 11 ||
+      !budgetsValid ||
       !validId(parts) || parts > 4 || solver?.model !== snapshot.meta.default_model ||
       typeof solver.projections_csv !== "string" || !Array.isArray(solver.bootstrap?.elements) ||
       !Array.isArray(solver.fixtures) || solver.max_horizon !== snapshot.meta.max_horizon ||
@@ -123,16 +149,23 @@ async function automation(request, url, bucket) {
     if (shards.some((shard) => !shard)) return json({ error: "Dream Team shards are incomplete." }, 409);
     const results = (await Promise.all(shards.map((shard) => shard.json()))).flat();
     if (!completeDreamTeams(snapshot, results)) return json({ error: "Dream Team coverage is incomplete or invalid." }, 409);
-    snapshot.dream_teams = Object.fromEntries(results.map((entry) => {
-      const { horizon_start: start, horizon, player_ids, leftover, lineup_ids, bench_ids, captain_id, vice_captain_id, total_xp } = entry;
+    const budgets = snapshotBudgets(snapshot.meta);
+    const byBudget = Object.fromEntries(budgets.map((key) => [key, {}]));
+    for (const entry of results) {
+      const { horizon_start: start, horizon, player_ids, leftover, budget, spent, lineup_ids, bench_ids, captain_id, vice_captain_id, total_xp } = entry;
+      const budgetKey = resultBudgetKey(entry);
       const saved = { player_ids, leftover };
+      if (budget !== undefined) saved.budget = budget;
+      if (spent != null) saved.spent = spent;
       if (Array.isArray(lineup_ids) && lineup_ids.length) saved.lineup_ids = lineup_ids;
       if (Array.isArray(bench_ids) && bench_ids.length) saved.bench_ids = bench_ids;
       if (captain_id != null) saved.captain_id = captain_id;
       if (vice_captain_id != null) saved.vice_captain_id = vice_captain_id;
       if (total_xp != null) saved.total_xp = total_xp;
-      return [`${start}-${start + horizon - 1}`, saved];
-    }));
+      byBudget[budgetKey][`${start}-${start + horizon - 1}`] = saved;
+    }
+    snapshot.dream_teams_by_budget = byBudget;
+    snapshot.dream_teams = byBudget["100"] ?? Object.values(byBudget)[0] ?? {};
     return updateSnapshot(bucket, snapshot);
   }
   return json({ error: "Unknown publishing action." }, 404);
