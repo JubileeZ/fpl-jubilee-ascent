@@ -22,13 +22,13 @@ Update and republish `https://fpl-jubilee-ascent.jubileez.chatgpt.site` (public)
    uv run python -m dashboard_site.export_snapshot data/dashboard_data.json <site-checkout>/snapshot
    ```
    - Done when `<site-checkout>/snapshot/` contains `projections.json` (no `methodology.json`, `research.json`, or `research/`).
-5. **Build and publish:** From `<site-checkout>`, run `node build.mjs`. Before packaging, run `node --test tests/test_fpl_site_worker.mjs` from the FPL repo and verify `dist/server/index.js` exists in the Site checkout. Package and publish as **public**.
+5. **Build and publish:** Run `node --test tests/test_fpl_site_*.mjs` from the FPL repo, then run `node build.mjs` from `<site-checkout>`. Verify `dist/server/index.js` exists in the Site checkout. Package and publish as **public**.
    - Done when Sites publish reports success.
 6. **Verify live Site & report:**
-   - Without a ChatGPT session, verify that both the homepage and `/projections.json` load.
+   - Without a ChatGPT session, verify HTTP 200 for the homepage and `/projections.json`. Inspect the served snapshot schema before checking data-dependent UI. Record separately any checks using the bundled seed.
    - Open `https://fpl-jubilee-ascent.jubileez.chatgpt.site` and confirm UI changes from `<HEAD_SHA>` render cleanly.
    - Verify the active projection snapshot and Dream Teams still load, and My Season starts with a blank Team ID.
-   - Report `<HEAD_SHA>`, published URL, and whether `commands/export_dashboard.py` or `dashboard_site/export_snapshot.py` changed since the previous publish (if so, note that running `update-fpl-site.yml` with task `daily` refreshes R2 schema).
+   - Report `<HEAD_SHA>`, published URL, and whether `commands/export_dashboard.py`, `dashboard_site/export_snapshot.py`, or `dashboard_site/worker.mjs` changed since the previous publish. For schema changes, verify or run `update-fpl-site.yml` with task `daily` to refresh R2.
 
 ## Reference
 
