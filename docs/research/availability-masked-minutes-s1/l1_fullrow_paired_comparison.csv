@@ -1,0 +1,4 @@
+solver_regime,candidate,baseline,starter_dnp_penalty,starter_xmins_penalty,bench_cover_mode,include_gk_starter_risk,optimal_gws,paired_delta_blend50,paired_delta_realized,paired_delta_process,hgw_decayed_blend50,hgw_decayed_realized,t_blend50,p_sup_blend50,p_harm_blend50,nz_gws_blend50,transfer_agreement,mean_xi_overlap,captain_agreement,s1_dev_gate_status
+adr0074_frozen_dnp0,l1_unavail_lags_fullrow,shield,0.0,10.0,legacy_15,False,38,-1.315,-2.0,-0.63,-2.3786,-3.3879,-0.1487,0.5587,0.4413,11,0.7632,10.5263,0.9737,reject
+live_f3_dnp0,l1_unavail_lags_fullrow,shield,0.0,4.0,outfield_unified,True,38,1.96,1.0,2.92,1.4387,1.6145,0.2199,0.4136,0.5864,9,0.7895,10.6316,0.9737,n/a (live F3 comparison)
+live_f3_dnp_2p0,l1_unavail_lags_fullrow,shield,2.0,4.0,outfield_unified,True,38,-6.445,-3.0,-9.89,1.1014,4.7788,-1.2929,0.898,0.102,4,0.8684,10.7368,0.9737,n/a (live F3+start-risk comparison)

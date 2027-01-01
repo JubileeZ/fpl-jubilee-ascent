@@ -205,6 +205,19 @@ def format_strategic_audit_lines(audit: Mapping[str, Any] | None) -> list[str]:
     else:
         lines.append(f"• Starter xMins Floor: Passed (all starters ≥ {floor_val:.0f}m{gk_risk_note})")
 
+    dnp_pen_param = float(params.get("starter_dnp_penalty", 0.0) or 0.0)
+    if dnp_pen_param > 0.0:
+        dnp_starters = audit.get("dnp_risk_starters") or []
+        if dnp_starters:
+            details = ", ".join(
+                f"GW{e.get('gw')} {e.get('name', 'Player')} (p_dnp={float(e.get('p_dnp', 0.0)):.2f}, "
+                f"-{float(e.get('penalty', 0.0)):.2f} pts)"
+                for e in dnp_starters
+            )
+            lines.append(f"• Starter DNP Risk: Penalty {dnp_pen_param:.1f}×p_dnp incurred ({details})")
+        else:
+            lines.append(f"• Starter DNP Risk: Met (0.00 pts penalty at {dnp_pen_param:.1f}×p_dnp{gk_risk_note})")
+
     bench_short = audit.get("bench_cover_shortfalls") or []
     bcover_mode = str(params.get("bench_cover_mode") or "legacy_15")
     default_target = 12 if bcover_mode == "legacy_15" else 11

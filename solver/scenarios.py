@@ -54,6 +54,7 @@ DEFAULT_STRATEGIC_OPTIONS: dict[str, Any] = {
     "hit_friction": 1.8,
     "starter_xmins_floor": 65.0,
     "starter_xmins_penalty": 4.0,
+    "starter_dnp_penalty": 2.0,
     "xmins_ramp_width": DEFAULT_XMINS_RAMP_WIDTH,
     "include_gk_starter_risk": True,
     "bench_cover_mode": "outfield_unified",
@@ -104,6 +105,7 @@ _STRATEGIC_KEY_ALIASES: dict[str, str] = {
     "strategic_starter_min_xmins": "starter_xmins_floor",
     "strategic_starter_xmins_floor": "starter_xmins_floor",
     "strategic_starter_xmins_penalty": "starter_xmins_penalty",
+    "strategic_starter_dnp_penalty": "starter_dnp_penalty",
     "strategic_xmins_ramp_width": "xmins_ramp_width",
     "strategic_bench_cover_min": "bench_cover_min",
     "strategic_bench_cover_xmins": "bench_cover_xmins",
@@ -175,6 +177,7 @@ def normalize_strategic_options(raw: Mapping[str, Any] | None) -> dict[str, Any]
         else:
             out[canon] = float(val)
     out["gk_transfer_friction"] = max(0.0, float(out["gk_transfer_friction"]))
+    out["starter_dnp_penalty"] = max(0.0, float(out["starter_dnp_penalty"]))
     out["xmins_ramp_width"] = max(0.0, float(out["xmins_ramp_width"]))
     out["fh_bench_cover_penalty"] = max(0.0, float(out["fh_bench_cover_penalty"]))
     out["bench_cover_min"] = max(0, int(out["bench_cover_min"]))

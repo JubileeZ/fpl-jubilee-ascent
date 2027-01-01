@@ -1,0 +1,5 @@
+config_id,season,gw,chip,obj_pruned,obj_unpruned,abs_obj_diff,pruned_s,unpruned_s,parity_pass
+f3_dnp_3p0,2025-26,1,none,224.999872,224.999872,0.0,3.875,6.556,True
+f3_dnp_3p0,2025-26,8,bench_boost,280.71251,280.71251,0.0,5.979,6.008,True
+f3_dnp_3p0,2025-26,10,none,283.039737,283.039737,0.0,53.627,45.519,True
+f3_dnp_3p0,2025-26,12,free_hit,278.173581,278.173581,0.0,33.076,50.558,True

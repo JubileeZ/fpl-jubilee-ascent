@@ -1375,4 +1375,158 @@ def test_f3_cli_underscore_and_legacy_aliases_preserve_existing_live_settings() 
         assert scen_kwargs["strategic_options"]["hit_friction"] == 2.5
 
 
+def test_starter_dnp_risk_helper_and_preserves_existing_xmins_api() -> None:
+    import inspect
+
+    from backtesting.rolling_replay import get_strategic_replay_options
+    from solver.solver import _is_strategic_solver_options
+    from solver.xmins_risk import (
+        DEFAULT_BENCH_COVER_MIN,
+        DEFAULT_BENCH_COVER_PENALTY,
+        DEFAULT_BENCH_COVER_XMINS,
+        DEFAULT_STARTER_DNP_PENALTY,
+        DEFAULT_STARTER_XMINS_FLOOR,
+        DEFAULT_STARTER_XMINS_PENALTY,
+        DEFAULT_XMINS_RAMP_WIDTH,
+        bench_cover_contribution,
+        outfield_starter_risk_penalty,
+        starter_dnp_risk_penalty,
+    )
+
+    assert DEFAULT_STARTER_XMINS_FLOOR == 65.0
+    assert DEFAULT_STARTER_XMINS_PENALTY == 10.0
+    assert DEFAULT_BENCH_COVER_MIN == 12
+    assert DEFAULT_BENCH_COVER_XMINS == 65.0
+    assert DEFAULT_BENCH_COVER_PENALTY == 1.5
+    assert DEFAULT_XMINS_RAMP_WIDTH == 30.0
+    assert list(inspect.signature(outfield_starter_risk_penalty).parameters) == [
+        "xmins", "floor", "penalty", "ramp_width", "is_outfield",
+    ]
+    assert list(inspect.signature(bench_cover_contribution).parameters) == [
+        "xmins", "bench_cover_xmins", "ramp_width",
+    ]
+
+    assert DEFAULT_STARTER_DNP_PENALTY == 0.0
+    assert starter_dnp_risk_penalty(0.4, penalty=0.0) == 0.0
+    assert starter_dnp_risk_penalty(0.4, penalty=-1.0) == 0.0
+    assert starter_dnp_risk_penalty(0.4, penalty=3.0, is_risk_position=False) == 0.0
+    assert starter_dnp_risk_penalty(float("nan"), penalty=3.0) == 0.0
+    assert starter_dnp_risk_penalty(float("inf"), penalty=3.0) == 0.0
+    assert starter_dnp_risk_penalty(-0.5, penalty=3.0) == 0.0
+    assert starter_dnp_risk_penalty(1.5, penalty=3.0) == pytest.approx(3.0)
+    assert starter_dnp_risk_penalty(0.25, penalty=4.0) == pytest.approx(1.0)
+
+    assert _is_strategic_solver_options({"starter_dnp_penalty": 2.0}) is True
+    replay_opts = get_strategic_replay_options(6, rules_version="2025-26")
+    assert "starter_dnp_penalty" not in replay_opts
+
+
+def test_starter_dnp_risk_additive_with_f3_explicit_fallback_gk_and_bb(tmp_path: Path) -> None:
+    from commands.solve import main
+    from solver.transfer_plan import format_strategic_audit_lines
+
+    def _solve_with_pdnp(
+        subdir: str,
+        *,
+        xmins_by_id: dict[int, float] | None = None,
+        pts_by_id: dict[int, float] | None = None,
+        pdnp_by_id: dict[int, float] | None = None,
+        strategic_overrides: dict[str, Any] | None = None,
+        extra_opts: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        run_dir = tmp_path / subdir
+        run_dir.mkdir(parents=True, exist_ok=True)
+        sol, opts = _solve_f3_synthetic(
+            run_dir,
+            xmins_by_id=xmins_by_id,
+            pts_by_id=pts_by_id,
+            strategic_overrides=strategic_overrides,
+            extra_opts=extra_opts,
+        )
+        if pdnp_by_id is not None:
+            proj_path = Path(opts["projections_path"])
+            df = pd.read_csv(proj_path)
+            df["6_p_dnp"] = [float(pdnp_by_id.get(int(pid), 0.0)) for pid in df["ID"]]
+            df.to_csv(proj_path, index=False)
+            my_data = build_my_data_from_parent_state(opts["parent_state"], run_dir / "processed")
+            sol = solve_multi_period_fpl(prep_data(my_data, opts), opts)[0]
+        return sol
+
+    # 1. Default starter_dnp_penalty is 2.0 (ADR 0081 amendment #484); explicit 0.0 disables DNP risk
+    sol_default = _solve_with_pdnp(
+        "dnp_default", xmins_by_id={1: 50.0, 2: 0.0, 5: 50.0}, pts_by_id={1: 20.0, 2: 0.0, 5: 20.0},
+        pdnp_by_id={1: 0.5, 2: 1.0, 5: 0.25}, extra_opts={"num_transfers": 0},
+    )
+    sol_zero = _solve_with_pdnp(
+        "dnp_zero", xmins_by_id={1: 50.0, 2: 0.0, 5: 50.0}, pts_by_id={1: 20.0, 2: 0.0, 5: 20.0},
+        pdnp_by_id={1: 0.5, 2: 1.0, 5: 0.25}, strategic_overrides={"starter_dnp_penalty": 0.0},
+        extra_opts={"num_transfers": 0},
+    )
+    assert sol_default["strategic_audit"]["parameters"]["starter_dnp_penalty"] == 2.0
+    assert {e["player_id"]: e["penalty"] for e in sol_default["strategic_audit"]["dnp_risk_starters"]} == {
+        1: pytest.approx(1.0, abs=1e-4),
+        5: pytest.approx(0.5, abs=1e-4),
+    }
+    assert sol_default["score"] == pytest.approx(sol_zero["score"] - 1.5, abs=1e-6)
+    assert sol_zero["strategic_audit"]["parameters"]["starter_dnp_penalty"] == 0.0
+    assert sol_zero["strategic_audit"]["dnp_risk_starters"] == []
+    assert not any("Starter DNP Risk" in line for line in format_strategic_audit_lines(sol_zero["strategic_audit"]))
+
+    # 2. Additive on top of F3 starter_xmins_penalty=4.0:
+    # GK 1 (50m -> F3 2.0, p_dnp=0.5 -> DNP 2.0), DEF 5 (50m -> F3 2.0, p_dnp=0.25 -> DNP 1.0),
+    # bench GK 2 (0m, p_dnp=1.0 -> 0.0 on normal week)
+    sol_add = _solve_with_pdnp(
+        "dnp_add", xmins_by_id={1: 50.0, 2: 0.0, 5: 50.0}, pts_by_id={1: 20.0, 2: 0.0, 5: 20.0},
+        pdnp_by_id={1: 0.5, 2: 1.0, 5: 0.25}, strategic_overrides={"starter_dnp_penalty": 4.0},
+        extra_opts={"num_transfers": 0},
+    )
+    dnp_map = {e["player_id"]: e["penalty"] for e in sol_add["strategic_audit"]["dnp_risk_starters"]}
+    assert dnp_map == {1: pytest.approx(2.0, abs=1e-4), 5: pytest.approx(1.0, abs=1e-4)}
+    assert sol_add["strategic_audit"]["weeks"][6]["dnp_risk_penalty"] == pytest.approx(3.0, abs=1e-2)
+    assert sol_add["score"] == pytest.approx(sol_zero["score"] - 3.0, abs=1e-6)
+    audit_lines = format_strategic_audit_lines(sol_add["strategic_audit"])
+    assert any("Starter DNP Risk" in line for line in audit_lines)
+
+    # 3. include_gk_starter_risk=False excludes GK 1 from DNP starter risk too
+    sol_no_gk = _solve_with_pdnp(
+        "dnp_no_gk", xmins_by_id={1: 50.0, 2: 0.0, 5: 50.0}, pts_by_id={1: 20.0, 2: 0.0, 5: 20.0},
+        pdnp_by_id={1: 0.5, 2: 1.0, 5: 0.25},
+        strategic_overrides={"starter_dnp_penalty": 4.0, "include_gk_starter_risk": False},
+        extra_opts={"num_transfers": 0},
+    )
+    assert {e["player_id"]: e["penalty"] for e in sol_no_gk["strategic_audit"]["dnp_risk_starters"]} == {
+        5: pytest.approx(1.0, abs=1e-4),
+    }
+
+    # 4. Bench Boost applies DNP starter risk to all 15 scoring spots (incl. bench GK 2 @ p_dnp=1.0 -> 4.0)
+    sol_bb = _solve_with_pdnp(
+        "dnp_bb", xmins_by_id={1: 50.0, 2: 0.0, 5: 50.0}, pts_by_id={1: 20.0, 2: 0.0, 5: 20.0},
+        pdnp_by_id={1: 0.5, 2: 1.0, 5: 0.25}, strategic_overrides={"starter_dnp_penalty": 4.0},
+        extra_opts={"num_transfers": 0, "use_bb": [6]},
+    )
+    dnp_bb = {e["player_id"]: e["penalty"] for e in sol_bb["strategic_audit"]["dnp_risk_starters"]}
+    assert dnp_bb == {
+        1: pytest.approx(2.0, abs=1e-4),
+        2: pytest.approx(4.0, abs=1e-4),
+        5: pytest.approx(1.0, abs=1e-4),
+    }
+
+    # 5. Fallback without {w}_p_dnp column uses appearance_probability (1 - xmins / 90)
+    # DEF 5 @ 45m -> p_dnp = 0.5 -> penalty 4.0 * 0.5 = 2.0
+    sol_fb = _solve_with_pdnp(
+        "dnp_fallback", xmins_by_id={5: 45.0}, pts_by_id={5: 20.0}, pdnp_by_id=None,
+        strategic_overrides={"starter_dnp_penalty": 4.0}, extra_opts={"num_transfers": 0},
+    )
+    dnp_fb = {e["player_id"]: e["penalty"] for e in sol_fb["strategic_audit"]["dnp_risk_starters"]}
+    assert dnp_fb == {5: pytest.approx(2.0, abs=1e-4)}
+
+    # 6. CLI flag --starter-dnp-penalty forwards cleanly into strategic_options
+    plan = {"meta": {"solver_objective": 10.0}, "summary": "Live Plan"}
+    with patch("commands.solve.load_settings", return_value={"datasource": "glm_def_l10_sup_k8", "horizon": 6}), \
+         patch("commands.solve.execute_transfer_plan", return_value=plan) as mock_exec, \
+         patch("sys.argv", ["commands.solve", "--target_gw", "6", "--starter-dnp-penalty", "2.5"]):
+        main()
+        assert mock_exec.call_args.args[0]["strategic_options"]["starter_dnp_penalty"] == 2.5
+
+
 

@@ -50,3 +50,14 @@ Adopt **`F3_F2_plus_gk_risk`** as live `ARM_STRATEGIC` default (`DEFAULT_STRATEG
 - Persisted pre-ADR-0081 Streamlit `Planner` states lacking F3 keys automatically upgrade legacy defaults (`starter_xmins_penalty 10.0 -> 4.0`, `bench_cover_min 12 -> 11`) while preserving custom overrides, and `source_digest` / `strategic_digest` invalidate pre-F3 cached plans.
 - `dashboard/planner.py::Planner.weeks()` permits up to `2` paid hits cleanly on `scenario == "strategic"`.
 - Frozen `S-1`/`S-2` candidate qualification (`replay_solver_identity`, `backtesting/native_transfer_solver.py`, `get_strategic_replay_options()`) stays untouched.
+
+---
+
+## Amendment: Additive Starter DNP Risk Default (`starter_dnp_penalty = 2.0`, 2027-01-01, `#482`–`#484`)
+
+Adopted `starter_dnp_penalty = 2.0` additively on top of F3 starter risk in live `DEFAULT_STRATEGIC_OPTIONS` (`solver/scenarios.py`, `solver/solver.py`, `commands/solve.py`), using existing `{w}_p_dnp` via `_gameweek_dnp_probabilities()` (with `appearance_probability` fallback when absent) and new neutral helper `starter_dnp_risk_penalty()` (`DEFAULT_STARTER_DNP_PENALTY = 0.0`) in `solver/xmins_risk.py`. Applies to the same starter set as F3 (`include_gk_starter_risk=True`, incl. all 15 Bench Boost spots).
+
+- **Evidence (`456/456` certified `OPTIMAL`, `gap=0.0`, `threads=1`, `600s` cap; [`start_risk_grid_summary.csv`](../research/strategic-start-risk-calibration/start_risk_grid_summary.csv)):** Across predeclared grid `[0.0, 1.0, 2.0, 3.0, 4.0, 6.0]` on `S-1` (`2025-26`) + `S-2` (`2024-25`) `early_wildcard`, **`2.0`** was the sole non-zero weight clearing every locked adoption-bar condition: combined **`4,551` (`+46` vs F3 `4,505`: `+36` `2025-26` `2,296 vs 2,260`, `+10` `2024-25` `2,255 vs 2,245`)**, `min_gw_score` **`25 -> 32`**, `p10_gw_score` **`37.0 -> 41.5`**, `zero_min_starters` **`35 -> 25`**, `autosub_unfilled_0pt` **`2 -> 0`**, `total_hits` `13 -> 14`.
+- **Rejected weights:** `1.0` (`4,502`, `-3`, `min=22`), `3.0` (`4,437`, `-68`, `min=23`), `4.0` (`4,420`, `-85`), `6.0` (`4,422`, `-83`, `17` hits, `4` unfilled 0-pt autosubs).
+- **Pruning & cache:** `_exact_k_domination_prune` dominates strictly on combined starter risk coefficients (`<= 2.39e-12` parity across normal/BB/FH in [`pruning_parity.csv`](../research/strategic-start-risk-calibration/pruning_parity.csv)). `compute_scenarios_digest` automatically invalidates pre-amendment cached scenarios.
+- **Firewalls preserved:** `backtesting/native_transfer_solver.py`, `get_strategic_replay_options()`, `EVALUATOR_REVISION_PATHS`, `projections/exporter.py`, `models/`, `features/`, and existing `solver/xmins_risk.py` constants/signatures remain untouched. No `ADR 0074 §1` `replay_solver_identity` rotation executed here.
