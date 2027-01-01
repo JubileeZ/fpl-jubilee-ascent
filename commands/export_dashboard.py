@@ -133,6 +133,18 @@ def _finished_gameweeks(processed_dir: Path) -> set[int]:
     return {int(gid) for gid in df_gw.loc[df_gw["finished"], "id"]}
 
 
+def _live_gameweeks(processed_dir: Path, target_gw: int) -> list[int]:
+    """Unfinished Gameweek IDs strictly before target_gw that actually exist in gameweeks.parquet."""
+    path = processed_dir / "gameweeks.parquet"
+    if not path.exists():
+        return []
+    df_gw = pd.read_parquet(path)
+    if not {"id", "finished"}.issubset(df_gw.columns):
+        return []
+    mask = (~df_gw["finished"].fillna(False).astype(bool)) & (df_gw["id"].astype(int) < int(target_gw))
+    return sorted({int(gid) for gid in df_gw.loc[mask, "id"]})
+
+
 def unfinished_gameweeks(processed_dir: Path) -> list[int]:
     finished = _finished_gameweeks(processed_dir)
     return [gw for gw in range(1, SEASON_END_GW + 1) if gw not in finished]
@@ -188,7 +200,7 @@ def load_club_gw_fixtures(processed_dir: Path, club_map: dict[Any, str]) -> dict
 
 def _fixture_fields(cells: list[dict[str, Any]]) -> dict[str, Any]:
     if not cells:
-        return {"opponent": None, "is_home": None, "difficulty": None, "fixture_label": ""}
+        return {"opponent": None, "is_home": None, "difficulty": None, "fixture_label": "", "fixture_count": 0}
     homes = [bool(c["is_home"]) for c in cells]
     is_home: bool | None
     if all(homes):
@@ -205,6 +217,7 @@ def _fixture_fields(cells: list[dict[str, Any]]) -> dict[str, Any]:
         "is_home": is_home,
         "difficulty": round(sum(float(c["difficulty"]) for c in cells) / len(cells), 2),
         "fixture_label": label,
+        "fixture_count": len(cells),
     }
 
 
@@ -338,13 +351,15 @@ def _load_player_actuals(
         return {}
 
     fixtures_path = processed_dir / "fixtures.parquet"
-    known_fixtures: set[int] = set()
+    finished_fixtures: set[int] = set()
     if "fixture_id" in perf_df.columns and fixtures_path.exists():
         try:
             df_fix = pd.read_parquet(fixtures_path)
             perf_df = completed_performance_rows(perf_df, df_fix)
             if {"id", "finished"} <= set(df_fix.columns):
-                known_fixtures = set(df_fix["id"].dropna())
+                finished_fixtures = set(
+                    df_fix.loc[df_fix["finished"].fillna(False).astype(bool), "id"].dropna()
+                )
             if player_clubs:
                 perf_df = _attach_fixture_clubs(perf_df, df_fix)
         except Exception:
@@ -369,10 +384,10 @@ def _load_player_actuals(
         for key in ("expected_goals", "expected_assists"):
             if key in recent:
                 recent[key] = pd.to_numeric(recent[key], errors="coerce")
-        recent_records = recent.iloc[:6].astype(object).where(recent.iloc[:6].notna(), None).to_dict("records")
-        verified = recent.get("fixture_id", pd.Series(index=recent.index, dtype=float)).isin(known_fixtures)
+        verified = recent.get("fixture_id", pd.Series(index=recent.index, dtype=float)).isin(finished_fixtures)
         verified |= recent.get("gameweek_id", pd.Series(index=recent.index, dtype=float)).isin(finished_gws or ())
         recent = recent.loc[verified]
+        recent_records = recent.iloc[:6].astype(object).where(recent.iloc[:6].notna(), None).to_dict("records")
         history_records = recent.astype(object).where(recent.notna(), None).to_dict("records")
         position = _HISTORY_POSITIONS.get((player_positions or {}).get(pid, 0))
         if position is not None:
@@ -425,6 +440,81 @@ def _load_player_actuals(
     return actuals
 
 
+def _load_bootstrap_cost_change_start(processed_dir: Path) -> Dict[int, int]:
+    """Fallback map of player_id -> cost_change_start from sibling raw bootstrap_static.json."""
+    bs_path = processed_dir.parent / "raw" / "bootstrap_static.json"
+    if not bs_path.is_file():
+        return {}
+    try:
+        elements = json.loads(bs_path.read_text(encoding="utf-8")).get("elements") or []
+    except (OSError, json.JSONDecodeError, ValueError, TypeError):
+        return {}
+    mapping: Dict[int, int] = {}
+    for el in elements:
+        pid = el.get("id")
+        delta = el.get("cost_change_start")
+        if pid is not None and delta is not None:
+            mapping[int(pid)] = int(delta)
+    return mapping
+
+
+def _build_projection_cell(
+    r: dict[str, Any] | None,
+    fixture: dict[str, Any],
+    *,
+    g_pts_factor: float,
+    cs_pts_factor: float,
+    defcon_pts_factor: float,
+) -> tuple[dict[str, Any], float, float]:
+    if r is not None:
+        xp_pts = round(_safe_float(r["projected_points"]), 2)
+        xmins = round(_safe_float(r["projected_minutes"]), 1)
+        xp_g = _safe_float(r.get("xp_goals"))
+        xp_a = _safe_float(r.get("xp_assists"))
+        xp_cs = _safe_float(r.get("xp_clean_sheet"))
+        xp_def = _safe_float(r.get("xp_defcon"))
+        xp_b = _safe_float(r.get("xp_bonus"))
+        xp_min = _safe_float(r.get("xp_minutes"))
+        xp_conc = _safe_float(r.get("xp_conceded"))
+        xp_saves = _safe_float(r.get("xp_saves"))
+        raw_dnp = r.get("p_dnp")
+        p_dnp = raw_dnp if raw_dnp is not None and not pd.isna(raw_dnp) else None
+    else:
+        xp_pts = xmins = xp_g = xp_a = xp_cs = xp_def = xp_b = xp_min = xp_conc = xp_saves = 0.0
+        p_dnp = None
+    missing_sources = r.get("missing_projection_sources", ()) if r is not None else ()
+    p_appear = round(
+        appearance_probability(xp_pts, xmins, None if p_dnp is None else float(p_dnp)),
+        4,
+    )
+    cell = {
+        "total_xp": xp_pts,
+        "xmins": xmins,
+        "xg_pts": round(xp_g * g_pts_factor, 2),
+        "xa_pts": round(xp_a * _ASSIST_POINTS, 2),
+        "xcs_pts": round(xp_cs * cs_pts_factor, 2),
+        "xdefcon_pts": round(xp_def * defcon_pts_factor, 2),
+        "xb_pts": round(xp_b, 2),
+        "xp_minutes": round(xp_min, 2),
+        "xp_goals": round(xp_g, 2),
+        "xp_assists": round(xp_a, 2),
+        "xp_clean_sheet": round(xp_cs, 2),
+        "xp_conceded": round(xp_conc, 2),
+        "xp_defcon": round(xp_def, 2),
+        "xp_saves": round(xp_saves, 2),
+        "xp_bonus": round(xp_b, 2),
+        "p_appear": p_appear,
+        "projection_available": r is not None or not fixture["fixture_label"],
+        "missing_projection_fields": [
+            dst for src, dst in (("projected_points", "total_xp"), ("projected_minutes", "xmins"),
+                                 *((key, key) for key in COMPONENT_KEYS))
+            if r is not None and (src in missing_sources or not math.isfinite(_safe_float(r.get(src), math.nan)))
+        ],
+        **fixture,
+    }
+    return cell, xp_pts, xmins
+
+
 def build_dashboard_dataset(
     processed_dir: Path,
     predictions_df: pd.DataFrame | Dict[str, pd.DataFrame],
@@ -435,12 +525,16 @@ def build_dashboard_dataset(
     *,
     preflight_override: PlannerSelectionPreflight | None = None,
     minutes_cascade_meta: dict[str, Any] | None = None,
+    live_predictions_df: pd.DataFrame | Dict[str, pd.DataFrame] | None = None,
 ) -> Dict[str, Any]:
     """Compiles player metadata, historical rates, and per-GW projections across models into JSON format."""
     horizon = clamp_planning_horizon(horizon)
     players_df = pd.read_parquet(processed_dir / "players.parquet")
     clubs_df = pd.read_parquet(processed_dir / "clubs.parquet")
     price_deltas = _price_change_by_player(processed_dir)
+    bootstrap_cost_deltas = (
+        {} if "cost_change_start" in players_df.columns else _load_bootstrap_cost_change_start(processed_dir)
+    )
 
     club_map = dict(zip(clubs_df["id"], clubs_df["short_name"]))
     club_name_map = dict(zip(clubs_df["id"], clubs_df["name"]))
@@ -455,6 +549,7 @@ def build_dashboard_dataset(
     primary_model_name = default_model_name if default_model_name in model_preds_map else model_names[0]
 
     raw_unfinished = unfinished_gameweeks(processed_dir)
+    live_gws = _live_gameweeks(processed_dir, int(target_gw))
     if raw_unfinished:
         open_unfinished = [gw for gw in raw_unfinished if gw >= int(target_gw)]
         if open_unfinished:
@@ -483,6 +578,17 @@ def build_dashboard_dataset(
             all_gw_ids.add(gw_val)
             indexed[(int(rec["player_id"]), gw_val)] = rec
         grouped_models[m_name] = indexed
+
+    grouped_live: dict[tuple[int, int], dict[str, Any]] = {}
+    if live_predictions_df is not None and live_gws:
+        live_df = (
+            live_predictions_df
+            if isinstance(live_predictions_df, pd.DataFrame)
+            else live_predictions_df.get(primary_model_name)
+        )
+        if live_df is not None and not live_df.empty:
+            for rec in _groupby_predictions(live_df).to_dict(orient="records"):
+                grouped_live[(int(rec["player_id"]), int(rec["gameweek_id"]))] = rec
 
     gw_ids = sorted(all_gw_ids) if all_gw_ids else planning_gw_ids
     club_fixtures = load_club_gw_fixtures(processed_dir, club_map)
@@ -611,77 +717,15 @@ def build_dashboard_dataset(
             for gw in gw_ids:
                 r = indexed_preds.get((pid, gw))
                 if r is not None:
-                    xp_pts = round(_safe_float(r["projected_points"]), 2)
-                    xmins = round(_safe_float(r["projected_minutes"]), 1)
-                    xp_g = _safe_float(r.get("xp_goals"))
-                    xp_a = _safe_float(r.get("xp_assists"))
-                    xp_cs = _safe_float(r.get("xp_clean_sheet"))
-                    xp_def = _safe_float(r.get("xp_defcon"))
-                    xp_b = _safe_float(r.get("xp_bonus"))
-                    xp_min = _safe_float(r.get("xp_minutes"))
-                    xp_conc = _safe_float(r.get("xp_conceded"))
-                    xp_saves = _safe_float(r.get("xp_saves"))
-                    raw_dnp = r.get("p_dnp")
-                    p_dnp = raw_dnp if raw_dnp is not None and not pd.isna(raw_dnp) else None
-                    xg_pts = round(xp_g * g_pts_factor, 2)
-                    xa_pts = round(xp_a * _ASSIST_POINTS, 2)
-                    xcs_pts = round(xp_cs * cs_pts_factor, 2)
-                    xdefcon_pts = round(xp_def * defcon_pts_factor, 2)
-                    xb_pts = round(xp_b, 2)
                     projection_by_gw[gw] = _score_from_pred_row(r)
-                else:
-                    xp_pts = 0.0
-                    xmins = 0.0
-                    xg_pts = 0.0
-                    xa_pts = 0.0
-                    xcs_pts = 0.0
-                    xdefcon_pts = 0.0
-                    xb_pts = 0.0
-                    xp_min = 0.0
-                    xp_g = 0.0
-                    xp_a = 0.0
-                    xp_cs = 0.0
-                    xp_conc = 0.0
-                    xp_def = 0.0
-                    xp_saves = 0.0
-                    xp_b = 0.0
-                    p_dnp = None
-
-                fixture = _fixture_fields(club_fixtures.get((club_id, gw), []))
-                p_appear = round(
-                    appearance_probability(
-                        xp_pts,
-                        xmins,
-                        None if p_dnp is None else float(p_dnp),
-                    ),
-                    4,
+                cell, xp_pts, xmins = _build_projection_cell(
+                    r,
+                    _fixture_fields(club_fixtures.get((club_id, gw), [])),
+                    g_pts_factor=g_pts_factor,
+                    cs_pts_factor=cs_pts_factor,
+                    defcon_pts_factor=defcon_pts_factor,
                 )
-                missing_sources = r.get("missing_projection_sources", ()) if r is not None else ()
-                projections[f"gw{gw}"] = {
-                    "total_xp": xp_pts,
-                    "xmins": xmins,
-                    "xg_pts": xg_pts,
-                    "xa_pts": xa_pts,
-                    "xcs_pts": xcs_pts,
-                    "xdefcon_pts": xdefcon_pts,
-                    "xb_pts": xb_pts,
-                    "xp_minutes": round(xp_min, 2),
-                    "xp_goals": round(xp_g, 2),
-                    "xp_assists": round(xp_a, 2),
-                    "xp_clean_sheet": round(xp_cs, 2),
-                    "xp_conceded": round(xp_conc, 2),
-                    "xp_defcon": round(xp_def, 2),
-                    "xp_saves": round(xp_saves, 2),
-                    "xp_bonus": round(xp_b, 2),
-                    "p_appear": p_appear,
-                    "projection_available": r is not None or not fixture["fixture_label"],
-                    "missing_projection_fields": [
-                        dst for src, dst in (("projected_points", "total_xp"), ("projected_minutes", "xmins"),
-                                             *((key, key) for key in COMPONENT_KEYS))
-                        if r is not None and (src in missing_sources or not math.isfinite(_safe_float(r.get(src), math.nan)))
-                    ],
-                    **fixture,
-                }
+                projections[f"gw{gw}"] = cell
                 if gw in planning_gw_set:
                     total_xp_horizon += xp_pts
                     total_xmins_horizon += xmins
@@ -704,6 +748,32 @@ def build_dashboard_dataset(
         chance_val = None if pd.isna(raw_chance) or raw_chance is None else int(raw_chance)
         purchase_eligible = p.get("purchase_eligible")
 
+        raw_now_cost = _safe_float(p.get("now_cost"), math.nan)
+        raw_cost_delta = p.get("cost_change_start")
+        if raw_cost_delta is None or pd.isna(raw_cost_delta):
+            raw_cost_delta = bootstrap_cost_deltas.get(pid)
+        start_price = (
+            _clean_json_obj(_rate(raw_now_cost - float(raw_cost_delta), 10.0, 1))
+            if raw_cost_delta is not None and math.isfinite(raw_now_cost)
+            else None
+        )
+
+        has_live_model_preds = bool(grouped_live)
+        primary_live_projections: Dict[str, Dict[str, Any]] = {}
+        for gw in live_gws:
+            live_row = grouped_live.get((pid, gw))
+            gw_fixtures = club_fixtures.get((club_id, gw), [])
+            if live_row is None and (not has_live_model_preds or gw_fixtures):
+                continue
+            live_cell, _, _ = _build_projection_cell(
+                live_row,
+                _fixture_fields(gw_fixtures),
+                g_pts_factor=g_pts_factor,
+                cs_pts_factor=cs_pts_factor,
+                defcon_pts_factor=defcon_pts_factor,
+            )
+            primary_live_projections[f"gw{gw}"] = live_cell
+
         player_dict = {
             "id": pid,
             "code": int(p.get("code", pid)),
@@ -715,7 +785,8 @@ def build_dashboard_dataset(
             "team": team_short,
             "team_full": team_full,
             "team_id": club_id,
-            "price": _clean_json_obj(_rate(_safe_float(p.get("now_cost"), math.nan), 10.0, 1)),
+            "price": _clean_json_obj(_rate(raw_now_cost, 10.0, 1)),
+            "start_price": start_price,
             "purchase_eligible": None if pd.isna(purchase_eligible) else bool(purchase_eligible),
             "status": str(p.get("status", "a")),
             "chance": chance_val,
@@ -775,6 +846,7 @@ def build_dashboard_dataset(
             "saves_per_app": saves_per_app,
             "models": player_models_dict,
             "projections": primary_model_data["projections"],
+            "live_projections": primary_live_projections,
             "total_xp_horizon": primary_model_data["total_xp_horizon"],
             "total_xmins_horizon": primary_model_data["total_xmins_horizon"],
             "explorer": primary_model_data["explorer"],
@@ -827,6 +899,7 @@ def build_dashboard_dataset(
             "gw_ids": gw_ids,
             "planning_gw_ids": planning_gw_ids,
             "unfinished_gameweeks": open_unfinished,
+            "live_gameweeks": live_gws,
             "finished_gameweeks": sorted(finished_gws),
             "models": model_names,
             "default_model": primary_model_name,
@@ -995,6 +1068,55 @@ def run_dashboard_export(
             else native_preds
         )
 
+    live_gws = _live_gameweeks(processed_dir, target_start)
+    live_model_preds: Dict[str, pd.DataFrame] = {}
+    if live_gws and xmins_override is None:
+        live_frames: Dict[str, list[pd.DataFrame]] = {m_name: [] for m_name in names}
+        for live_gw in live_gws:
+            logger.info(f"Generating causal live-GW projections for GW{live_gw}...")
+            df_live_feat = build_features(
+                processed_dir,
+                live_gw,
+                horizon=1,
+                history_before_gw=live_gw,
+                immediate_next_gw=live_gw,
+            )
+            live_fit = load_fit_history(processed_dir, live_gw)
+            if live_fit is not None and "gameweek_id" in live_fit.columns:
+                live_fit = live_fit[live_fit["gameweek_id"] < live_gw]
+            for m_name in names:
+                live_model = get_model(m_name)
+                if hasattr(live_model, "fit") and live_fit is not None:
+                    live_model.fit(live_fit)
+                live_native = live_model.predict(df_live_feat, 1)
+                if not minutes_cascade:
+                    live_frames[m_name].append(live_native)
+                    continue
+                live_mins_map: dict[tuple[int, int], float] = {}
+                if not live_native.empty and {"player_id", "gameweek_id", "projected_minutes"}.issubset(live_native.columns):
+                    grouped_live_native = live_native.groupby(["player_id", "gameweek_id"], as_index=False)["projected_minutes"].sum()
+                    live_mins_map = {
+                        (int(r["player_id"]), int(r["gameweek_id"])): float(r["projected_minutes"])
+                        for _, r in grouped_live_native.iterrows()
+                    }
+                live_cascade = build_internal_minutes_baseline(
+                    processed_dir,
+                    target_gw=live_gw,
+                    horizon=1,
+                    native_mins_map=live_mins_map,
+                    seed_processed_dir=seed_dir,
+                )
+                live_frames[m_name].append(
+                    live_model.predict(attach_external_xmins(df_live_feat, live_cascade), 1)
+                    if live_cascade
+                    else live_native
+                )
+        live_model_preds = {
+            m_name: pd.concat(frames, ignore_index=True)
+            for m_name, frames in live_frames.items()
+            if frames
+        }
+
     dataset = build_dashboard_dataset(
         processed_dir,
         model_preds,
@@ -1004,6 +1126,7 @@ def run_dashboard_export(
         selection_path=config_path,
         preflight_override=preflight,
         minutes_cascade_meta=minutes_cascade_meta,
+        live_predictions_df=live_model_preds or None,
     )
     dataset["meta"]["primary_model_explicit"] = explicit_primary or bool(model_names)
     df_players = pd.read_parquet(processed_dir / "players.parquet")

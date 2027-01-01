@@ -214,6 +214,7 @@ xP / 90    = Horizon xP / (Horizon xMins / 90)`,
           heading: "Outlines, Focus & Filtering Rules",
           bullets: [
             "Dream Team overlays (when available for the selected Planning Horizon): solid outline = Starting XI, dashed outline = Bench.",
+            "Explorer includes an independent Dream Team budget selector on Overview (£100m default, £102m, £104m, £106m, Uncapped) using current prices, leaving the Dream Team tab’s selection unchanged.",
             "Selected comparison picks (up to 6 players) receive cyan highlight rings across all camera presets.",
             "Focus Dream Team dims non-Dream-Team players without changing axis ranges, coordinates, or hiding any selected compare picks.",
             "Zero-minute season players are hidden from the scatter plot by default to reduce clutter (toggleable via the zero-minute checkbox). They remain fully visible in the Overview and By Gameweek tables.",
@@ -258,6 +259,14 @@ Variance    = Actual - Expected   (positive = overperforming xG / xA)`,
             "Observed DefCon hits and Hit Rate are strictly historical and displayed separately from projected DefCon xP (+2 pts per threshold hit).",
           ],
         },
+        {
+          heading: "4. Live Gameweeks & Blank / Double Fixtures",
+          bullets: [
+            "During an in-play Gameweek (deadline passed, overall GW unfinished), Actual (Live) rows appear only once a fixture is officially finished (final bonus confirmed). Unplayed, in-progress, and provisional fixtures show only the causal pre-GW Live (Projected) row.",
+            "Live (Projected) stays visible as a full-GW pre-deadline forecast alongside any finished Actual (Live) rows until the whole Gameweek completes (no hybrid Actual + remaining-xP sums). In multi-player comparison, partial Live Double Gameweeks note progress like (1/2).",
+            "Scheduled Blank Gameweeks (Live or Future) render BGW with 0.00 xP, reserving — for genuinely missing data. Last 6 keeps 6 completed prior fixtures/Gameweeks plus the full Live Gameweek.",
+          ],
+        },
       ];
     },
     footer: () => "Missing or inapplicable metrics display — rather than 0.",
@@ -265,24 +274,26 @@ Variance    = Actual - Expected   (positive = overperforming xG / xA)`,
 
   "dream-team": {
     title: "Dream Team Optimization",
-    subtitle: "Optimal legal £100.0m 15-player squads for actual or projected periods",
+    subtitle: "Optimal legal 15-player squads across Launch Price and Budget Tiers",
     summary:
-      "Dream Team solves for the highest-scoring legal 15-player FPL squad within a fixed £100.0m budget using Mixed-Integer Linear Programming (MILP). Switch between Season So Far (realized points) and Projected horizons (forward xP).",
+      "Dream Team solves for the highest-scoring legal 15-player FPL squad using Mixed-Integer Linear Programming (MILP). Switch between Season So Far (realized points, defaulting to £100.0m Launch Prices or toggling to Current Prices across Budget Tiers) and Projected horizons (forward xP at Current Prices across Budget Tiers).",
     buildSections(ctx = {}) {
       const modelLabel = ctx.model || "active snapshot model";
       return [
         {
-          heading: "Shared Squad Legality Constraints",
+          heading: "Shared Squad Legality & Budget Tiers",
           bullets: [
-            "Fixed £100.0m budget using current FPL purchase prices.",
+            "Five fixed Budget Tiers under Current Prices: £100m (default), £102m, £104m, £106m, and Uncapped (no spend ceiling).",
             "Exact 15-player composition: 2 GKP, 5 DEF, 5 MID, 3 FWD, maximum 3 players per club.",
-            "Purchase-eligible pool only (unavailable/removed players excluded).",
             "Legal Starting XI formation: 1 GKP, ≥ 3 DEF, ≥ 2 MID, ≥ 1 FWD (11 starters + 4 bench).",
+            "No Official FPL entry crawling or My Season Team ID coupling; every budget tier is deterministic and directly comparable across Gameweeks.",
           ],
         },
         {
           heading: "Season So Far (Realized Actuals)",
           bullets: [
+            "Defaults to Start of Season Launch Prices (now_cost − cost_change_start) locked at £100.0m, showing what today’s best original squad is worth at current prices. Toggle to Current Prices to compare across £100m, £102m, £104m, £106m, and Uncapped.",
+            "Includes departed/unavailable players who played or scored this season so hindsight totals remain accurate.",
             "Lexicographic exact MILP optimum: (1) maximize Starting XI total points including 2× captain bonus, (2) tie-break on total 15-player squad points, (3) tie-break on lowest total squad cost (highest ITB leftover).",
             "Bench auto-sub order places the backup GKP first, then outfield bench players sorted by highest season points.",
           ],
@@ -290,9 +301,10 @@ Variance    = Actual - Expected   (positive = overperforming xG / xA)`,
         {
           heading: "Projected Horizons (Forward xP)",
           bullets: [
-            `Pre-solved from the ${modelLabel} forecast CSV across the default contiguous window (up to 10 open-deadline Gameweeks, stopping at any schedule gap) and each individual open Gameweek.`,
+            `Pre-solved from the ${modelLabel} forecast CSV across the default contiguous window (up to 10 open-deadline Gameweeks, stopping at any schedule gap), each individual open Gameweek, and all five Budget Tiers (£100m, £102m, £104m, £106m, Uncapped).`,
+            "Uses current FPL purchase prices and purchase-eligible players only (unavailable/removed players excluded).",
             "Uses zero-gap exact MILP (optimal proof) maximizing Starting XI + captain xP over the selected horizon with standard bench weight and vice-captain coverage.",
-            "Dream Teams represent an unconstrained fresh £100.0m build (greenfield wildcard) — distinct from your personal weekly Transfer Plan.",
+            "Dream Teams represent an unconstrained fresh greenfield wildcard build — distinct from your personal weekly Transfer Plan.",
           ],
         },
       ];

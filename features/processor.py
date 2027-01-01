@@ -192,7 +192,7 @@ def process_directory(input_dir: Path, output_dir: Path):
         })
         keep_player_cols = [
             "id", "code", "first_name", "second_name", "web_name", "club_id", "position_id",
-            "now_cost", "purchase_eligible", "status", "chance_of_playing_next_round", "chance_of_playing_this_round",
+            "now_cost", "cost_change_start", "purchase_eligible", "status", "chance_of_playing_next_round", "chance_of_playing_this_round",
             "news", "news_added", "selected_by_percent",
             "corners_and_indirect_freekicks_order", "direct_freekicks_order", "penalties_order",
             # Season Totals

@@ -34,6 +34,10 @@ _Avoid_: cost, now_cost, value, Selling Price, ITB
 FPL sell-back value of an owned Player. Distinct from Price.
 _Avoid_: Price, cost, now_cost, value, purchase price
 
+**Launch Price**:
+A **Player**'s initial Official FPL price when added to the season (`now_cost - cost_change_start`, in £m). Used by **Dream Team** `Season So Far` under `Start of Season` price basis. Distinct from current **Price** and **Selling Price**.
+_Avoid_: GW1 price (for mid-season signings), current Price, Selling Price
+
 **Chip Set**:
 One of two identical chip inventories per season. Set 1 is GW1–19 and expires unused at the GW19 deadline. Set 2 is GW20–38 and is a fresh inventory; spending a Set 1 chip does not consume the Set 2 copy.
 _Avoid_: season chips, one BB per season, carrying unused Set 1 chips into GW20

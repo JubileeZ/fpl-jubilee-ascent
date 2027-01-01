@@ -16,6 +16,7 @@ from solver.solver import prep_data, solve_multi_period_fpl
 from solver.utils import load_settings
 
 GREENFIELD_BUDGET_M = 100.0
+UNCAPPED_SOLVER_BUDGET_M = 300.0
 
 
 def dream_team_budget_m(processed_dir: Path) -> float:
@@ -36,13 +37,14 @@ def dream_team_bank_tenths(processed_dir: Path) -> int:
     return int(round(dream_team_budget_m(processed_dir) * 10))
 
 
-def dream_team_my_data(processed_dir: Path) -> dict[str, Any]:
+def dream_team_my_data(processed_dir: Path, *, budget_m: float | None = None) -> dict[str, Any]:
     """Blank 15 with current purchasing power. Not a User Squad. Not --preseason ITB overwrite."""
+    bank = int(round(budget_m * 10)) if budget_m is not None else dream_team_bank_tenths(processed_dir)
     return {
         "picks": [],
         "chips": [],
         "transfers": {
-            "bank": dream_team_bank_tenths(processed_dir),
+            "bank": bank,
             "limit": None,
             "cost": 4,
             "made": 0,
@@ -88,6 +90,8 @@ def execute_dream_team(
     horizon: int,
     official_raw_dir: Path | None = None,
     projections_path: Path | None = None,
+    budget_m: float | None = None,
+    uncapped: bool = False,
 ) -> dict[str, Any]:
     """Run MILP for a Dream Team. Does not write the Dashboard Data Contract."""
     options = dream_team_options(model_name, target_gw, horizon)
@@ -98,8 +102,13 @@ def execute_dream_team(
     if official_raw_dir is not None:
         for key, filename in (("fpl_bootstrap", "bootstrap_static.json"), ("fpl_fixtures", "fixtures_all.json")):
             options[key] = json.loads((official_raw_dir / filename).read_text(encoding="utf-8"))
-    budget = dream_team_budget_m(processed_dir)
-    my_data = dream_team_my_data(processed_dir)
+    if uncapped:
+        solve_budget = UNCAPPED_SOLVER_BUDGET_M
+    elif budget_m is not None:
+        solve_budget = round(float(budget_m), 1)
+    else:
+        solve_budget = dream_team_budget_m(processed_dir)
+    my_data = dream_team_my_data(processed_dir, budget_m=solve_budget)
     pad_solver_csv_horizon(projections_path or DATA_DIR / f"{options['datasource']}.csv", int(target_gw), horizon)
     solver_data = prep_data(my_data, options)
     solutions = solve_multi_period_fpl(solver_data, options)
@@ -136,12 +145,25 @@ def execute_dream_team(
         leftover_m = round(float(leftover), 1)
     result: dict[str, Any] = {
         "player_ids": player_ids,
-        "budget": budget,
-        "leftover": leftover_m,
         "model": model_name,
         "horizon_start": int(target_gw),
         "horizon": horizon,
     }
+    if uncapped:
+        spent = round(solve_budget - leftover_m, 1) if leftover_m is not None else None
+        result["budget"] = None
+        result["budget_key"] = "uncapped"
+        result["leftover"] = None
+        result["spent"] = spent
+    elif budget_m is not None:
+        spent = round(solve_budget - leftover_m, 1) if leftover_m is not None else None
+        result["budget"] = solve_budget
+        result["budget_key"] = str(int(solve_budget)) if solve_budget.is_integer() else str(solve_budget)
+        result["leftover"] = leftover_m
+        result["spent"] = spent
+    else:
+        result["budget"] = solve_budget
+        result["leftover"] = leftover_m
     if lineup_ids:
         result["lineup_ids"] = lineup_ids
     if bench_ids:

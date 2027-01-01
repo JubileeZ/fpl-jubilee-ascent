@@ -6,6 +6,10 @@
 Inclusive Gameweek window used by Player Explorer. Default is the first contiguous block within the next ten open-deadline unfinished Gameweeks (starting at **Transfer Plan Start**). Each of those Gameweeks is also selectable individually. [Site horizons](../product/chatgpt-sites-dashboard.md#git-refresh-and-dream-team-setup)
 _Avoid_: Optimization length, default 5 or 6, including a live deadline-passed GW after deadline, Season Window ranking, Realized Points / All Projection in product Explorer, in-play remaining-fixtures grain
 
+**Live Gameweek**:
+Deadline-passed unfinished Gameweek shown separately inside **Details & Compare**: `Actual (Live)` rows only for officially finished fixtures (partial Double Gameweeks show progress such as `(1/2)` in multi-player comparison), plus causal pre-GW `Live (Projected)` row (including `BGW` at `0.00` xP). Strictly excluded from **Planning Horizon**, **Dream Team**, and **Transfer Plan Start**.
+_Avoid_: mixing live GW into Planning Horizon, showing unfinished/mid-match/provisional fixtures as Actual, hybrid Actual + remaining-xP sums, dropping Live BGW rows
+
 **Horizon Start**:
 First Gameweek of the Planning Horizon. Matches **Transfer Plan Start** (first open-deadline unfinished Gameweek in the Site snapshot). Single-Gameweek views start at the selected Gameweek.
 _Avoid_: target_gw as the UI name, picking a finished or deadline-passed GW, locking Start to only the first open GW, Horizon Begins as a second clock
@@ -31,8 +35,12 @@ Scheduled or operator-triggered refresh of Site projections and saved Dream Team
 _Avoid_: In-page refresh job, credentialed User Squad ingest, Transfer Plan Solve.
 
 **Dream Team**:
-Standalone Site tab labeled **Dream Team**. Legal projected 15 for a Planning Horizon. Site solves use a fixed £100m budget and publish the saved XI, bench, captain, and vice-captain with the projection snapshot. Offers Pitch View (single non-wrapping row per formation line with color-coded position pills on XI and bench cards plus bench auto-sub slot order `GKP`, `1`, `2`, `3`) and Table View. [Site refresh and Dream Teams](../product/chatgpt-sites-dashboard.md#git-refresh-and-dream-team-setup)
-_Avoid_: FPL in_dreamteam, dreamteam_count, realized GW XI, Wildcard 15, WC badge, Transfer Plan as Dream Team, sandbox 15, Guide 15, Best 15, Load MILP Squad, Available Chip gate, --preseason £100.0m when a User Squad exists, Assume 90 in the MILP, xmin_lb 100, embedding IDs in the Dashboard Data Contract, concurrent Refresh
+Standalone Site tab labeled **Dream Team**. Legal 15-player squad for `Season So Far` (realized points) or a **Planning Horizon** (projected xP). `Season So Far` defaults to **Launch Price** at fixed £100m (including departed Players who played/scored this season) and toggles to current **Price** with selectable **Budget Tiers** (`£100m` default, `£102m`, `£104m`, `£106m`, `Uncapped`). Projected horizons require **Purchase Eligible** Players at current **Price** and pre-solve all **Budget Tiers** with the projection snapshot. Offers Pitch View (single non-wrapping row per formation line with color-coded position pills on XI and bench cards plus bench auto-sub slot order `GKP`, `1`, `2`, `3`) and Table View. [Site refresh and Dream Teams](../product/chatgpt-sites-dashboard.md#git-refresh-and-dream-team-setup) · [ADR 0087](../adr/0087-site-dream-team-budget-tiers-and-launch-prices.md)
+_Avoid_: FPL in_dreamteam, dreamteam_count, realized GW XI, Wildcard 15, WC badge, Transfer Plan as Dream Team, sandbox 15, Guide 15, Best 15, Load MILP Squad, Available Chip gate, --preseason £100.0m when a User Squad exists, Assume 90 in the MILP, xmin_lb 100, embedding IDs in the Dashboard Data Contract, concurrent Refresh, crawled field-average budget
+
+**Budget Tier**:
+One of five fixed Site **Dream Team** spend caps under current **Price**: `£100m` (default), `£102m`, `£104m`, `£106m`, or `Uncapped`. Selected independently on **Dream Team** and **Player Explorer**; no Official FPL entry crawling or **My Season** coupling.
+_Avoid_: Average manager budget, Top-100k budget crawl, Team Value auto-cap, dynamic field budget
 
 **Official Captain**:
 Captain set on the User Squad in FPL.
@@ -51,7 +59,7 @@ Event Component xP for the selected Player in Explorer. Player Details shows pro
 _Avoid_: treating Appearance xP as xMins
 
 **Explorer**:
-Site tab labeled **Player Explorer**. Interactive browsing workspace over the current Planning Horizon with a shared scoring metric (`Total xP`, `Attacking`, `Defensive`, or `Custom` component subset, per Gameweek or per 90), pool filters, and one shared multi-select player comparison tray (≤6 players) preserved across views, filters, and horizons. Pairs an elevated 3D Price × metric × Ownership chart (linear Ownership %) with three workspace views: **Overview** (sortable Player Pool with preset column lenses), **By Gameweek** (sortable GW matrix), and **Details & Compare** (single-player breakdown for 1, side-by-side comparison for 2–6). Default metric: Total xP per Gameweek. Sorting a table column leaves the chart metric unchanged. UI layout and responsive mechanics live in [Site docs](../product/chatgpt-sites-dashboard.md#explorer-metrics-and-chart).
+Site tab labeled **Player Explorer**. Interactive browsing workspace over the current Planning Horizon with a shared scoring metric (`Total xP`, `Attacking`, `Defensive`, or `Custom` component subset, per Gameweek or per 90), pool filters, and one shared multi-select player comparison tray (≤6 players) preserved across views, filters, and horizons. Pairs an elevated 3D Price × metric × Ownership chart (linear Ownership %) with three workspace views: **Overview** (sortable Player Pool with preset column lenses), **By Gameweek** (sortable GW matrix), and **Details & Compare** (single-player breakdown for 1, side-by-side comparison for 2–6). Default metric: Total xP per Gameweek. Sorting a table column leaves the chart metric unchanged. Includes an independent **Dream Team** **Budget Tier** selector (default `£100m`, always current **Price**) on **Overview** for chart outlines, `Focus Dream Team`, and `Dream` pills. UI layout and responsive mechanics live in [Site docs](../product/chatgpt-sites-dashboard.md#explorer-metrics-and-chart).
 _Avoid_: Ownership Explorer (legacy tab name), Ownership Value Explorer (research HTML), Watchlist tab, Player Pool tab label, First-Half Horizon as the product band, Dual-Vector explorer xP, Official Fixture Difficulty as Explorer score, Expected Role as a rank field, Explorer-only as hiding the User Squad, live Mix vs Mix, Dream Team as the table filter, README-only legends, shipping Differentials Ranking on overall Own%, Assume 90 Explorer toggle, Top-10k EO crawl product
 
 **By Gameweek**:

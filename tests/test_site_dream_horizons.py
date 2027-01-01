@@ -25,16 +25,17 @@ def test_site_snapshot_exports_projections_without_research_or_methodology(tmp_p
 
 def test_actual_dream_team_prioritizes_xi_then_squad_points_then_price(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     players = [
-        {"id": i, "pos": pos, "price": 6, "team_id": i % 5, "total_points": -i, "minutes": 90}
+        {"id": i, "pos": pos, "price": 6.0, "start_price": 5.5, "team_id": i % 5, "total_points": -i, "minutes": 90}
         for i, pos in enumerate("GGDDDDDMMMMMFFF", 1)
     ]
     players.extend([
-        {**players[0], "id": 16, "price": 17, "total_points": 90},  # Exceeds budget.
-        {**players[0], "id": 17, "price": 5, "total_points": 30},
-        {**players[0], "id": 18, "price": 4, "total_points": 30, "status": "i"},
-        {**players[1], "id": 19, "total_points": 15},
-        {**players[0], "id": 20, "total_points": 100, "status": "u"},
-        {**players[0], "id": 21, "total_points": 101, "purchase_eligible": False, "status": "a"},
+        {**players[2], "id": 16, "price": 29.0, "start_price": 29.0, "total_points": 90},  # Exceeds £100m, legal under uncapped
+        {**players[0], "id": 17, "price": 5.0, "start_price": 5.0, "total_points": 30},
+        {**players[0], "id": 18, "price": 4.0, "start_price": 4.0, "total_points": 30, "status": "i"},
+        {**players[1], "id": 19, "price": 6.0, "start_price": 5.5, "total_points": 15},
+        {**players[1], "id": 20, "price": 6.5, "start_price": 5.0, "total_points": 100, "status": "u"},
+        {**players[0], "id": 21, "price": 6.5, "start_price": 5.0, "total_points": 101, "purchase_eligible": False, "status": "a"},
+        {**players[0], "id": 22, "price": 4.0, "start_price": 4.0, "total_points": 0, "minutes": 0, "status": "u"},  # Departed 0-min fodder
     ])
     dataset = tmp_path / "dashboard_data.json"
     meta = {"unfinished_gameweeks": [], "planning_gw_ids": [], "max_horizon": 0}
@@ -45,18 +46,76 @@ def test_actual_dream_team_prioritizes_xi_then_squad_points_then_price(tmp_path:
 
     exported = json.loads((snapshot / "projections.json").read_text(encoding="utf-8"))
     assert exported["meta"]["dream_team_horizons"] == []
+    assert exported["meta"]["dream_team_budgets"] == ["100", "102", "104", "106", "uncapped"]
     result = exported["dream_team_actual"]
     assert result is not None
-    assert result["captain_id"] == 18
-    assert result["bench_ids"][0] == 19
+    assert result["price_basis"] == "start"
+    assert result["budget"] == 100.0
+    assert result["captain_id"] == 21
+    assert result["bench_ids"][0] == 20
     squad = {p["id"]: p for p in players if p["id"] in result["player_ids"]}
     assert len(squad) == 15
     assert len(result["lineup_ids"]) == 11
     assert all(sum(p["team_id"] == club for p in squad.values()) <= 3 for club in range(5))
-    assert result["leftover"] == 100 - sum(p["price"] for p in squad.values())
-    assert result["xi_points"] == 30 + sum(squad[i]["total_points"] for i in result["lineup_ids"])
+    assert result["spent"] == round(sum(p["start_price"] for p in squad.values()), 1)
+    assert result["current_value"] == round(sum(p["price"] for p in squad.values()), 1)
+    assert result["leftover"] == round(100.0 - result["spent"], 1)
+    assert result["xi_points"] == 101 + sum(squad[i]["total_points"] for i in result["lineup_ids"])
     assert result["squad_points"] == sum(p["total_points"] for p in squad.values())
-    assert not {16, 17, 20, 21} & squad.keys()
+    assert {20, 21} <= squad.keys()
+    assert not {16, 17, 18, 22} & squad.keys()
+
+    variants = exported["dream_team_actual_variants"]
+    assert variants["start"] == result
+    assert list(variants["current"].keys()) == ["100", "102", "104", "106", "uncapped"]
+    cur_100 = variants["current"]["100"]
+    assert cur_100["price_basis"] == "current"
+    assert cur_100["budget"] == 100.0
+    assert cur_100["leftover"] == round(100.0 - cur_100["spent"], 1)
+    assert 16 not in cur_100["player_ids"]
+    uncapped = variants["current"]["uncapped"]
+    assert uncapped["price_basis"] == "current"
+    assert uncapped["budget"] is None
+    assert uncapped["leftover"] is None
+    assert 16 in uncapped["player_ids"]
+    assert uncapped["squad_points"] >= cur_100["squad_points"]
+
+
+def test_dashboard_and_snapshot_compute_start_price(tmp_path: Path) -> None:
+    pd.DataFrame([
+        {"id": 1, "club_id": 1, "position_id": 3, "now_cost": 62, "cost_change_start": 2, "minutes": 90},
+        {"id": 2, "club_id": 1, "position_id": 4, "now_cost": 55, "cost_change_start": -5, "minutes": 90},
+    ]).to_parquet(tmp_path / "players.parquet")
+    pd.DataFrame([{"id": 1, "name": "Arsenal", "short_name": "ARS"}]).to_parquet(tmp_path / "clubs.parquet")
+    pd.DataFrame([{"id": 1, "gameweek_id": 1, "finished": True, "home_club_id": 1, "away_club_id": 2}]).to_parquet(tmp_path / "fixtures.parquet")
+    pd.DataFrame(columns=["player_id", "fixture_id", "gameweek_id", "minutes", "total_points"]).to_parquet(tmp_path / "player_performances.parquet")
+    predictions = pd.DataFrame(columns=["player_id", "gameweek_id", "projected_points", "projected_minutes"])
+    snapshot = projection_snapshot(build_dashboard_dataset(tmp_path, predictions, target_gw=1, horizon=1))
+    assert snapshot["players"][0]["price"] == 6.2
+    assert snapshot["players"][0]["start_price"] == 6.0
+    assert snapshot["players"][1]["price"] == 5.5
+    assert snapshot["players"][1]["start_price"] == 6.0
+
+
+def test_dashboard_start_price_uses_bootstrap_fallback_and_none_when_absent(tmp_path: Path) -> None:
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    pd.DataFrame([
+        {"id": 1, "club_id": 1, "position_id": 3, "now_cost": 73, "minutes": 90},
+    ]).to_parquet(processed / "players.parquet")
+    pd.DataFrame([{"id": 1, "name": "Arsenal", "short_name": "ARS"}]).to_parquet(processed / "clubs.parquet")
+    pd.DataFrame([{"id": 1, "gameweek_id": 1, "finished": True, "home_club_id": 1, "away_club_id": 2}]).to_parquet(processed / "fixtures.parquet")
+    pd.DataFrame(columns=["player_id", "fixture_id", "gameweek_id", "minutes", "total_points"]).to_parquet(processed / "player_performances.parquet")
+    predictions = pd.DataFrame(columns=["player_id", "gameweek_id", "projected_points", "projected_minutes"])
+
+    missing_snap = projection_snapshot(build_dashboard_dataset(processed, predictions, target_gw=1, horizon=1))
+    assert missing_snap["players"][0]["start_price"] is None
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "bootstrap_static.json").write_text(json.dumps({"elements": [{"id": 1, "cost_change_start": 3}]}), encoding="utf-8")
+    fallback_snap = projection_snapshot(build_dashboard_dataset(processed, predictions, target_gw=1, horizon=1))
+    assert fallback_snap["players"][0]["start_price"] == 7.0
 
 
 def test_default_horizon_stops_at_a_gap_but_single_weeks_remain_available() -> None:
@@ -176,3 +235,186 @@ def test_site_snapshot_falls_back_when_all_unfinished_precede_target_gw() -> Non
     snapshot = projection_snapshot(dataset)
     assert snapshot["meta"]["unfinished_gameweeks"] == [38]
     assert snapshot["meta"]["dream_team_horizons"] == [[38, 38]]
+
+
+def test_build_dashboard_and_snapshot_export_live_weeks_separately_from_planning_horizon(tmp_path: Path) -> None:
+    pd.DataFrame([
+        {"id": 1, "club_id": 1, "position_id": 4, "now_cost": 150, "cost_change_start": 0, "minutes": 900},
+    ]).to_parquet(tmp_path / "players.parquet")
+    pd.DataFrame([
+        {"id": 1, "name": "Man City", "short_name": "MCI"},
+        {"id": 2, "name": "Arsenal", "short_name": "ARS"},
+        {"id": 3, "name": "Spurs", "short_name": "TOT"},
+    ]).to_parquet(tmp_path / "clubs.parquet")
+    pd.DataFrame([
+        {"id": 18, "finished": True},
+        {"id": 19, "finished": False},
+        {"id": 20, "finished": False},
+    ]).to_parquet(tmp_path / "gameweeks.parquet")
+    pd.DataFrame([
+        {"id": 190, "gameweek_id": 19, "finished": False, "home_club_id": 1, "away_club_id": 2, "team_h_difficulty": 4, "team_a_difficulty": 4},
+        {"id": 200, "gameweek_id": 20, "finished": False, "home_club_id": 1, "away_club_id": 3, "team_h_difficulty": 3, "team_a_difficulty": 3},
+    ]).to_parquet(tmp_path / "fixtures.parquet")
+    pd.DataFrame(columns=["player_id", "fixture_id", "gameweek_id", "minutes", "total_points"]).to_parquet(tmp_path / "player_performances.parquet")
+    preds = pd.DataFrame([{
+        "player_id": 1, "gameweek_id": 20, "projected_points": 8.0, "projected_minutes": 88.0,
+        "xp_minutes": 2.0, "xp_goals": 3.5, "xp_assists": 0.5, "xp_clean_sheet": 0.0,
+        "xp_conceded": 0.0, "xp_defcon": 0.0, "xp_saves": 0.0, "xp_bonus": 2.0,
+    }])
+    live_preds = pd.DataFrame([{
+        "player_id": 1, "gameweek_id": 19, "projected_points": 6.5, "projected_minutes": 82.0,
+        "xp_minutes": 1.9, "xp_goals": 2.8, "xp_assists": 0.3, "xp_clean_sheet": 0.0,
+        "xp_conceded": 0.0, "xp_defcon": 0.0, "xp_saves": 0.0, "xp_bonus": 1.5,
+    }])
+
+    snap = projection_snapshot(build_dashboard_dataset(
+        tmp_path, preds, target_gw=20, horizon=1, live_predictions_df=live_preds,
+    ))
+    assert snap["meta"]["live_gameweeks"] == [19]
+    assert snap["meta"]["unfinished_gameweeks"][0] == 20
+    player = snap["players"][0]
+    assert "19" not in player["weeks"]
+    assert "20" in player["weeks"]
+    assert player["live_weeks"]["19"]["total_xp"] == 6.5
+    assert player["live_weeks"]["19"]["xmins"] == 82.0
+    assert player["live_weeks"]["19"]["fixture_label"].startswith("ARS (H)")
+
+    no_live = projection_snapshot(build_dashboard_dataset(tmp_path, preds, target_gw=19, horizon=1))
+    assert no_live["meta"]["live_gameweeks"] == []
+    assert no_live["players"][0]["live_weeks"] == {}
+
+
+def test_live_sgw_dgw_bgw_and_finished_only_actuals(tmp_path: Path) -> None:
+    pd.DataFrame([
+        {"id": 1, "club_id": 1, "position_id": 4, "now_cost": 100, "cost_change_start": 0, "minutes": 900},
+        {"id": 2, "club_id": 2, "position_id": 3, "now_cost": 80, "cost_change_start": 0, "minutes": 900},
+        {"id": 3, "club_id": 3, "position_id": 2, "now_cost": 50, "cost_change_start": 0, "minutes": 900},
+    ]).to_parquet(tmp_path / "players.parquet")
+    pd.DataFrame([
+        {"id": 1, "name": "Club One", "short_name": "ONE"},
+        {"id": 2, "name": "Club Two", "short_name": "TWO"},
+        {"id": 3, "name": "Club Three", "short_name": "THR"},
+        {"id": 4, "name": "Club Four", "short_name": "FOU"},
+    ]).to_parquet(tmp_path / "clubs.parquet")
+    pd.DataFrame([
+        {"id": 18, "finished": True},
+        {"id": 19, "finished": False},
+        {"id": 20, "finished": False},
+    ]).to_parquet(tmp_path / "gameweeks.parquet")
+    pd.DataFrame([
+        # GW18 officially finished
+        {"id": 180, "gameweek_id": 18, "started": True, "finished": True, "finished_provisional": True, "home_club_id": 1, "away_club_id": 4, "team_h_difficulty": 3, "team_a_difficulty": 3},
+        # GW19: Club 1 has SGW (mid-match), Club 2 has DGW (1 provisional, 1 unplayed), Club 3 has BGW
+        {"id": 191, "gameweek_id": 19, "started": True, "finished": False, "finished_provisional": False, "home_club_id": 1, "away_club_id": 4, "team_h_difficulty": 3, "team_a_difficulty": 3},
+        {"id": 192, "gameweek_id": 19, "started": True, "finished": False, "finished_provisional": True, "home_club_id": 2, "away_club_id": 4, "team_h_difficulty": 2, "team_a_difficulty": 4},
+        {"id": 193, "gameweek_id": 19, "started": False, "finished": False, "finished_provisional": False, "home_club_id": 4, "away_club_id": 2, "team_h_difficulty": 4, "team_a_difficulty": 2},
+        # GW19 Club 2 second fixture officially finished check via separate player? Instead use Club 1's GW18 finished + GW19 mid-match; check Club 2 provisional excluded
+        {"id": 200, "gameweek_id": 20, "started": False, "finished": False, "finished_provisional": False, "home_club_id": 1, "away_club_id": 2, "team_h_difficulty": 3, "team_a_difficulty": 3},
+    ]).to_parquet(tmp_path / "fixtures.parquet")
+    pd.DataFrame([
+        {"player_id": 1, "fixture_id": 180, "gameweek_id": 18, "minutes": 90, "starts": 1, "total_points": 8, "goals_scored": 1, "assists": 0, "clean_sheets": 0, "goals_conceded": 0, "saves": 0, "bonus": 2, "expected_goals": 0.6, "expected_assists": 0.1, "expected_goals_conceded": 0.8},
+        {"player_id": 1, "fixture_id": 191, "gameweek_id": 19, "minutes": 45, "starts": 1, "total_points": 2, "goals_scored": 0, "assists": 0, "clean_sheets": 0, "goals_conceded": 0, "saves": 0, "bonus": 0, "expected_goals": 0.2, "expected_assists": 0.0, "expected_goals_conceded": 0.3},
+        {"player_id": 2, "fixture_id": 192, "gameweek_id": 19, "minutes": 90, "starts": 1, "total_points": 9, "goals_scored": 1, "assists": 0, "clean_sheets": 1, "goals_conceded": 0, "saves": 0, "bonus": 0, "expected_goals": 0.7, "expected_assists": 0.2, "expected_goals_conceded": 0.4},
+        {"player_id": 2, "fixture_id": 193, "gameweek_id": 19, "minutes": 0, "starts": 0, "total_points": 0, "goals_scored": 0, "assists": 0, "clean_sheets": 0, "goals_conceded": 0, "saves": 0, "bonus": 0, "expected_goals": 0.0, "expected_assists": 0.0, "expected_goals_conceded": 0.0},
+    ]).to_parquet(tmp_path / "player_performances.parquet")
+    preds = pd.DataFrame([
+        {"player_id": 1, "gameweek_id": 20, "projected_points": 5.0, "projected_minutes": 85.0},
+    ])
+    live_preds = pd.DataFrame([
+        {"player_id": 1, "gameweek_id": 19, "projected_points": 6.0, "projected_minutes": 85.0},
+        {"player_id": 2, "gameweek_id": 19, "projected_points": 4.2, "projected_minutes": 80.0},
+        {"player_id": 2, "gameweek_id": 19, "projected_points": 3.8, "projected_minutes": 75.0},
+    ])
+
+    snap = projection_snapshot(build_dashboard_dataset(
+        tmp_path, preds, target_gw=20, horizon=1, live_predictions_df=live_preds,
+    ))
+    by_id = {p["id"]: p for p in snap["players"]}
+
+    # Player 1: Live SGW; GW18 finished stays in fixture_history, GW19 mid-match excluded
+    assert by_id[1]["live_weeks"]["19"]["fixture_count"] == 1
+    assert by_id[1]["live_weeks"]["19"]["total_xp"] == 6.0
+    assert [r["fixture_id"] for r in by_id[1]["fixture_history"]] == [180]
+    assert [r["fixture_id"] for r in by_id[1]["recent_history"]] == [180]
+
+    # Player 2: Live DGW summed; provisional (192) & unplayed (193) excluded from fixture_history
+    assert by_id[2]["live_weeks"]["19"]["fixture_count"] == 2
+    assert by_id[2]["live_weeks"]["19"]["total_xp"] == 8.0
+    assert "FOU (H)" in by_id[2]["live_weeks"]["19"]["fixture_label"]
+    assert "FOU (A)" in by_id[2]["live_weeks"]["19"]["fixture_label"]
+    assert by_id[2]["fixture_history"] == []
+    assert by_id[2]["recent_history"] == []
+
+    # Player 3: Live BGW emitted explicitly with fixture_count == 0 & 0.0 xP
+    assert by_id[3]["live_weeks"]["19"]["fixture_count"] == 0
+    assert by_id[3]["live_weeks"]["19"]["total_xp"] == 0.0
+    assert by_id[3]["live_weeks"]["19"]["xmins"] == 0.0
+    assert by_id[3]["live_weeks"]["19"]["fixture_label"] == ""
+    assert by_id[3]["weeks"]["20"]["fixture_count"] == 0
+    assert by_id[3]["weeks"]["20"]["fixture_label"] == ""
+
+
+def test_run_dashboard_export_fits_live_model_strictly_before_live_gw(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import commands.export_dashboard as exp
+    from types import SimpleNamespace
+
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    pd.DataFrame([
+        {"id": 1, "club_id": 1, "position_id": 4, "now_cost": 100, "cost_change_start": 0, "minutes": 900},
+    ]).to_parquet(processed / "players.parquet")
+    pd.DataFrame([
+        {"id": 1, "name": "Club One", "short_name": "ONE"},
+        {"id": 2, "name": "Club Two", "short_name": "TWO"},
+    ]).to_parquet(processed / "clubs.parquet")
+    pd.DataFrame([
+        {"id": 18, "finished": True},
+        {"id": 19, "finished": False},
+        {"id": 20, "finished": False},
+    ]).to_parquet(processed / "gameweeks.parquet")
+    pd.DataFrame([
+        {"id": 180, "gameweek_id": 18, "finished": True, "finished_provisional": True, "home_club_id": 1, "away_club_id": 2, "team_h_difficulty": 3, "team_a_difficulty": 3},
+        {"id": 190, "gameweek_id": 19, "finished": False, "finished_provisional": True, "home_club_id": 1, "away_club_id": 2, "team_h_difficulty": 3, "team_a_difficulty": 3},
+        {"id": 200, "gameweek_id": 20, "finished": False, "finished_provisional": False, "home_club_id": 1, "away_club_id": 2, "team_h_difficulty": 3, "team_a_difficulty": 3},
+    ]).to_parquet(processed / "fixtures.parquet")
+    pd.DataFrame([
+        {"player_id": 1, "fixture_id": 180, "gameweek_id": 18, "minutes": 90, "total_points": 6},
+        {"player_id": 1, "fixture_id": 190, "gameweek_id": 19, "minutes": 90, "total_points": 12},
+    ]).to_parquet(processed / "player_performances.parquet")
+
+    fit_calls: list[list[int]] = []
+
+    class FakeModel:
+        def fit(self, df: pd.DataFrame) -> None:
+            fit_calls.append(sorted(df["gameweek_id"].astype(int).unique().tolist()))
+
+        def predict(self, df_feat: pd.DataFrame, horizon: int) -> pd.DataFrame:
+            gw = 19 if horizon == 1 else 20
+            return pd.DataFrame([{"player_id": 1, "gameweek_id": gw, "projected_points": 5.0, "projected_minutes": 85.0}])
+
+    monkeypatch.setattr(exp, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(exp, "resolve_operational_processed_dir", lambda root: processed)
+    monkeypatch.setattr(
+        exp,
+        "_resolve_export_preflight",
+        lambda sel, proc: SimpleNamespace(
+            effective_model="fake",
+            confirmed_champion="fake",
+            excluded_models=(),
+            selection_reason="test",
+            freshness_status="ok",
+            comparable_scores={},
+            eligible_models=("fake",),
+            latest_settled_gw=18,
+            verified_prefix_end_gw=18,
+            fallback_reason=None,
+            to_dict=lambda: {},
+        ),
+    )
+    monkeypatch.setattr(exp, "projection_model_names", lambda m, ms, config_path=None: ["fake"])
+    monkeypatch.setattr(exp, "get_model", lambda name: FakeModel())
+    monkeypatch.setattr(exp, "build_features", lambda *args, **kwargs: pd.DataFrame([{"player_id": 1}]))
+    monkeypatch.setattr(exp, "write_solver_projection_csvs", lambda *args, **kwargs: None)
+
+    exp.run_dashboard_export(model_name="fake", target_gw=20, horizon=1, minutes_cascade=False)
+    assert fit_calls == [[18, 19], [18]]

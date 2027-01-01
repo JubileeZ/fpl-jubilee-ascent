@@ -25,6 +25,7 @@ Evaluation rules → [Eval Canon](../research/EVAL-CANON.md) · System truth →
 
 ## Dashboard & Data Pipeline
 
+- [ADR 0087](0087-site-dream-team-budget-tiers-and-launch-prices.md) — Site Dream Team Budget Tiers & Launch Prices.
 - [ADR 0086](0086-official-fpl-challenge-data-ingest.md) — FPL Challenge ingest, raw pin & 8-col backfill.
 - [ADR 0084](0084-private-chatgpt-sites-dashboard.md) — Private Site supersedes [ADR 0060](0060-one-streamlit-dashboard.md).
 - [ADR 0052](0052-projection-parity-cli-dashboard.md) — CLI/Dashboard parity ([ADR 0072](0072-dashboard-minutes-cascade-and-split-backtesting.md)).

@@ -48,9 +48,12 @@ test("topic content includes key formulas for stats modelers", () => {
   assert.match(renderHelpDialogHtml("explorer-projections"), /n_min \/ \(n_min \+ 8\)/);
   assert.match(renderHelpDialogHtml("explorer-projections"), /Total xP/);
   assert.match(renderHelpDialogHtml("explorer-chart"), /Official FPL Ownership/);
+  assert.match(renderHelpDialogHtml("explorer-chart"), /independent.*budget/i);
   assert.match(renderHelpDialogHtml("explorer-reality-check"), /10 CBIT/);
   assert.match(renderHelpDialogHtml("explorer-reality-check"), /12 CBIRT/);
   assert.match(renderHelpDialogHtml("dream-team", { model: "glm_def_l10_sup_k8" }), /£100\.0m/);
+  assert.match(renderHelpDialogHtml("dream-team", { model: "glm_def_l10_sup_k8" }), /Launch Price/i);
+  assert.match(renderHelpDialogHtml("dream-team", { model: "glm_def_l10_sup_k8" }), /£102m.*£104m.*£106m.*Uncapped/);
   assert.match(renderHelpDialogHtml("dream-team", { model: "glm_def_l10_sup_k8" }), /glm_def_l10_sup_k8/);
   assert.match(renderHelpDialogHtml("my-season-chips"), /Chip Swing/);
   assert.match(renderHelpDialogHtml("my-season-chips"), /event_transfers_cost/);

@@ -153,3 +153,105 @@ def test_highs_honours_parallel_and_threads_options() -> None:
     src = Path("solver/solver.py").read_text(encoding="utf-8")
     assert 'options.get("parallel", "on")' in src
     assert 'setOptionValue("threads"' in src
+
+
+def test_execute_dream_team_with_explicit_budget_tier(tmp_path: Path) -> None:
+    processed_dir = tmp_path / "processed"
+    ids = list(range(1, 16))
+    captured: dict = {}
+
+    def _capture_prep(my_data: dict, options: dict) -> dict:
+        captured["bank"] = my_data["transfers"]["bank"]
+        return {}
+
+    with patch("commands.dream_team.pad_solver_csv_horizon"), patch(
+        "commands.dream_team.prep_data", side_effect=_capture_prep
+    ), patch(
+        "commands.dream_team.solve_multi_period_fpl",
+        return_value=[_mock_solution(ids, 0.4)],
+    ):
+        result = execute_dream_team(
+            processed_dir,
+            model_name="glm_def_l10_sup_k8",
+            target_gw=1,
+            horizon=5,
+            budget_m=104.0,
+        )
+    assert captured["bank"] == 1040
+    assert result["budget"] == 104.0
+    assert result["budget_key"] == "104"
+    assert result["leftover"] == 0.4
+    assert result["spent"] == 103.6
+
+
+def test_execute_dream_team_uncapped_uses_nonbinding_solver_budget(tmp_path: Path) -> None:
+    processed_dir = tmp_path / "processed"
+    ids = list(range(1, 16))
+    captured: dict = {}
+
+    def _capture_prep(my_data: dict, options: dict) -> dict:
+        captured["bank"] = my_data["transfers"]["bank"]
+        return {}
+
+    with patch("commands.dream_team.pad_solver_csv_horizon"), patch(
+        "commands.dream_team.prep_data", side_effect=_capture_prep
+    ), patch(
+        "commands.dream_team.solve_multi_period_fpl",
+        return_value=[_mock_solution(ids, 188.2)],
+    ):
+        result = execute_dream_team(
+            processed_dir,
+            model_name="glm_def_l10_sup_k8",
+            target_gw=1,
+            horizon=5,
+            uncapped=True,
+        )
+    assert captured["bank"] == 3000
+    assert result["budget"] is None
+    assert result["budget_key"] == "uncapped"
+    assert result["leftover"] is None
+    assert result["spent"] == 111.8
+
+
+def test_compute_dream_team_shards_cover_all_windows_and_budgets(tmp_path: Path) -> None:
+    import json
+    from dashboard_site.compute_dream_team import main as compute_main
+
+    bundle = tmp_path / "dream-inputs.json"
+    bundle.write_text(
+        json.dumps({
+            "model": "glm_def_l10_sup_k8",
+            "dream_team_horizons": [[19, 20], [19, 19], [20, 20]],
+            "dream_team_budgets": ["100", "102", "104", "106", "uncapped"],
+            "bootstrap": {"elements": []},
+            "fixtures": [],
+            "projections_csv": "",
+        }),
+        encoding="utf-8",
+    )
+    seen: list[tuple[tuple[int, int], str]] = []
+
+    def _fake_solve(bundle_path: Path, window: tuple[int, int], budget_key: str = "100") -> dict:
+        seen.append((window, budget_key))
+        return {
+            "horizon_start": window[0],
+            "horizon": window[1] - window[0] + 1,
+            "budget_key": budget_key,
+            "player_ids": list(range(1, 16)),
+        }
+
+    with patch("dashboard_site.compute_dream_team.solve_window", side_effect=_fake_solve):
+        for part in range(4):
+            dest = tmp_path / f"part-{part}.json"
+            with patch("sys.argv", ["compute_dream_team", str(bundle), str(dest), "--part", str(part), "--workers", "1"]):
+                compute_main()
+            payload = json.loads(dest.read_text(encoding="utf-8"))
+            assert payload["part"] == part
+
+    expected = {
+        (tuple(w), b)
+        for w in [[19, 20], [19, 19], [20, 20]]
+        for b in ["100", "102", "104", "106", "uncapped"]
+    }
+    assert len(seen) == len(expected)
+    assert set(seen) == expected

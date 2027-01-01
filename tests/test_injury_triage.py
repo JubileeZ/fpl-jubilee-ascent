@@ -8,7 +8,6 @@ from features.injury_triage import (
     select_scouting_targets,
     synthesize_xmins_override,
 )
-from features.builder import resolve_operational_processed_dir
 
 
 def test_parse_fpl_return_date():
@@ -153,10 +152,56 @@ def test_build_broad_pool_shield(tmp_path: Path):
     assert 0.0 < shield[(101, 8)] < shield[(101, 9)] < shield[(101, 10)]
 
 
-def test_select_scouting_targets():
-    proc = resolve_operational_processed_dir(Path("."))
+def test_select_scouting_targets(tmp_path: Path):
+    pd.DataFrame([
+        {
+            "id": 12,
+            "web_name": "Saka",
+            "club_id": 1,
+            "position_id": 3,
+            "now_cost": 100,
+            "selected_by_percent": 35.0,
+            "status": "i",
+            "chance_of_playing_next_round": 0.0,
+            "news": "Hamstring injury",
+        },
+        {
+            "id": 201,
+            "web_name": "BudgetDefA",
+            "club_id": 2,
+            "position_id": 2,
+            "now_cost": 45,
+            "selected_by_percent": 12.0,
+            "status": "d",
+            "chance_of_playing_next_round": 75.0,
+            "news": "Knock - 75% chance of playing",
+        },
+        {
+            "id": 202,
+            "web_name": "BudgetDefB",
+            "club_id": 3,
+            "position_id": 2,
+            "now_cost": 42,
+            "selected_by_percent": 6.0,
+            "status": "i",
+            "chance_of_playing_next_round": 0.0,
+            "news": "Calf injury",
+        },
+        {
+            "id": 203,
+            "web_name": "HealthyDef",
+            "club_id": 4,
+            "position_id": 2,
+            "now_cost": 45,
+            "selected_by_percent": 20.0,
+            "status": "a",
+            "chance_of_playing_next_round": None,
+            "news": "",
+        },
+    ]).to_parquet(tmp_path / "players.parquet")
+
     squad_ids = {12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15}
-    targets = select_scouting_targets(proc, user_squad_ids=squad_ids, top_per_tier=2)
+    targets = select_scouting_targets(tmp_path, user_squad_ids=squad_ids, top_per_tier=2)
 
     squad_flagged = targets["squad_flagged"]
     assert any(p["id"] == 12 for p in squad_flagged)
@@ -253,7 +298,49 @@ def test_resolve_default_target_gw_advances_when_deadline_passed(tmp_path: Path)
 def test_audit_solution_players(tmp_path: Path):
     import json
     from features.injury_triage import audit_solution_players
-    proc = resolve_operational_processed_dir(Path("."))
+    pd.DataFrame([
+        {
+            "id": 427,
+            "web_name": "Mbeumo",
+            "club_id": 1,
+            "position_id": 3,
+            "now_cost": 75,
+            "status": "a",
+            "chance_of_playing_next_round": None,
+            "news": "",
+        },
+        {
+            "id": 398,
+            "web_name": "Foden",
+            "club_id": 2,
+            "position_id": 3,
+            "now_cost": 90,
+            "status": "a",
+            "chance_of_playing_next_round": None,
+            "news": "",
+        },
+        {
+            "id": 8,
+            "web_name": "Calafiori",
+            "club_id": 3,
+            "position_id": 2,
+            "now_cost": 58,
+            "status": "d",
+            "chance_of_playing_next_round": 75.0,
+            "news": "Knock - 75% chance of playing",
+        },
+        {
+            "id": 165,
+            "web_name": "Joao Pedro",
+            "club_id": 4,
+            "position_id": 4,
+            "now_cost": 60,
+            "status": "i",
+            "chance_of_playing_next_round": 0.0,
+            "news": "Ankle injury",
+        },
+    ]).to_parquet(tmp_path / "players.parquet")
+
     sol_json = tmp_path / "solution.json"
     sol_json.write_text(
         json.dumps({
@@ -268,13 +355,13 @@ def test_audit_solution_players(tmp_path: Path):
         }),
         encoding="utf-8",
     )
-    res = audit_solution_players(proc, sol_json)
+    res = audit_solution_players(tmp_path, sol_json)
     assert len(res["transfers_in"]) == 1
     assert res["transfers_in"][0]["web_name"] == "Mbeumo"
     assert len(res["transfers_out"]) == 1
     assert res["transfers_out"][0]["web_name"] == "Foden"
-    # Calafiori (8) and Joao Pedro (165) are flagged in operational players.parquet
-    assert len(res["held_flagged"]) >= 1
+    assert len(res["held_flagged"]) == 2
+    assert {p["id"] for p in res["held_flagged"]} == {8, 165}
     assert "free_hit_picks" in res
     assert "held_rotation_risk" in res
 
