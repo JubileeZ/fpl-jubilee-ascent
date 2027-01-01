@@ -305,8 +305,6 @@ def test_compute_scenarios_digest_sensitivity(tmp_path: Path) -> None:
     assert normalize_strategic_options({})["starter_dnp_penalty"] == 2.0
     assert normalize_strategic_options({"starter_dnp_penalty": -2.5})["starter_dnp_penalty"] == 0.0
     assert normalize_strategic_options({"strategic_starter_dnp_penalty": 2.0})["starter_dnp_penalty"] == 2.0
-    assert normalize_strategic_options({"starter_start_risk_penalty": 3.0})["starter_dnp_penalty"] == 3.0
-    assert normalize_strategic_options({"strategic_start_risk_penalty": 4.0})["starter_dnp_penalty"] == 4.0
     d8 = compute_scenarios_digest(
         processed_dir=p_dir,
         target_gw=5,

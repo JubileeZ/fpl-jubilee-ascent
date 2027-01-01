@@ -18,6 +18,7 @@ Paired S-1 1-GW Common-State MILP (38/38 OPTIMAL, gap=0.0, threads=1, 600s cap):
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime
 import importlib.util
@@ -374,13 +375,15 @@ def _compute_tiered_guards(cand: str) -> tuple[Any, dict[str, float], pd.DataFra
     return assessment, margins, pd.DataFrame(rows)
 
 
-def _make_start_risk_solve_fn(cfg: sr_runner.StartRiskConfig):
+def _make_start_risk_solve_fn(
+    cfg: sr_runner.StartRiskConfig,
+) -> Callable[[Any, int, pd.DataFrame, dict[str, Any]], tuple[Any, Any]]:
     def _solve(
         state: Any,
         horizon: int,
         forecast_df: pd.DataFrame,
         options: dict[str, Any],
-    ):
+    ) -> tuple[Any, Any]:
         dec, cert, _, _ = sr_runner.solve_start_risk_strategic(
             state,
             horizon,

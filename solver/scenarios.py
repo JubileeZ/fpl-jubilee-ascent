@@ -106,8 +106,6 @@ _STRATEGIC_KEY_ALIASES: dict[str, str] = {
     "strategic_starter_xmins_floor": "starter_xmins_floor",
     "strategic_starter_xmins_penalty": "starter_xmins_penalty",
     "strategic_starter_dnp_penalty": "starter_dnp_penalty",
-    "starter_start_risk_penalty": "starter_dnp_penalty",
-    "strategic_start_risk_penalty": "starter_dnp_penalty",
     "strategic_xmins_ramp_width": "xmins_ramp_width",
     "strategic_bench_cover_min": "bench_cover_min",
     "strategic_bench_cover_xmins": "bench_cover_xmins",

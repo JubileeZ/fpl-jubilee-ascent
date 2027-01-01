@@ -3,7 +3,7 @@
 **Updated**: 2027-01-01T07:52:00+07:00  
 **Data stamp**: 2025-26 GW1–38 (`S-1` Development, seed `2024-25`, empirical mirror bootstraps `gw01..38.json.xz`)  
 **Season**: `2025-26` (`S-1` Dev); `2024-25` (`S-2`) unspent; `2026-27` (`S`) sealed  
-**Status**: Closed (`inconclusive`; FAIL PATH stopped after certified `S-1` paired MILP)  
+**Status**: Closed (`inconclusive`; Phases 1–4 complete across Layer 2, `l1_healthy_frac`, and full-row `l1_unavail_lags_fullrow`; `0` `S-2` looks; `replay_solver_identity` rotation not warranted)  
 **Purpose**: Evaluate whether excluding `Unavailable GW` rows from historical `Participation State` denominators (`m1_*`), gating post-return recovery on `starts_since_return >= 1` (`m2_*`), relaxing the brittle `K=3` consecutive `Trailing Start Window` (`m3_*`), or feeding causal `Unavailable GW` covariates into mass-preserving Layer 1 `learned_start` (`l1_*`) improve returning-starter xMins and `ADR 0074` decision value.  
 **Scope**: Included: `EVAL-CANON.md` Gates 1–5 audit, 10 Phase 1 Layer 2 / pure-history TSW prototype arms, 4 Phase 2 (Step A) Layer 1 mass-preserving availability-covariate arms vs serving Champion (`glm_def_l10_sup_k8` + `SP_Soft_Shield_M1`), `Returning-Starter Cohort` diagnostic, and certified `S-1` `1-GW` Common-State Paired MILP + `15/15` tiered projection guards on Stage-1 winner `l1_healthy_frac` ([ADR 0085](../../adr/0085-layer1-causal-availability-learned-start.md)). Excluded: `S-1 K=3` and `S-2` (`2024-25`) filter looks (stopped on `S-1` paired FAIL), `2026-27` reads, and `models/`/`features/` edits.  
 **Related**: [ADR 0085](../../adr/0085-layer1-causal-availability-learned-start.md) · [ADR 0073](../../adr/0073-internal-minutes-baseline-v2-and-causal-availability-history.md) · [ADR 0074](../../adr/0074-evaluation-reform-solver-risk-ramp-and-tiered-guards.md) · [ADR 0076](../../adr/0076-s2-two-path-non-inferiority-and-forecast-fidelity-gate.md) · [Scoring & Minutes Glossary](../../glossary/scoring-and-minutes.md) · [Broad Pool Shield Continuity](../internal-minutes-baseline/continuity.md) · [Candidate Ledger](../candidate-ledger/candidate_ledger.csv)  
@@ -25,8 +25,9 @@ Full redo docs/research/availability-masked-minutes-s1/availability-masked-minut
 1. Confirm clean scratch paths (.tmp/agent/avail-masked-minutes-s1/ and .tmp/agent/l1-avail-minutes-s1/ absent).
 2. Phase 1: uv run python docs/research/availability-masked-minutes-s1/stage1_runner.py
 3. Phase 2 (Step A): uv run python docs/research/availability-masked-minutes-s1/l1_avail_runner.py
-4. Verify gates_1_5_summary.json (Gates 1-5 PASS; Gate 4 abs_diffs == 0.0), s1_stage1_summary.csv, l1_avail_stage1_summary.csv (stage1_pass, t0_active_mae, t05_active_mae, t0_brier, t0_false_start_pct, t05_false_start_pct, points_mse_delta), l1_avail_returning_cohort.csv, and l1_avail_coeffs.json.
-5. Delete .tmp/agent/avail-masked-minutes-s1/ and .tmp/agent/l1-avail-minutes-s1/ before finishing.
+4. Phase 4 (#485): uv run python docs/research/availability-masked-minutes-s1/l1_unavail_fullrow_runner.py --phase all --eval-weight 2.0
+5. Verify gates_1_5_summary.json (Gates 1-5 PASS; Gate 4 abs_diffs == 0.0), s1_stage1_summary.csv, l1_avail_stage1_summary.csv, l1_fullrow_stage1_summary.csv (stage1_pass, t0_active_mae, t05_active_mae, t0_brier, t0_false_start_pct, t05_false_start_pct, points_mse_delta), l1_fullrow_returning_cohort.csv, l1_fullrow_coeffs.json, l1_fullrow_projection_guards.csv, and l1_fullrow_paired_comparison.csv (paired_delta_blend50).
+6. Delete .tmp/agent/avail-masked-minutes-s1/, .tmp/agent/l1-avail-minutes-s1/, and .tmp/agent/l1-fullrow-minutes-s1/ before finishing.
 ```
 
 ## Method
@@ -154,7 +155,7 @@ All 3 regimes solved `38/38 OPTIMAL` (`gap=0.0`, `threads=1`, `600s` cap) on ide
 
 ## Decision
 
-**Verdict**: **FAIL PATH — STOP.** `l1_healthy_frac` cleared `ADR 0074` Stage 1 and `15/15` tiered projection guards (`points_mse -0.001916`), **yet failed certified `S-1` `1-GW` Common-State Paired MILP (`-12.225` `blend50`, `-19.0` `realized`, `-5.450` `process`, `p_sup = 0.7883`)**. Stopped immediately: zero `S-1 K=3`, zero `S-2` (`2024-25`) looks spent, `2026-27` strictly sealed, and `models/`, `features/`, `config/model_selection.json`, and `SP_Soft_Shield_M1` unchanged. All arms recorded as **`inconclusive`** (no calibrated harm-floor breach `t < -1.50` or guard `FAIL`).
+**Verdict**: **FAIL PATH — STOP.** Both `l1_healthy_frac` (Phase 3: Stage 1 + `15/15` guards `PASS`, `S-1` paired MILP `-12.225` `blend50`, `-19.0` `realized`, `p_sup = 0.7883`) and `l1_unavail_lags_fullrow` (Phase 4, `#485`: intercept restored, `15/15` guards `PASS`, Stage 1 `FAIL`, `S-1` paired MILP `-1.315` frozen / `+1.960` `live_f3_dnp0` / `-6.445` `live_f3_dnp_2p0`) failed to clear `S-1` qualification. Stopped immediately: zero `S-1 K=3`, zero `S-2` (`2024-25`) looks spent, `2026-27` strictly sealed, `models/`, `features/`, `config/model_selection.json`, and `SP_Soft_Shield_M1` unchanged, and `ADR 0074 §1` `replay_solver_identity` rotation not warranted. All arms recorded as **`inconclusive`** (no calibrated harm-floor breach `t < -1.50` or guard `FAIL`).
 
 **Operational implication**: Across both Layer 2 (`m1_*`, `m2_*`, Track B Buckets A/B/D-lite) and Layer 1 (`l1_healthy_frac`), using FPL availability flags to lift returning starters improves population calibration (`Brier`, `points_mse`, `minutes_mae`) but repeatedly degrades Strategic MILP transfer decisions because it compresses the separation between proven consecutive starters and higher-variance returning players. Keep returning-starter / unflagged tactical overrides in **Layer 3a** (`Targeted Availability Override` / `xmins_override.csv` with `Availability Evidence Receipt`).
 
