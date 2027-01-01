@@ -33,6 +33,16 @@ import {
   resolveProjectedDreamTeam,
   summarizeDreamBudget,
 } from "./dream-team.js";
+import {
+  formatLiveActualProgress,
+  formatMultiSelectSummary,
+  formatScheduledFixture,
+  matchesMultiSelect,
+  selectChronologicalHistory,
+  selectComparisonGameweeks,
+  selectLiveGameweeks,
+  toggleMultiSelectValue,
+} from "./explorer-helpers.js";
 import { snapshotAge } from "./snapshot.js";
 import { table } from "./table.js";
 import { searchPlayers } from "./player-search.js";
@@ -1482,6 +1492,10 @@ async function explorer(root) {
   }
   if (uiState.horizonIndex >= horizons.length) uiState.horizonIndex = 0;
   const clubs = [...new Set(players.map((p) => p.team).filter(Boolean))].sort();
+  const positionKeys = Object.keys(position);
+  let selectedPositions = new Set();
+  let selectedClubs = new Set();
+  let activeFilterTray = null;
   const clubNames = new Map(players.map((player) => [player.team_id, player.team]));
   const lookup = new Map(players.map((p) => [p.id, p]));
   currentHelpContext = { model: meta.default_model };
@@ -1545,18 +1559,16 @@ async function explorer(root) {
             </div>
           </div>
           <div class="filter-fields-row">
-            <label class="rail-token" id="tok-pos">
+            <button type="button" class="rail-token rail-token-btn" id="tok-pos" data-filter-tray="position" aria-expanded="false" aria-controls="filter-tray-pos">
               <span class="tk-key">Position:</span>
               <span class="tk-val" id="val-pos">All</span>
               <span class="tk-caret" aria-hidden="true">▾</span>
-              <select id="position" aria-label="Position"><option value="">All positions</option>${Object.entries(position).map(([key, label]) => option(key, label)).join("")}</select>
-            </label>
-            <label class="rail-token" id="tok-club">
+            </button>
+            <button type="button" class="rail-token rail-token-btn" id="tok-club" data-filter-tray="club" aria-expanded="false" aria-controls="filter-tray-club">
               <span class="tk-key">Club:</span>
               <span class="tk-val" id="val-club">All</span>
               <span class="tk-caret" aria-hidden="true">▾</span>
-              <select id="club" aria-label="Club"><option value="">All clubs</option>${clubs.map((c) => option(c, c)).join("")}</select>
-            </label>
+            </button>
             <label class="rail-token rail-token-num" id="tok-price">
               <span class="tk-key">Max £m:</span>
               <input id="max-price" aria-label="Max price in £m" type="number" min="3.5" max="20" step="0.5" placeholder="Any">
@@ -1572,6 +1584,30 @@ async function explorer(root) {
             </label>
             <span class="rail-match-count" id="rail-match-count"></span>
             <button type="button" id="reset-filters" title="Reset filters">Reset</button>
+          </div>
+          <div id="filter-tray-pos" class="drawer-multi-row" role="group" aria-label="Filter by position" hidden>
+            <div class="multi-tray-head">
+              <span class="multi-tray-label">Position</span>
+              <div class="multi-tray-actions">
+                <button type="button" data-tray-all="position">Select all</button>
+                <button type="button" data-tray-clear="position">Clear</button>
+              </div>
+            </div>
+            <div class="multi-tray-chips">
+              ${positionKeys.map((key) => `<button type="button" data-pos-opt="${escape(key)}" aria-pressed="false">${escape(position[key])}</button>`).join("")}
+            </div>
+          </div>
+          <div id="filter-tray-club" class="drawer-multi-row" role="group" aria-label="Filter by club" hidden>
+            <div class="multi-tray-head">
+              <span class="multi-tray-label">Club</span>
+              <div class="multi-tray-actions">
+                <button type="button" data-tray-all="club">Select all</button>
+                <button type="button" data-tray-clear="club">Clear</button>
+              </div>
+            </div>
+            <div class="multi-tray-chips">
+              ${clubs.map((c) => `<button type="button" data-club-opt="${escape(c)}" aria-pressed="false">${escape(c)}</button>`).join("")}
+            </div>
           </div>
           <div id="scatter-custom-panel" class="comp-chips custom-comp-panel drawer-custom-row" role="group" aria-label="Custom scoring components" hidden>
             ${SCATTER_COMPONENTS.map(({ key, label }) => `<button type="button" data-scomp="${key}" aria-pressed="true">${escape(label)}</button>`).join("")}
@@ -1785,6 +1821,11 @@ async function explorer(root) {
       return;
     }
     if (event.key !== "Escape") return;
+    if (activeFilterTray) {
+      activeFilterTray = null;
+      syncFilterTrays();
+      return;
+    }
     if (sheetOpen) {
       setSheetOpen(false);
       return;
@@ -1845,9 +1886,36 @@ async function explorer(root) {
 
   function setSheetOpen(open) {
     sheetOpen = Boolean(open && isMobileWidth());
+    if (!sheetOpen) {
+      activeFilterTray = null;
+      syncFilterTrays();
+    }
     filterPanel.classList.toggle("sheet-open", sheetOpen);
     sheetBackdrop.hidden = !sheetOpen;
     document.body.classList.toggle("has-filter-sheet", sheetOpen);
+  }
+
+  function syncFilterTrays() {
+    const posTray = el("#filter-tray-pos", rail);
+    const clubTray = el("#filter-tray-club", rail);
+    const posBtn = el("#tok-pos", rail);
+    const clubBtn = el("#tok-club", rail);
+    const posOpen = activeFilterTray === "position";
+    const clubOpen = activeFilterTray === "club";
+    if (posTray) posTray.hidden = !posOpen;
+    if (clubTray) clubTray.hidden = !clubOpen;
+    if (posBtn) {
+      posBtn.classList.toggle("is-open", posOpen);
+      posBtn.setAttribute("aria-expanded", String(posOpen));
+      const caret = el(".tk-caret", posBtn);
+      if (caret) caret.textContent = posOpen ? "▴" : "▾";
+    }
+    if (clubBtn) {
+      clubBtn.classList.toggle("is-open", clubOpen);
+      clubBtn.setAttribute("aria-expanded", String(clubOpen));
+      const caret = el(".tk-caret", clubBtn);
+      if (caret) caret.textContent = clubOpen ? "▴" : "▾";
+    }
   }
 
   function compactMetricText() {
@@ -1892,6 +1960,10 @@ async function explorer(root) {
       if (pointerInsideRail || pickerOpen) return;
       if (rail.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
       railHoverOpen = false;
+      if (!railClickOpen) {
+        activeFilterTray = null;
+        syncFilterTrays();
+      }
       syncRailCompact();
     }, delay);
   }
@@ -1966,9 +2038,11 @@ async function explorer(root) {
       document.body.classList.remove("has-filter-sheet");
       return;
     }
-    if ((railClickOpen || railHoverOpen) && !rail.contains(event.target)) {
+    if ((railClickOpen || railHoverOpen || activeFilterTray) && !rail.contains(event.target)) {
       railClickOpen = false;
       railHoverOpen = false;
+      activeFilterTray = null;
+      syncFilterTrays();
       syncRailCompact();
     }
   };
@@ -2094,8 +2168,6 @@ async function explorer(root) {
   workspaceBody.addEventListener("pointerleave", () => highlightPoint(null));
 
   function filteredRows(selected) {
-    const pos = el("#position", root).value;
-    const club = el("#club", root).value;
     const maxPriceRaw = el("#max-price", root).value;
     const maxPrice = maxPriceRaw === "" ? Infinity : Number(maxPriceRaw);
     const minMins = Number(el("#min-mins", root).value) || 0;
@@ -2114,8 +2186,8 @@ async function explorer(root) {
           scatterTotal: sv.total, scatterPerGameweek: sv.perGameweek, scatterRate: sv.rate,
         };
       })
-      .filter((p) => (!pos || p.pos === pos)
-        && (!club || p.team === club)
+      .filter((p) => matchesMultiSelect(p.pos, selectedPositions, positionKeys)
+        && matchesMultiSelect(p.team, selectedClubs, clubs)
         && (maxPrice === Infinity || (Number.isFinite(p.price) && p.price <= maxPrice))
         && ((p.minutes ?? 0) >= minMins || uiState.selectedIds.includes(p.id))
         && (!hideUnavail || !p.status || p.status === "a" || p.status === "d"));
@@ -2321,7 +2393,7 @@ async function explorer(root) {
       });
       const gwRows = selected.map((gw) => {
         const cell = p.weeks[gw];
-        return { gw, fixture: String(cell?.fixture_label || "—").split(" [")[0], difficulty: cell?.difficulty, xp: cell?.total_xp, xmins: cell?.xmins };
+        return { gw, fixture: formatScheduledFixture(cell).text, difficulty: cell?.difficulty, xp: cell?.total_xp, xmins: cell?.xmins };
       });
       const banner = p.status && p.status !== "a"
         ? `<div class="${p.status === "d" ? "warn-banner" : "danger-banner"}"><b>${escape(statusLabel[p.status] || p.status)}</b>${p.chance != null ? ` (${p.chance}% chance)` : ""}${p.news ? ` · ${escape(p.news)}` : ""}</div>`
@@ -2348,18 +2420,47 @@ async function explorer(root) {
           number(p.defcon_per_app, 2), integer(p.defcon_hits), integer(p.apps), percent(p.defcon_hit_rate),
         ]])}</div>` : "";
       const fullAvailable = Array.isArray(p.fixture_history);
-      const history = fixtureHistory(p).slice(0, historyRange === "full" && fullAvailable ? undefined : 6);
+      const liveGws = selectLiveGameweeks(meta.live_gameweeks, meta.finished_gameweeks, selected);
+      const liveGwSet = new Set(liveGws);
+      const history = selectChronologicalHistory(
+        fixtureHistory(p),
+        historyRange === "full" && fullAvailable ? null : 6,
+        { pinnedWeeks: liveGws },
+      );
       const componentKeys = Object.keys(components);
-      const historyRows = history.map((row) => {
+      const formatHistoryFixture = (row) => {
         const opponent = clubNames.get(row.opponent_club_id);
-        const fixture = opponent ? `${opponent}${typeof row.was_home === "boolean" ? ` (${row.was_home ? "H" : "A"})` : ""}` : "—";
-        return [row.gameweek_id, "Actual", escape(fixture), "—", integer(row.total_points), integer(row.minutes),
+        return opponent ? `${opponent}${typeof row.was_home === "boolean" ? ` (${row.was_home ? "H" : "A"})` : ""}` : "—";
+      };
+      const buildHistoryTableRow = (row, isLive) => {
+        const cells = [row.gameweek_id, isLive ? "Actual (Live)" : "Actual", escape(formatHistoryFixture(row)), "—", integer(row.total_points), integer(row.minutes),
           ...componentKeys.map((key) => integer(row[key])), integer(row.other_points)];
-      });
-      const projectedRows = gwRows.map((r) => {
+        return isLive ? { cls: "gw-live-row", cells } : cells;
+      };
+      const priorHistoryRows = history
+        .filter((row) => !liveGwSet.has(row.gameweek_id))
+        .map((row) => buildHistoryTableRow(row, false));
+      const liveSectionRows = [];
+      for (const gw of liveGws) {
+        for (const row of history) {
+          if (row.gameweek_id === gw) liveSectionRows.push(buildHistoryTableRow(row, true));
+        }
+        const cell = p.live_weeks?.[gw];
+        if (!cell) continue;
+        const fixture = formatScheduledFixture(cell).text;
+        const tier = fdrTier(cell.difficulty);
+        liveSectionRows.push({
+          cls: "gw-live-row",
+          cells: [gw, "Live (Projected)", escape(fixture), `<span class="fdr-pill ${tier.cls}">${tier.label}</span>`,
+            number(cell.total_xp, 2), number(cell.xmins, 1), ...componentKeys.map((key) => number(cell[key], 2)), "—"],
+        });
+      }
+      const hasPriorRows = priorHistoryRows.length + liveSectionRows.length > 0;
+      const projectedRows = gwRows.map((r, index) => {
         const tier = fdrTier(r.difficulty);
-        return [r.gw, "Projected", escape(r.fixture), `<span class="fdr-pill ${tier.cls}">${tier.label}</span>`,
+        const cells = [r.gw, "Projected", escape(r.fixture), `<span class="fdr-pill ${tier.cls}">${tier.label}</span>`,
           number(r.xp, 2), number(r.xmins, 1), ...componentKeys.map((key) => number(p.weeks[r.gw]?.[key], 2)), "—"];
+        return hasPriorRows && index === 0 ? { cls: "gw-projected-start", cells } : cells;
       });
 
       workspaceBody.innerHTML = `<div class="detail-head">
@@ -2382,10 +2483,10 @@ async function explorer(root) {
           ${historyControls(false, fullAvailable)}
           <p class="muted">Scoring components are shown in FPL points.</p>
           ${history.length ? "" : empty("No completed fixture history in this snapshot.")}
-          ${table(["GW", "Type", "Fixture", "Modified FDR", "Points", "Minutes", ...Object.values(components), "Other points"], [...historyRows, ...projectedRows])}
+          ${table(["GW", "Type", "Fixture", "Modified FDR", "Points", "Minutes", ...Object.values(components), "Other points"], [...priorHistoryRows, ...liveSectionRows, ...projectedRows])}
           ${history.length ? `<details><summary>Actual attacking stats by fixture</summary>
-            ${table(["GW", "Fixture", "Pts / 90", "Goals", "Assists", "xG", "xA"], history.map((row, index) => [
-              row.gameweek_id, historyRows[index][2], number(row.minutes > 0 && Number.isFinite(row.total_points) ? row.total_points * 90 / row.minutes : null, 2),
+            ${table(["GW", "Fixture", "Pts / 90", "Goals", "Assists", "xG", "xA"], history.map((row) => [
+              row.gameweek_id, escape(formatHistoryFixture(row)), number(row.minutes > 0 && Number.isFinite(row.total_points) ? row.total_points * 90 / row.minutes : null, 2),
               integer(row.goals_scored), integer(row.assists), number(row.expected_goals, 2), number(row.expected_assists, 2),
             ]))}</details>` : ""}
           ${gwProjectionBarsSvg(gwRows)}
@@ -2498,25 +2599,50 @@ async function explorer(root) {
     }).join("");
     const fullAvailable = picked.every((p) => Array.isArray(p.fixture_history));
     const histories = picked.map(fixtureHistory);
-    const actualWeeks = [...new Set(meta.finished_gameweeks ?? histories.flat().map((row) => row.gameweek_id))]
-      .filter((gw) => Number.isInteger(gw) && !selected.includes(gw)).sort((a, b) => b - a)
-      .slice(0, historyRange === "full" && fullAvailable ? undefined : 6);
+    const historyWeeks = histories.flat().map((row) => row.gameweek_id);
+    const liveGws = selectLiveGameweeks(meta.live_gameweeks, meta.finished_gameweeks, selected);
+    const actualWeeks = selectComparisonGameweeks(
+      meta.finished_gameweeks,
+      historyWeeks,
+      selected,
+      { fullAvailable, limit: historyRange === "full" && fullAvailable ? null : 6, excludeWeeks: liveGws },
+    );
     const projectionKey = { total_points: "total_xp", minutes: "xmins" }[historyMetric] ?? historyMetric;
-    const gwCompareRows = [...actualWeeks, ...selected].map((gw, index) => {
-      const actual = index < actualWeeks.length;
-      const vals = actual
-        ? histories.map((rows) => sumFixtureMetric(rows.filter((row) => row.gameweek_id === gw), historyMetric))
-        : enriched.map((p) => p.weeks?.[gw]?.[projectionKey]);
+    const renderCompareRow = (gw, typeLabel, vals, { isActual = false, cls = "", source = "weeks", isLiveActual = false } = {}) => {
       const valid = vals.filter(Number.isFinite);
       const best = valid.length ? Math.max(...valid) : null;
-      return `<tr><td>GW${gw}</td><td>${actual ? "Actual" : "Projected"}</td>${enriched.map((p, idx) => {
-        const c = p.weeks?.[gw];
+      return `<tr${cls ? ` class="${cls}"` : ""}><td>GW${gw}</td><td>${typeLabel}</td>${enriched.map((p, idx) => {
+        const c = source === "live_weeks" ? p.live_weeks?.[gw] : p.weeks?.[gw];
         const val = vals[idx];
         const tier = fdrTier(c?.difficulty);
-        const opp = shortFixture(c);
-        return `<td class="${best !== null && val === best ? "best-val" : ""}">${actual ? integer(val) : number(val, 2)}${actual ? "" : ` <span class="fdr-pill ${tier.cls}">${escape(opp)}</span>`}</td>`;
+        const opp = formatScheduledFixture(c).text;
+        const finishedCount = isLiveActual ? histories[idx].filter((row) => row.gameweek_id === gw).length : 0;
+        const progress = isLiveActual ? formatLiveActualProgress(finishedCount, p.live_weeks?.[gw]?.fixture_count) : "";
+        const progressHtml = progress ? ` <small class="muted">${progress}</small>` : "";
+        return `<td class="${best !== null && val === best ? "best-val" : ""}">${isActual ? `${integer(val)}${progressHtml}` : `${number(val, 2)} <span class="fdr-pill ${tier.cls}">${escape(opp)}</span>`}</td>`;
       }).join("")}</tr>`;
-    }).join("");
+    };
+    const actualCompareRows = actualWeeks.map((gw) =>
+      renderCompareRow(gw, "Actual", histories.map((rows) => sumFixtureMetric(rows.filter((row) => row.gameweek_id === gw), historyMetric)), { isActual: true })
+    );
+    const liveCompareRows = [];
+    for (const gw of liveGws) {
+      const actualVals = histories.map((rows) => sumFixtureMetric(rows.filter((row) => row.gameweek_id === gw), historyMetric));
+      if (actualVals.some(Number.isFinite)) {
+        liveCompareRows.push(renderCompareRow(gw, "Actual (Live)", actualVals, { isActual: true, cls: "gw-live-row", isLiveActual: true }));
+      }
+      const projVals = enriched.map((p) => p.live_weeks?.[gw]?.[projectionKey]);
+      if (projVals.some(Number.isFinite)) {
+        liveCompareRows.push(renderCompareRow(gw, "Live (Projected)", projVals, { isActual: false, cls: "gw-live-row", source: "live_weeks" }));
+      }
+    }
+    const hasPriorCompare = actualCompareRows.length + liveCompareRows.length > 0;
+    const projectedCompareRows = selected.map((gw, index) =>
+      renderCompareRow(gw, "Projected", enriched.map((p) => p.weeks?.[gw]?.[projectionKey]), {
+        isActual: false, cls: hasPriorCompare && index === 0 ? "gw-projected-start" : "",
+      })
+    );
+    const gwCompareRows = [...actualCompareRows, ...liveCompareRows, ...projectedCompareRows].join("");
     workspaceBody.innerHTML = `<div class="detail-head">
         <div><h2 class="mb-2">Comparing ${enriched.length} Players</h2><p class="muted sub-note">Green highlights best value per row · GW ${selected[0]}–${selected.at(-1)}</p></div>
         <button type="button" data-clear-picks>Clear comparison</button>
@@ -2612,18 +2738,24 @@ async function explorer(root) {
   const chips = el("#filter-chips", rail);
   const mobileChips = el("#mobile-filter-chips", rail);
   const resetBtn = el("#reset-filters", rail);
+  const posSummaryInfo = () => formatMultiSelectSummary(selectedPositions, positionKeys, {
+    labelMap: position, allPillText: "All pos", pluralUnit: "pos", prefix: "Pos",
+  });
+  const clubSummaryInfo = () => formatMultiSelectSummary(selectedClubs, clubs, {
+    allPillText: "All clubs", pluralUnit: "clubs", prefix: "Club",
+  });
   function buildFilterPillsHtml() {
-    const posEl = el("#position", rail);
-    const clubEl = el("#club", rail);
+    const posSummary = posSummaryInfo();
+    const clubSummary = clubSummaryInfo();
     const priceEl = el("#max-price", rail);
     const minsEl = el("#min-mins", rail);
     const unavailEl = el("#hide-unavail", rail);
-    const pill = (id, text, defaultText, isActive, extraCls = "", dot = false) => isActive
-      ? `<span class="filter-pill is-active${extraCls}">${dot ? `<span class="filter-pill-dot" aria-hidden="true"></span>` : ""}<button type="button" class="filter-pill-body" data-focus-filter="${id}">${escape(text)}</button><button type="button" class="filter-pill-x" data-reset="${id}" aria-label="Clear ${escape(text)}">×</button></span>`
+    const pill = (id, text, defaultText, isActive, extraCls = "", dot = false, title = "") => isActive
+      ? `<span class="filter-pill is-active${extraCls}"${title ? ` title="${escape(title)}"` : ""}>${dot ? `<span class="filter-pill-dot" aria-hidden="true"></span>` : ""}<button type="button" class="filter-pill-body" data-focus-filter="${id}">${escape(text)}</button><button type="button" class="filter-pill-x" data-reset="${id}" aria-label="Clear ${escape(text)}">×</button></span>`
       : `<button type="button" class="filter-pill is-default" data-focus-filter="${id}">${escape(defaultText)}</button>`;
     const parts = [
-      pill("position", `Pos: ${posEl.selectedOptions?.[0]?.text || posEl.value}`, "All pos", Boolean(posEl.value)),
-      pill("club", `Club: ${clubEl.value}`, "All clubs", Boolean(clubEl.value)),
+      pill("position", posSummary.pillText, "All pos", posSummary.active, "", false, posSummary.title),
+      pill("club", clubSummary.pillText, "All clubs", clubSummary.active, "", false, clubSummary.title),
       pill("max-price", `≤£${priceEl.value}m`, "Any £m", Boolean(priceEl.value)),
       pill("min-mins", `≥${minsEl.value}m`, "Any xMins", Boolean(minsEl.value)),
     ];
@@ -2633,41 +2765,58 @@ async function explorer(root) {
     return parts.join("");
   }
   function renderFilters() {
-    const active = filters.filter(field => field.type === "checkbox" ? field.checked : field.value);
-    const resetLabel = active.length ? `Reset (${active.length})` : "Reset";
+    const posSummary = posSummaryInfo();
+    const clubSummary = clubSummaryInfo();
+    const priceVal = el("#max-price", rail).value;
+    const minsVal = el("#min-mins", rail).value;
+    const unavailVal = el("#hide-unavail", rail).checked;
+    const activeCount = Number(posSummary.active) + Number(clubSummary.active)
+      + Number(Boolean(priceVal)) + Number(Boolean(minsVal)) + Number(unavailVal);
+    const resetLabel = activeCount ? `Reset (${activeCount})` : "Reset";
     resetBtn.textContent = resetLabel;
     sheetResetBtn.textContent = resetLabel;
-    mobileFilterOpenBtn.textContent = active.length ? `Filters (${active.length})` : "Filters";
-    const posEl = el("#position", rail);
-    const clubEl = el("#club", rail);
-    const priceEl = el("#max-price", rail);
-    const minsEl = el("#min-mins", rail);
-    const unavailEl = el("#hide-unavail", rail);
-    const posVal = posEl.value;
-    const clubVal = clubEl.value;
-    const priceVal = priceEl.value;
-    const minsVal = minsEl.value;
-    const unavailVal = unavailEl.checked;
-    el("#val-pos", rail).textContent = posVal ? (position[posVal] || posVal) : "All";
-    el("#val-club", rail).textContent = clubVal || "All";
-    el("#tok-pos", rail).classList.toggle("is-active", Boolean(posVal));
-    el("#tok-club", rail).classList.toggle("is-active", Boolean(clubVal));
+    mobileFilterOpenBtn.textContent = activeCount ? `Filters (${activeCount})` : "Filters";
+    const tokPos = el("#tok-pos", rail);
+    const tokClub = el("#tok-club", rail);
+    el("#val-pos", rail).textContent = posSummary.tokenText;
+    el("#val-club", rail).textContent = clubSummary.tokenText;
+    tokPos.classList.toggle("is-active", posSummary.active);
+    tokClub.classList.toggle("is-active", clubSummary.active);
+    tokPos.title = posSummary.title;
+    tokClub.title = clubSummary.title;
     el("#tok-price", rail).classList.toggle("is-active", Boolean(priceVal));
     el("#tok-mins", rail).classList.toggle("is-active", Boolean(minsVal));
     el("#tok-unavail", rail).classList.toggle("is-active", unavailVal);
-    resetBtn.disabled = active.length === 0;
+    rail.querySelectorAll("[data-pos-opt]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(selectedPositions.has(btn.dataset.posOpt)));
+    });
+    rail.querySelectorAll("[data-club-opt]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(selectedClubs.has(btn.dataset.clubOpt)));
+    });
+    const posAllBtn = el('[data-tray-all="position"]', rail);
+    const posClearBtn = el('[data-tray-clear="position"]', rail);
+    const clubAllBtn = el('[data-tray-all="club"]', rail);
+    const clubClearBtn = el('[data-tray-clear="club"]', rail);
+    if (posAllBtn) posAllBtn.disabled = selectedPositions.size === positionKeys.length;
+    if (posClearBtn) posClearBtn.disabled = selectedPositions.size === 0;
+    if (clubAllBtn) clubAllBtn.disabled = selectedClubs.size === clubs.length;
+    if (clubClearBtn) clubClearBtn.disabled = selectedClubs.size === 0;
+    syncFilterTrays();
+    resetBtn.disabled = activeCount === 0;
     const pillsHtml = buildFilterPillsHtml();
     chips.innerHTML = pillsHtml;
     mobileChips.innerHTML = pillsHtml;
     const summaryParts = [];
-    if (posVal) summaryParts.push(position[posVal] || posVal);
-    if (clubVal) summaryParts.push(clubVal);
+    if (posSummary.active) summaryParts.push(posSummary.tokenText);
+    if (clubSummary.active) summaryParts.push(clubSummary.tokenText);
     if (priceVal) summaryParts.push(`≤£${priceVal}m`);
     if (minsVal) summaryParts.push(`≥${minsVal}m`);
     if (unavailVal) summaryParts.push("Available");
     msbFilters.textContent = summaryParts.length ? summaryParts.join(" · ") : "All pos · All clubs";
   }
   function resetFilters(id) {
+    if (!id || id === "position") selectedPositions = new Set();
+    if (!id || id === "club") selectedClubs = new Set();
     for (const field of filters) {
       if (id && field.id !== id) continue;
       if (field.type === "checkbox") field.checked = false;
@@ -2697,11 +2846,46 @@ async function explorer(root) {
       railClickOpen = true;
       syncRailCompact();
     }
+    if (focusId === "position" || focusId === "club") {
+      activeFilterTray = focusId;
+      syncFilterTrays();
+      void filterPanel.offsetHeight;
+      el(focusId === "position" ? "#tok-pos" : "#tok-club", rail)?.focus();
+      return;
+    }
     void filterPanel.offsetHeight;
     el(`#${focusId}`, rail)?.focus();
   }
   chips.addEventListener("click", handleFilterPillClick);
   mobileChips.addEventListener("click", handleFilterPillClick);
+  rail.querySelectorAll("[data-filter-tray]").forEach((btn) => btn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const tray = btn.dataset.filterTray;
+    activeFilterTray = activeFilterTray === tray ? null : tray;
+    syncFilterTrays();
+  }));
+  rail.querySelectorAll("[data-pos-opt]").forEach((btn) => btn.addEventListener("click", () => {
+    selectedPositions = toggleMultiSelectValue(selectedPositions, btn.dataset.posOpt);
+    page = matrixPage = 0;
+    draw();
+  }));
+  rail.querySelectorAll("[data-club-opt]").forEach((btn) => btn.addEventListener("click", () => {
+    selectedClubs = toggleMultiSelectValue(selectedClubs, btn.dataset.clubOpt);
+    page = matrixPage = 0;
+    draw();
+  }));
+  rail.querySelectorAll("[data-tray-all]").forEach((btn) => btn.addEventListener("click", () => {
+    if (btn.dataset.trayAll === "position") selectedPositions = new Set(positionKeys);
+    else selectedClubs = new Set(clubs);
+    page = matrixPage = 0;
+    draw();
+  }));
+  rail.querySelectorAll("[data-tray-clear]").forEach((btn) => btn.addEventListener("click", () => {
+    if (btn.dataset.trayClear === "position") selectedPositions = new Set();
+    else selectedClubs = new Set();
+    page = matrixPage = 0;
+    draw();
+  }));
   for (const field of filters) {
     field.addEventListener(field.type === "number" ? "input" : "change", () => {
       page = 0;

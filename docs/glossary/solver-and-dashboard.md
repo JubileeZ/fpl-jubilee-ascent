@@ -6,6 +6,10 @@
 Inclusive Gameweek window used by Player Explorer. Default is the first contiguous block within the next ten open-deadline unfinished Gameweeks (starting at **Transfer Plan Start**). Each of those Gameweeks is also selectable individually. [Site horizons](../product/chatgpt-sites-dashboard.md#git-refresh-and-dream-team-setup)
 _Avoid_: Optimization length, default 5 or 6, including a live deadline-passed GW after deadline, Season Window ranking, Realized Points / All Projection in product Explorer, in-play remaining-fixtures grain
 
+**Live Gameweek**:
+Deadline-passed unfinished Gameweek shown separately inside **Details & Compare**: `Actual (Live)` rows only for officially finished fixtures (partial Double Gameweeks show progress such as `(1/2)` in multi-player comparison), plus causal pre-GW `Live (Projected)` row (including `BGW` at `0.00` xP). Strictly excluded from **Planning Horizon**, **Dream Team**, and **Transfer Plan Start**.
+_Avoid_: mixing live GW into Planning Horizon, showing unfinished/mid-match/provisional fixtures as Actual, hybrid Actual + remaining-xP sums, dropping Live BGW rows
+
 **Horizon Start**:
 First Gameweek of the Planning Horizon. Matches **Transfer Plan Start** (first open-deadline unfinished Gameweek in the Site snapshot). Single-Gameweek views start at the selected Gameweek.
 _Avoid_: target_gw as the UI name, picking a finished or deadline-passed GW, locking Start to only the first open GW, Horizon Begins as a second clock

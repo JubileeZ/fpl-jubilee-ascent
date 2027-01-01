@@ -259,6 +259,14 @@ Variance    = Actual - Expected   (positive = overperforming xG / xA)`,
             "Observed DefCon hits and Hit Rate are strictly historical and displayed separately from projected DefCon xP (+2 pts per threshold hit).",
           ],
         },
+        {
+          heading: "4. Live Gameweeks & Blank / Double Fixtures",
+          bullets: [
+            "During an in-play Gameweek (deadline passed, overall GW unfinished), Actual (Live) rows appear only once a fixture is officially finished (final bonus confirmed). Unplayed, in-progress, and provisional fixtures show only the causal pre-GW Live (Projected) row.",
+            "Live (Projected) stays visible as a full-GW pre-deadline forecast alongside any finished Actual (Live) rows until the whole Gameweek completes (no hybrid Actual + remaining-xP sums). In multi-player comparison, partial Live Double Gameweeks note progress like (1/2).",
+            "Scheduled Blank Gameweeks (Live or Future) render BGW with 0.00 xP, reserving — for genuinely missing data. Last 6 keeps 6 completed prior fixtures/Gameweeks plus the full Live Gameweek.",
+          ],
+        },
       ];
     },
     footer: () => "Missing or inapplicable metrics display — rather than 0.",

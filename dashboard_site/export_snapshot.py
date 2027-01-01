@@ -28,7 +28,7 @@ PLAYER_FIELDS = (
     "saves_per_90", "saves_per_app",
 )
 META_FIELDS = (
-    "default_model", "target_gw", "unfinished_gameweeks", "finished_gameweeks", "planning_gw_ids", "max_horizon",
+    "default_model", "target_gw", "unfinished_gameweeks", "live_gameweeks", "finished_gameweeks", "planning_gw_ids", "max_horizon",
     "projection_generated_at", "inputs_updated_at", "global_gameweeks", "transfer_plan_deadline",
 )
 CELL_FIELDS = ("total_xp", "xmins", *COMPONENT_KEYS)
@@ -58,6 +58,10 @@ def projection_snapshot(dataset: dict[str, Any]) -> dict[str, Any]:
     else:
         open_gws = raw_unfinished
     meta["unfinished_gameweeks"] = open_gws[:SITE_GAMEWEEK_LIMIT]
+    meta["live_gameweeks"] = sorted({
+        int(gw) for gw in (meta.get("live_gameweeks") or [])
+        if int(gw) not in meta["unfinished_gameweeks"]
+    })
     meta["planning_gw_ids"] = [gw for gw in meta["planning_gw_ids"] if gw in meta["unfinished_gameweeks"]]
     meta["max_horizon"] = min(meta["max_horizon"], SITE_GAMEWEEK_LIMIT)
     meta["dream_team_horizons"] = dream_team_horizons(meta["unfinished_gameweeks"])
@@ -78,7 +82,23 @@ def projection_snapshot(dataset: dict[str, Any]) -> dict[str, Any]:
             available = cell.get("projection_available", True)
             row["weeks"][str(gw)] = {
                 **{field: cell.get(field) if available and field not in missing else None for field in CELL_FIELDS},
-                "fixture_label": cell.get("fixture_label"), "difficulty": cell.get("difficulty"),
+                "fixture_label": cell.get("fixture_label"),
+                "difficulty": cell.get("difficulty"),
+                "fixture_count": cell.get("fixture_count"),
+            }
+        live_projections = player.get("live_projections") or {}
+        row["live_weeks"] = {}
+        for gw in meta["live_gameweeks"]:
+            cell = live_projections.get(f"gw{gw}")
+            if cell is None:
+                continue
+            missing = set(cell.get("missing_projection_fields", ()))
+            available = cell.get("projection_available", True)
+            row["live_weeks"][str(gw)] = {
+                **{field: cell.get(field) if available and field not in missing else None for field in CELL_FIELDS},
+                "fixture_label": cell.get("fixture_label"),
+                "difficulty": cell.get("difficulty"),
+                "fixture_count": cell.get("fixture_count"),
             }
         players.append(row)
     result: dict[str, Any] = {"meta": meta, "players": players}
