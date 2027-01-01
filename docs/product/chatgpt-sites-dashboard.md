@@ -57,7 +57,7 @@ To verify immediately on main, dispatch `check` with overdue snapshot, verify ne
 
 ## Publish UI or bundled content changes
 
-Site source lives under `dashboard_site/`. Open existing Site source with Sites source workflow, preserve project identity and `r2: BUCKET` binding, and copy `build.mjs`, `worker.mjs`, and `public/` into Site checkout. Run `uv run python -m commands.export_dashboard`, then `uv run python -m dashboard_site.export_snapshot data/dashboard_data.json <site-checkout>/snapshot`. Snapshot exports `projections.json` only (research notes and static methodology JSON are no longer bundled). Run `node build.mjs` from Site checkout, package, and publish public. Existing stored snapshot takes precedence over bundled seed.
+Follow the [publish-fpl-site skill](../../.agents/skills/publish-fpl-site/SKILL.md) to republish from `main`. Site code publish retains the active R2 snapshot. Check the anonymously served `/projections.json` for the expected schema after publishing. Verify or run [Update FPL Site](../../.github/workflows/update-fpl-site.yml) with task `daily` when changes require new snapshot fields, including `meta.dream_team_budgets`, `dream_teams_by_budget`, and player `live_weeks` with `fixture_count`. Bundled seed includes Season So Far variants and projections. Saved projected Dream Teams arrive with the complete R2 batch.
 
 Contextual help uses muted question marks beside the text they explain across My Season, Dream Team, Player Explorer, and Club & Fixture.
 
@@ -68,7 +68,7 @@ Contextual help uses muted question marks beside the text they explain across My
 - **Tier 2 — Secondary Soft Segmented Control (`.seg-soft`):** matching `#232429` pill track + soft frosted active pill (`rgba(245, 245, 247, .15)` bg, `inset 0 0 0 1px rgba(245, 245, 247, .26)` border, `#f5f5f7` text) for secondary column-preset strips paired across Split gutter from Tier 1 control (`#preset-seg`).
 - **Tier 3 — Filter & Multi-Select Chips (`.filter-pill` / `.rail-token` / custom component chips):** muted dark when default, calm blue (`#68b6ff` tint) when filtered/selected, emerald dot (`#60e5b2`) for availability toggle.
 
-Local `data/dashboard_data.json` is gitignored and reflects the last export in that checkout. Its model and timestamp can be stale. Regenerate it before packaging a fresh bundled snapshot. For the model and timestamp currently served, sign in and check `meta.default_model` and `meta.projection_generated_at` in the [live projection snapshot](https://fpl-jubilee-ascent.jubileez.chatgpt.site/projections.json).
+Local `data/dashboard_data.json` is gitignored and reflects the last export in that checkout. Its model and timestamp can be stale. Regenerate it before packaging a fresh bundled snapshot. Check `meta.default_model` and `meta.projection_generated_at` in the [public projection snapshot](https://fpl-jubilee-ascent.jubileez.chatgpt.site/projections.json).
 
 ### Player Explorer interaction
 

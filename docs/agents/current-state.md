@@ -10,6 +10,7 @@ Next work → [ROADMAP.md](../../ROADMAP.md).
 
 ## Open gaps
 
+- **Site snapshot:** Public code republished from `9071334e`; R2 snapshot refresh with five Budget Tiers and live fixture fields pending.
 - **Checkpoint replay (`2026-27` vs `2027-28`):** `2026-27` lacks `GW1–10` v2 receipts ([Issue #191](https://github.com/JubileeZ/fpl-jubilee-ascent/issues/191)); live captures feed shadow diagnostics until `2027-28 GW1` `bootstrap-s1-baseline`.
 - **Automation & rollover:** Collector is scheduled; replay/adoption requests stay manual ([Collector](../../.github/workflows/validation-collector.yml), [Request](../../.github/workflows/champion-adoption-request.yml)). GW38 carryover rule & `2027-28` official rules/hash pending ([ADR 0069](../adr/0069-annual-rolling-validation-and-dual-tier-promotion.md)).
 - **Availability calibration:** Snapshot-backed nonzero-chance Feature Contract calibration pending; hard DNP applies next-GW 0% chance ([ADR 0056](../adr/0056-operational-zero-availability-hard-dnp.md)).
