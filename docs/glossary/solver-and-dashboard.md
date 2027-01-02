@@ -67,7 +67,7 @@ Player Explorer workspace tab: GW-by-GW projection matrix across active Planning
 _Avoid_: Schedule Heatmap (retired Watchlist view), Watchlist matrix, full-season GW38 matrix when snapshot horizon is 10 GWs
 
 **Club & Fixture**:
-Standalone Site tab labeled **Club & Fixture**. Split & Expand workspace pairing **Club xG vs xGA** (left) with 20-club sortable **Matchup Rating** Matrix (right) above full-width **Club Details**. Matrix tracks BGW/DGW and split DGW matches across snapshot Planning Horizon; falls back to Modified FDR when no current-season xG history exists.
+Standalone Site tab labeled **Club & Fixture**. League-wide **Club xG vs xGA**, forward **Matchup Rating** Matrix, and selected-club **Club Details**. Matrix tracks BGW/DGW and split DGW matches across snapshot Planning Horizon; falls back to Modified FDR when no current-season xG history exists.
 _Avoid_: Team Explorer placeholder, mixing individual player projections into the club fixture table
 
 **Club xG vs xGA**:

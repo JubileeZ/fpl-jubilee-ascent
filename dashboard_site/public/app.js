@@ -114,8 +114,6 @@ const uiState = {
   matchupMode: "overall",
   fdrSort: null,
   lastMatchupHasXg: null,
-  clubPanelMode: "split",
-  clubSplitPct: 48,
   clubScatterWindow: "season",
   clubScatterVenue: "all",
   clubScatterDiagonal: true,
@@ -1056,30 +1054,37 @@ async function clubFixture(root) {
     <p class="muted">${hasXg ? "Observed club xG vs xGA alongside Matchup Rating across the snapshot Planning Horizon" : "Modified FDR matrix across the snapshot Planning Horizon"} (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</p>
     <p class="notice" id="snapshot-age"></p>
     ${renderScheduleStrip(clubRows, weeks)}
-    <div id="club-panels" class="club-panels" data-mode="${escape(uiState.clubPanelMode)}">
-      <section class="card club-scatter-card" id="club-scatter-card">
-        <div class="title-row club-panel-head">
+    <nav class="club-jump-links" aria-label="Club &amp; Fixture sections">
+      <a href="#club-scatter-card">Chart</a>
+      <a href="#club-matrix-card">Matrix</a>
+      <a href="#club-details">Club Details</a>
+    </nav>
+    <div class="club-panels">
+      <section class="card club-scatter-card" id="club-scatter-card" tabindex="-1" aria-labelledby="club-scatter-heading">
+        <div class="title-row">
           <div>
             <div class="club-scatter-title-row">
-              <h2 class="m-0">Club xG vs xGA</h2>
+              <h2 class="m-0" id="club-scatter-heading">Club xG vs xGA</h2>
               <span class="club-sample-pill" id="club-scatter-sample"></span>
               <span class="club-sample-pill is-warn" id="club-scatter-warn" hidden>&lt; 6 matches</span>
               ${helpButton("club-xg-scatter", "Club xG vs xGA")}
             </div>
-            <p class="muted sub-note" id="club-scatter-sub">Observed per-match xG &amp; inverted xGA across completed fixtures. Click a club to inspect below.</p>
+            <p class="muted sub-note" id="club-scatter-sub">Observed per-match xG &amp; inverted xGA across completed fixtures. Select a club to highlight it across this page.</p>
           </div>
-          <button type="button" class="panel-expand-btn" data-club-expand="chart" aria-pressed="false" aria-label="Expand Club xG vs xGA" title="Expand Club xG vs xGA (Esc to restore)">⤢ Expand</button>
         </div>
-        <div class="club-scatter-controls">
-          <div class="seg" role="group" aria-label="Club xG vs xGA window">
-            <button type="button" data-cswindow="season" aria-pressed="${uiState.clubScatterWindow === "season"}">Full Season</button>
-            <button type="button" data-cswindow="last_6" aria-pressed="${uiState.clubScatterWindow === "last_6"}">Last 6</button>
+        <div class="club-scatter-tools">
+          <div class="club-scatter-controls">
+            <div class="seg" role="group" aria-label="Club xG vs xGA window">
+              <button type="button" data-cswindow="season" aria-pressed="${uiState.clubScatterWindow === "season"}">Full Season</button>
+              <button type="button" data-cswindow="last_6" aria-pressed="${uiState.clubScatterWindow === "last_6"}">Last 6</button>
+            </div>
+            <div class="seg" role="group" aria-label="Club xG vs xGA venue">
+              <button type="button" data-csvenue="all" aria-pressed="${uiState.clubScatterVenue === "all"}">All</button>
+              <button type="button" data-csvenue="home" aria-pressed="${uiState.clubScatterVenue === "home"}">Home</button>
+              <button type="button" data-csvenue="away" aria-pressed="${uiState.clubScatterVenue === "away"}">Away</button>
+            </div>
           </div>
-          <div class="seg" role="group" aria-label="Club xG vs xGA venue">
-            <button type="button" data-csvenue="all" aria-pressed="${uiState.clubScatterVenue === "all"}">All</button>
-            <button type="button" data-csvenue="home" aria-pressed="${uiState.clubScatterVenue === "home"}">Home</button>
-            <button type="button" data-csvenue="away" aria-pressed="${uiState.clubScatterVenue === "away"}">Away</button>
-          </div>
+          <a class="club-details-link" id="club-scatter-details-link" href="#club-details" hidden>View Club Details</a>
         </div>
         <div class="club-scatter-stage" id="club-scatter-stage">
           <div id="club-scatter-wrap"></div>
@@ -1087,16 +1092,14 @@ async function clubFixture(root) {
         </div>
         <div class="club-scatter-footer" id="club-scatter-footer"></div>
       </section>
-      <div id="club-split-handle" class="split-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="32" aria-valuemax="68" aria-valuenow="${Math.round(uiState.clubSplitPct)}" aria-label="Resize Club xG vs xGA and ${escape(matrixLabel)}" title="Drag to resize · Double-click to reset 48/52"></div>
-      <section class="card club-matrix-card" id="club-matrix-card">
-        <div class="title-row club-panel-head">
+      <section class="card club-matrix-card" id="club-matrix-card" tabindex="-1" aria-labelledby="club-matrix-heading">
+        <div class="title-row">
           <div>
-            <h2 class="mb-2">${escape(matrixLabel)}</h2>
+            <h2 class="mb-2" id="club-matrix-heading">${escape(matrixLabel)}</h2>
             <p class="muted sub-note">${hasXg
               ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). Click any club to inspect past Gameweeks &amp; attacking share below.`
               : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."} ${helpButton("matchup-matrix", matrixLabel)}</p>
           </div>
-          <button type="button" class="panel-expand-btn" data-club-expand="matrix" aria-pressed="false" aria-label="Expand ${escape(matrixLabel)}" title="Expand ${escape(matrixLabel)} (Esc to restore)">⤢ Expand</button>
         </div>
         <div class="matchup-controls">
           ${hasXg ? `<div class="seg" role="group" aria-label="Matchup Rating view">
@@ -1106,13 +1109,11 @@ async function clubFixture(root) {
         </div>
         <div id="fdr-matrix-wrap"></div>
       </section>
-    </div>
-    <section class="card club-details-panel" id="club-details"></section>`;
+      <section class="card club-details-panel" id="club-details" tabindex="-1" aria-label="Club Details"></section>
+    </div>`;
 
   mountSnapshotAge(root, meta);
-  const panels = el("#club-panels", root);
-  const splitHandle = el("#club-split-handle", root);
-  const expandBtns = [...root.querySelectorAll("[data-club-expand]")];
+  const scatterDetailsLink = el("#club-scatter-details-link", root);
   const scatterWrap = el("#club-scatter-wrap", root);
   const scatterStage = el("#club-scatter-stage", root);
   const scatterTooltip = el("#club-scatter-tooltip", root);
@@ -1155,6 +1156,7 @@ async function clubFixture(root) {
 
   function renderClubDetails(animate = false) {
     const club = getSelectedClub();
+    if (club) scatterDetailsLink.setAttribute("aria-label", `View Club Details for ${club.club_full}`);
     if (!club) {
       detailsEl.innerHTML = empty("No club data available.");
       return;
@@ -1296,6 +1298,7 @@ async function clubFixture(root) {
     const venue = ["home", "away"].includes(uiState.clubScatterVenue) ? uiState.clubScatterVenue : "all";
     const summary = summarizeClubXgScatter(clubRows, { window: win, venue });
     lastScatterSummary = summary;
+    scatterDetailsLink.hidden = !summary.clubs.length;
     if (!summary.clubs.length) {
       scatterSampleEl.textContent = "Pre-GW1";
       scatterWarnEl.hidden = true;
@@ -1325,24 +1328,6 @@ async function clubFixture(root) {
       showDiagonal: uiState.clubScatterDiagonal,
     });
     hideScatterTooltip();
-  }
-
-  function applyClubLayout() {
-    const mode = uiState.clubPanelMode === "chart" || uiState.clubPanelMode === "matrix" ? uiState.clubPanelMode : "split";
-    panels.dataset.mode = mode;
-    panels.style.setProperty("--club-split-chart", `${uiState.clubSplitPct}fr`);
-    panels.style.setProperty("--club-split-matrix", `${100 - uiState.clubSplitPct}fr`);
-    splitHandle.hidden = mode !== "split";
-    splitHandle.setAttribute("aria-valuenow", String(Math.round(uiState.clubSplitPct)));
-    for (const btn of expandBtns) {
-      const target = btn.dataset.clubExpand;
-      const isExp = mode === target;
-      const noun = target === "chart" ? "Club xG vs xGA" : matrixLabel;
-      btn.setAttribute("aria-pressed", String(isExp));
-      btn.setAttribute("aria-label", isExp ? `Restore split from ${noun}` : `Expand ${noun}`);
-      btn.title = isExp ? "Return to split view (Esc)" : `Expand ${noun} (Esc to restore)`;
-      btn.textContent = isExp ? "⤡ Split" : "⤢ Expand";
-    }
   }
 
   function hideScatterTooltip() {
@@ -1382,7 +1367,7 @@ async function clubFixture(root) {
     const relY = targetRect.top - stageRect.top;
     const left = Math.max(8, Math.min(stageRect.width - tipRect.width - 8, relX + 14 + tipRect.width > stageRect.width - 8 ? relX - tipRect.width - 14 : relX + 14));
     const top = Math.max(8, Math.min(stageRect.height - tipRect.height - 8, relY - tipRect.height - 8 < 8 ? relY + targetRect.height + 10 : relY - tipRect.height - 8));
-    scatterTooltip.style.left = `${left}px`;
+    scatterTooltip.style.setProperty("--tooltip-left", `${left}px`);
     scatterTooltip.style.top = `${top}px`;
   }
 
@@ -1413,6 +1398,7 @@ async function clubFixture(root) {
       return hasXg ? r.summary?.total_net_xgd : r.summary?.avg_fdr;
     });
     lastSorted = sorted;
+    getSelectedClub();
     getSelectedClub();
 
     const icon = (k) => key === k ? (dir < 0 ? " ↓" : " ↑") : "";
@@ -1513,7 +1499,6 @@ async function clubFixture(root) {
     </table></div>`;
     renderClubScatter();
     renderClubDetails(false);
-    applyClubLayout();
   }
 
   function selectClub(clubId, scroll = false) {
@@ -1522,65 +1507,21 @@ async function clubFixture(root) {
     highlightActiveRow();
     renderClubScatter();
     renderClubDetails(true);
-    if (scroll) {
-      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-      detailsEl.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
-    }
+    if (scroll) jumpToClubSection(detailsEl);
   }
 
-  for (const btn of expandBtns) {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.clubExpand;
-      uiState.clubPanelMode = uiState.clubPanelMode === target ? "split" : target;
-      applyClubLayout();
+  function jumpToClubSection(section) {
+    section.focus({ preventScroll: true });
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    section.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }
+
+  for (const link of root.querySelectorAll(".club-jump-links a, .club-details-link")) {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      jumpToClubSection(el(link.hash, root));
     });
   }
-
-  let draggingClubSplit = false;
-  splitHandle.addEventListener("pointerdown", (event) => {
-    draggingClubSplit = true;
-    splitHandle.classList.add("is-dragging");
-    splitHandle.setPointerCapture(event.pointerId);
-  });
-  splitHandle.addEventListener("pointermove", (event) => {
-    if (!draggingClubSplit) return;
-    const rect = panels.getBoundingClientRect();
-    const handleWidth = splitHandle.getBoundingClientRect().width || 16;
-    const usable = rect.width - handleWidth;
-    if (!(usable > 0)) return;
-    uiState.clubSplitPct = Math.min(68, Math.max(32, ((event.clientX - rect.left - handleWidth / 2) / usable) * 100));
-    applyClubLayout();
-  });
-  const stopClubSplitDrag = () => {
-    if (!draggingClubSplit) return;
-    draggingClubSplit = false;
-    splitHandle.classList.remove("is-dragging");
-  };
-  splitHandle.addEventListener("pointerup", stopClubSplitDrag);
-  splitHandle.addEventListener("pointercancel", stopClubSplitDrag);
-  splitHandle.addEventListener("dblclick", () => {
-    uiState.clubSplitPct = 48;
-    applyClubLayout();
-  });
-  splitHandle.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowLeft") uiState.clubSplitPct = Math.max(32, uiState.clubSplitPct - 4);
-    else if (event.key === "ArrowRight") uiState.clubSplitPct = Math.min(68, uiState.clubSplitPct + 4);
-    else return;
-    event.preventDefault();
-    applyClubLayout();
-  });
-
-  const onClubEscape = (event) => {
-    if (!panels.isConnected) {
-      document.removeEventListener("keydown", onClubEscape);
-      return;
-    }
-    if (event.key === "Escape" && uiState.clubPanelMode !== "split") {
-      uiState.clubPanelMode = "split";
-      applyClubLayout();
-    }
-  };
-  document.addEventListener("keydown", onClubEscape);
 
   root.querySelectorAll("[data-cswindow]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1630,6 +1571,7 @@ async function clubFixture(root) {
     if (!node || (event.key !== "Enter" && event.key !== " ")) return;
     event.preventDefault();
     selectClub(node.dataset.clubId, false);
+    el(".club-node.is-selected", scatterWrap)?.focus({ preventScroll: true });
   });
 
   root.querySelectorAll("[data-mmode]").forEach((btn) => {
