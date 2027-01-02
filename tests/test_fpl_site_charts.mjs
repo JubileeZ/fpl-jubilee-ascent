@@ -6,6 +6,8 @@ import {
   realityCheckTriadHtml,
   chipAdoptionChartSvg,
   clubXgHistoryChartSvg,
+  clubXgScatterChartSvg,
+  computeShiftSquareBounds,
   componentStackHtml,
   deltaComboChartSvg,
   fdrTier,
@@ -13,6 +15,7 @@ import {
   matchupTier,
   normalizeChip,
   pickStartingXI,
+  summarizeClubXgScatter,
   summarizeScheduleAnomalies,
   trajectoryChartSvg,
   xpHeatClass,
@@ -399,6 +402,167 @@ test("clubXgHistoryChartSvg renders accessible grouped bars and handles empty in
   assert.match(svg, /GW1 BRE \(H\) 2-1 · xG 2\.10 vs xGA 0\.80/);
   assert.match(svg, /G1/);
   assert.match(svg, /MCI/);
+});
+
+test("summarizeClubXgScatter aggregates season, last_6, venue slices, quadrants, and small-sample flags", () => {
+  const mkFix = (gw, isHome, xg, xga, gf, ga) => ({ gw, is_home: isHome, xg, xga, goals_for: gf, goals_against: ga });
+  const clubs = [
+    {
+      club_id: 1, club: "ARS", club_full: "Arsenal",
+      past_fixtures: [
+        mkFix(1, true, 1.0, 1.0, 1, 1),
+        mkFix(2, false, 1.0, 1.0, 1, 0),
+        mkFix(3, true, 2.0, 0.6, 2, 0),
+        mkFix(4, false, 2.0, 0.8, 3, 1),
+        mkFix(5, true, 2.2, 0.6, 2, 0),
+        mkFix(6, false, 1.8, 1.0, 1, 1),
+        mkFix(7, true, 2.4, 0.5, 3, 0),
+      ],
+    },
+    {
+      club_id: 2, club: "BUR", club_full: "Burnley",
+      past_fixtures: [
+        mkFix(1, false, 0.8, 2.0, 0, 2),
+        mkFix(2, true, 0.9, 1.8, 1, 2),
+        mkFix(3, false, 0.7, 2.1, 0, 3),
+        mkFix(4, true, 1.0, 1.7, 1, 1),
+        mkFix(5, false, 0.6, 2.2, 0, 2),
+        mkFix(6, true, 1.1, 1.9, 1, 2),
+        mkFix(7, false, 0.8, 2.0, 0, 2),
+      ],
+    },
+    {
+      club_id: 3, club: "NEW", club_full: "Newcastle",
+      past_fixtures: [{ gw: 1, is_home: true, xg: null, xga: null, goals_for: 0, goals_against: 0 }],
+    },
+  ];
+
+  const season = summarizeClubXgScatter(clubs, { window: "season", venue: "all" });
+  assert.equal(season.clubs.length, 2);
+  assert.equal(season.minMatches, 7);
+  assert.equal(season.maxMatches, 7);
+  assert.equal(season.smallSample, false);
+  const ars = season.clubs.find((c) => c.club === "ARS");
+  const bur = season.clubs.find((c) => c.club === "BUR");
+  assert.equal(ars.quadrant, "tr");
+  assert.equal(bur.quadrant, "bl");
+  assert.ok(Math.abs(ars.xg - 12.4 / 7) < 1e-6);
+  assert.ok(Math.abs(ars.xga - 5.5 / 7) < 1e-6);
+  assert.ok(Math.abs(ars.gf - 13 / 7) < 1e-6);
+  assert.ok(Math.abs(ars.ga - 3 / 7) < 1e-6);
+  assert.equal(season.counts.tr, 1);
+  assert.equal(season.counts.bl, 1);
+
+  const last6Home = summarizeClubXgScatter(clubs, { window: "last_6", venue: "home" });
+  const arsHome = last6Home.clubs.find((c) => c.club === "ARS");
+  assert.equal(arsHome.matches, 4);
+  assert.equal(last6Home.smallSample, true);
+  assert.equal(last6Home.minMatches, 3);
+  assert.ok(Math.abs(arsHome.xg - (1.0 + 2.0 + 2.2 + 2.4) / 4) < 1e-6);
+
+  const empty = summarizeClubXgScatter([{ club_id: 1, club: "ARS", past_fixtures: [] }]);
+  assert.equal(empty.clubs.length, 0);
+  assert.equal(empty.avgXg, null);
+  assert.equal(empty.smallSample, false);
+});
+
+test("computeShiftSquareBounds locks 0.4–2.6 normally and Shift-expands 1:1 on outliers with zero floor", () => {
+  const locked = computeShiftSquareBounds([
+    { xg: 0.86, xga: 2.0 },
+    { xg: 1.89, xga: 0.75 },
+  ]);
+  assert.deepEqual(locked, { xgMin: 0.4, xgMax: 2.6, xgaMin: 0.4, xgaMax: 2.6, expanded: false });
+
+  // One-sided top-right outlier: expands only top/right while matching 1:1 span
+  const oneSided = computeShiftSquareBounds([
+    { xg: 0.9, xga: 1.9 },
+    { xg: 3.15, xga: 0.3 },
+  ]);
+  assert.equal(oneSided.expanded, true);
+  assert.ok(oneSided.xgaMin >= 0);
+  assert.ok(oneSided.xgMax >= 3.35 - 1e-9);
+  assert.ok(Math.abs((oneSided.xgMax - oneSided.xgMin) - (oneSided.xgaMax - oneSided.xgaMin)) < 1e-9);
+  assert.ok(oneSided.xgMin >= 0.4, `Expected one-sided expansion to keep lower bound near 0.4+, got ${oneSided.xgMin}`);
+
+  // Two-sided extreme outliers: preserves exact 1:1 and >= 0 floor
+  const twoSided = computeShiftSquareBounds([
+    { xg: 0.35, xga: 3.2 },
+    { xg: 3.15, xga: 0.3 },
+  ]);
+  assert.equal(twoSided.expanded, true);
+  assert.equal(twoSided.xgMin, 0);
+  assert.equal(twoSided.xgaMin, 0);
+  assert.ok(twoSided.xgMax >= 3.4 - 1e-9);
+  assert.ok(twoSided.xgaMax >= 3.4 - 1e-9);
+  assert.ok(Math.abs((twoSided.xgMax - twoSided.xgMin) - (twoSided.xgaMax - twoSided.xgaMin)) < 1e-9);
+
+  // Near-zero values floor at 0.0 and shift max upward to preserve 1:1
+  const nearZero = computeShiftSquareBounds([{ xg: 0.05, xga: 0.05 }, { xg: 3.0, xga: 1.5 }]);
+  assert.equal(nearZero.xgMin, 0);
+  assert.equal(nearZero.xgaMin, 0);
+  assert.ok(Math.abs((nearZero.xgMax - nearZero.xgMin) - (nearZero.xgaMax - nearZero.xgaMin)) < 1e-9);
+
+  // Small 0.2 deficit matches symmetrically around midpoint (0.3–2.7 rather than 0.4–2.8)
+  const smallDeficit = computeShiftSquareBounds([{ xg: 0.6, xga: 1.0 }, { xg: 2.6, xga: 1.8 }]);
+  assert.equal(smallDeficit.xgMin, 0.4);
+  assert.equal(smallDeficit.xgMax, 2.8);
+  assert.equal(smallDeficit.xgaMin, 0.3);
+  assert.equal(smallDeficit.xgaMax, 2.7);
+});
+
+test("clubXgScatterChartSvg renders empty state, decluttered 1:1 SVG, diagonal toggle, selection, and zero inline styles", () => {
+  const emptySvg = clubXgScatterChartSvg([{ club_id: 1, club: "ARS", past_fixtures: [] }]);
+  assert.match(emptySvg, /No completed Gameweeks yet/);
+
+  const mkClub = (id, code, name, xg, xga) => ({
+    club_id: id, club: code, club_full: name,
+    past_fixtures: [{ gw: 1, is_home: true, xg, xga, goals_for: 1, goals_against: 1 }],
+  });
+  const clubs = [
+    mkClub(1, "ARS", "Arsenal", 1.8, 0.75),
+    mkClub(2, "MCI", "Man City", 1.9, 1.1),
+    mkClub(3, "BOU", "Bournemouth", 1.6, 1.55),
+    mkClub(4, "TOT", "Spurs", 1.1, 1.25),
+    mkClub(5, "BUR", "Burnley", 0.85, 2.0),
+  ];
+  const svg = clubXgScatterChartSvg(clubs, { window: "season", venue: "all", selectedClubId: 1, showDiagonal: true });
+  assert.match(svg, /<svg[^>]+class="club-scatter-svg"/);
+  assert.match(svg, /Better Defence/);
+  assert.match(svg, /Better Attack/);
+  assert.match(svg, /data-club-diag/);
+  assert.doesNotMatch(svg, /\+1\.0|\+0\.5|-0\.5|-1\.0/);
+  assert.doesNotMatch(svg, /\bstyle=/);
+  assert.doesNotMatch(svg, /\bonclick=/);
+  for (const c of clubs) {
+    assert.match(svg, new RegExp(`data-club-id="${c.club_id}"`));
+    assert.match(svg, new RegExp(`>${c.club}</text>`));
+  }
+  assert.match(svg, /class="club-node is-selected"[^>]*data-club-id="1"|data-club-id="1"[^>]*class="club-node is-selected"/);
+
+  const noDiag = clubXgScatterChartSvg(clubs, { showDiagonal: false });
+  assert.doesNotMatch(noDiag, /data-club-diag/);
+
+  // Dense 20-club cluster: verify zero bounding-box overlaps across rendered badges
+  const dense = Array.from({ length: 20 }, (_, i) => mkClub(
+    i + 1,
+    `C${String(i).padStart(2, "0")}`,
+    `Club ${i}`,
+    1.35 + (i % 5) * 0.04,
+    1.32 + Math.floor(i / 5) * 0.04,
+  ));
+  const denseSvg = clubXgScatterChartSvg(dense);
+  const rects = [...denseSvg.matchAll(/<g class="club-node[^"]*"[^>]*>(?:<rect class="club-sel-ring"[^>]*\/>)?<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)]
+    .map((m) => ({ x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: Number(m[4]) }));
+  assert.equal(rects.length, 20);
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i];
+      const b = rects[j];
+      const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      assert.ok(!(overlapX > 0 && overlapY > 0), `Badges ${i} and ${j} overlap (${overlapX.toFixed(1)}×${overlapY.toFixed(1)}px)`);
+    }
+  }
 });
 
 test("dashboard_site JS modules emit zero inline style attributes for strict production CSP", async () => {
