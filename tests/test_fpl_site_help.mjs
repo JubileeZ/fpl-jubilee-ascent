@@ -9,6 +9,7 @@ import {
 
 const EXPECTED_TOPICS = [
   "matchup-matrix",
+  "club-xg-scatter",
   "club-details",
   "explorer-projections",
   "explorer-chart",
@@ -17,7 +18,7 @@ const EXPECTED_TOPICS = [
   "my-season-chips",
 ];
 
-test("HELP_TOPICS covers all 7 contextual sections with complete formulas and no dev jargon", () => {
+test("HELP_TOPICS covers all 8 contextual sections with complete formulas and no dev jargon", () => {
   assert.deepEqual(Object.keys(HELP_TOPICS).sort(), [...EXPECTED_TOPICS].sort());
   for (const id of EXPECTED_TOPICS) {
     const html = renderHelpDialogHtml(id, {
@@ -42,6 +43,12 @@ test("topic content includes key formulas for stats modelers", () => {
   assert.match(renderHelpDialogHtml("matchup-matrix", { leagueXg: 1.41, leagueXgc: 1.39 }), /1\.41/);
   assert.match(renderHelpDialogHtml("matchup-matrix", { leagueXg: 1.41, leagueXgc: 1.39 }), /1\.39/);
   assert.match(renderHelpDialogHtml("matchup-matrix"), /Modified FDR = Official FPL Difficulty - 0\.25/);
+  assert.match(renderHelpDialogHtml("club-xg-scatter"), /0\.4–2\.6/);
+  assert.match(renderHelpDialogHtml("club-xg-scatter"), /Shift/i);
+  assert.match(renderHelpDialogHtml("club-xg-scatter"), /Last 6/);
+  assert.match(renderHelpDialogHtml("club-xg-scatter"), /Better Defence/);
+  assert.match(renderHelpDialogHtml("club-xg-scatter"), /&lt; 6/);
+  assert.match(renderHelpDialogHtml("club-xg-scatter"), /unshrunk/i);
   assert.match(renderHelpDialogHtml("club-details"), /departed\/transferred-out players/);
   assert.match(renderHelpDialogHtml("club-details"), /≥ 60 minutes/);
   assert.match(renderHelpDialogHtml("explorer-projections", { model: "glm_def_l10_sup_k8" }), /glm_def_l10_sup_k8/);
@@ -83,7 +90,7 @@ test("every help topic referenced in app.js exists in HELP_TOPICS", async () => 
     ...appJs.matchAll(/helpButton\(\s*["']([^"']+)["']/g),
     ...appJs.matchAll(/data-help=["']([^"']+)["']/g),
   ].map((m) => m[1]);
-  assert.ok(refs.length >= 7, `Expected at least 7 help references in app.js, found ${refs.length}`);
+  assert.ok(refs.length >= 8, `Expected at least 8 help references in app.js, found ${refs.length}`);
   for (const id of refs) {
     assert.ok(Object.hasOwn(HELP_TOPICS, id), `app.js references unknown help topic "${id}"`);
   }

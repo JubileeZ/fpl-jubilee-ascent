@@ -92,6 +92,47 @@ Away net_xgd = Away exp_xg - Away exp_xga`,
     },
   },
 
+  "club-xg-scatter": {
+    title: "Club xG vs xGA",
+    subtitle: "League-wide observed per-match xG and inverted xGA across completed fixtures",
+    summary:
+      "Club xG vs xGA plots every club’s unshrunk observed attacking output (xG per match) against defensive solidity (inverted xGA per match, lower on the right). It complements the forward Matchup Rating Matrix so you can compare underlying club quality alongside upcoming fixture difficulty.",
+    buildSections() {
+      return [
+        {
+          heading: "1. Per-Match Inputs & Windows",
+          formula:
+`xG / match  = mean(club xG across selected completed fixtures)
+xGA / match = mean(club xGA across selected completed fixtures)
+Net xGD / m = (xG / match) - (xGA / match)`,
+          bullets: [
+            "Strictly unshrunk observed fixture totals from completed current-season matches — distinct from the shrunk last-10 venue-blended Matchup Rating matrix.",
+            "Full Season covers every completed fixture with valid xG/xGA. Last 6 takes each club’s 6 most recent completed matches; when Home or Away is also active, it takes the last 6 matches at that venue.",
+            "If any club has < 6 matches in the active slice, the chart still renders and displays an amber small-sample warning badge.",
+          ],
+        },
+        {
+          heading: "2. Axes, Scale & Reference Guides",
+          bullets: [
+            "Y-axis = xG / match (Better Attack ↑). X-axis = inverted xGA / match (Better Defence →), so top-right clubs combine the strongest attack and defence.",
+            "Equal-unit 1:1 square frame locked at 0.4–2.6 during normal league play so toggling Full Season ↔ Last 6 or All / Home / Away keeps clubs anchored in the same spatial field.",
+            "Outlier handling uses Shift 1:1 Auto-Expand: whenever any club falls within 0.15 of the 0.4–2.6 border, only the overflowing side(s) expand in 0.2 steps (floored at 0.0) and the shorter axis matches that span so true 1:1 (45°) geometry is always preserved.",
+            "Dashed crosshairs mark the active slice’s league-average xG and xGA. The faint diagonal marks xG = xGA (Net xGD = 0) and can be toggled on or off.",
+          ],
+        },
+        {
+          heading: "3. Semantic Quadrant Colors & Selection",
+          bullets: [
+            "Badge colors reflect each club’s quadrant relative to the active slice’s league average: emerald (Strong Attack · Strong Defence), blue (Strong Attack · Open Defence), amber (Low Attack · Strong Defence), coral (Struggling).",
+            "Dots mark exact (xGA, xG) coordinates; thin leader lines appear only when a label is nudged slightly to prevent overlap.",
+            "Hover any club to inspect exact xG/m, xGA/m, Net xGD/m, and actual GF/m & GA/m. Click a club badge to sync with the Matchup Rating Matrix highlight and Club Details below.",
+          ],
+        },
+      ];
+    },
+    footer: () => "Observed completed-fixture averages only · Pre-GW1 cold start shows an empty state until GW1 completes.",
+  },
+
   "club-details": {
     title: "Club Details & Attacking Share",
     subtitle: "Observed past Gameweek xG/xGA and true club-total attacking shares",

@@ -717,3 +717,346 @@ export function clubXgHistoryChartSvg(fixtures) {
 
   return `<svg class="history-chart" width="${W}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Club past Gameweek xG versus xGA, result and Net xGD">${grid}${bars}</svg>`;
 }
+
+const SCATTER_QUADRANTS = {
+  tr: { key: "tr", label: "Strong Both", corner: "STRONG ATT · STRONG DEF", color: "#60e5b2", bg: "#0d261f", tint: "rgba(96,229,178,0.04)" },
+  tl: { key: "tl", label: "Att / Open", corner: "STRONG ATT · OPEN DEF", color: "#68b6ff", bg: "#102033", tint: "rgba(104,182,255,0.032)" },
+  br: { key: "br", label: "Def / Low Att", corner: "LOW ATT · STRONG DEF", color: "#ffba65", bg: "#292014", tint: "rgba(255,186,101,0.032)" },
+  bl: { key: "bl", label: "Struggling", corner: "STRUGGLING", color: "#ff8078", bg: "#2d1619", tint: "rgba(255,128,120,0.042)" },
+};
+
+function meanFinite(values) {
+  const nums = values.filter(Number.isFinite);
+  return nums.length ? nums.reduce((sum, v) => sum + v, 0) / nums.length : null;
+}
+
+export function summarizeClubXgScatter(clubs, { window = "season", venue = "all" } = {}) {
+  const rows = [];
+  for (const club of clubs ?? []) {
+    const past = Array.isArray(club?.past_fixtures) ? club.past_fixtures : [];
+    let filtered = past.filter((f) => Number.isFinite(f?.xg) && Number.isFinite(f?.xga));
+    if (venue === "home") filtered = filtered.filter((f) => Boolean(f.is_home));
+    else if (venue === "away") filtered = filtered.filter((f) => !f.is_home);
+    if (window === "last_6") filtered = filtered.slice(-6);
+    if (!filtered.length) continue;
+    const xg = meanFinite(filtered.map((f) => f.xg));
+    const xga = meanFinite(filtered.map((f) => f.xga));
+    rows.push({
+      club_id: club.club_id,
+      club: club.club,
+      club_full: club.club_full || club.club,
+      matches: filtered.length,
+      xg,
+      xga,
+      net_xgd: xg - xga,
+      gf: meanFinite(filtered.map((f) => f.goals_for)),
+      ga: meanFinite(filtered.map((f) => f.goals_against)),
+      quadrant: "tr",
+    });
+  }
+  const counts = { tr: 0, tl: 0, br: 0, bl: 0 };
+  if (!rows.length) {
+    return { clubs: [], avgXg: null, avgXga: null, minMatches: 0, maxMatches: 0, smallSample: false, counts };
+  }
+  const avgXg = meanFinite(rows.map((r) => r.xg));
+  const avgXga = meanFinite(rows.map((r) => r.xga));
+  for (const r of rows) {
+    const q = r.xg >= avgXg ? (r.xga <= avgXga ? "tr" : "tl") : (r.xga <= avgXga ? "br" : "bl");
+    r.quadrant = q;
+    counts[q] += 1;
+  }
+  const matchCounts = rows.map((r) => r.matches);
+  const minMatches = Math.min(...matchCounts);
+  const maxMatches = Math.max(...matchCounts);
+  return {
+    clubs: rows,
+    avgXg,
+    avgXga,
+    minMatches,
+    maxMatches,
+    smallSample: minMatches < 6,
+    counts,
+  };
+}
+
+const roundStep = (v) => Math.round(v * 1000) / 1000;
+const floorStep = (v, step) => roundStep(Math.floor((v + 1e-9) / step) * step);
+const ceilStep = (v, step) => roundStep(Math.ceil((v - 1e-9) / step) * step);
+
+export function computeShiftSquareBounds(
+  points,
+  { defaultMin = 0.4, defaultMax = 2.6, margin = 0.15, expandMargin = 0.2, step = 0.2 } = {},
+) {
+  if (!points?.length) {
+    return { xgMin: defaultMin, xgMax: defaultMax, xgaMin: defaultMin, xgaMax: defaultMax, expanded: false };
+  }
+  const xgVals = points.map((p) => p.xg).filter(Number.isFinite);
+  const xgaVals = points.map((p) => p.xga).filter(Number.isFinite);
+  if (!xgVals.length || !xgaVals.length) {
+    return { xgMin: defaultMin, xgMax: defaultMax, xgaMin: defaultMin, xgaMax: defaultMax, expanded: false };
+  }
+  const minXg = Math.min(...xgVals);
+  const maxXg = Math.max(...xgVals);
+  const minXga = Math.min(...xgaVals);
+  const maxXga = Math.max(...xgaVals);
+  const fitsLocked = minXg >= defaultMin + margin - 1e-9
+    && maxXg <= defaultMax - margin + 1e-9
+    && minXga >= defaultMin + margin - 1e-9
+    && maxXga <= defaultMax - margin + 1e-9;
+  if (fitsLocked) {
+    return { xgMin: defaultMin, xgMax: defaultMax, xgaMin: defaultMin, xgaMax: defaultMax, expanded: false };
+  }
+  let xgLo = minXg < defaultMin + margin - 1e-9 ? Math.max(0, floorStep(minXg - expandMargin, step)) : defaultMin;
+  let xgHi = maxXg > defaultMax - margin + 1e-9 ? ceilStep(maxXg + expandMargin, step) : defaultMax;
+  let xgaLo = minXga < defaultMin + margin - 1e-9 ? Math.max(0, floorStep(minXga - expandMargin, step)) : defaultMin;
+  let xgaHi = maxXga > defaultMax - margin + 1e-9 ? ceilStep(maxXga + expandMargin, step) : defaultMax;
+  const span = roundStep(Math.max(xgHi - xgLo, xgaHi - xgaLo));
+  const matchSpan = (lo, hi) => {
+    const deficit = span - (hi - lo);
+    if (deficit <= 1e-9) return [roundStep(lo), roundStep(hi)];
+    const half = roundStep(deficit / 2);
+    let nextLo = roundStep(lo - half);
+    let nextHi = roundStep(nextLo + span);
+    if (nextLo < 0) {
+      nextLo = 0;
+      nextHi = roundStep(span);
+    }
+    return [nextLo, nextHi];
+  };
+  [xgLo, xgHi] = matchSpan(xgLo, xgHi);
+  [xgaLo, xgaHi] = matchSpan(xgaLo, xgaHi);
+  return { xgMin: xgLo, xgMax: xgHi, xgaMin: xgaLo, xgaMax: xgaHi, expanded: true };
+}
+
+function solveScatterLabels(items, plot, avgX, avgY) {
+  const bw = 38;
+  const bh = 18;
+  const pad = 4;
+  const minX = plot.left + bw / 2 + pad;
+  const maxX = plot.left + plot.w - bw / 2 - pad;
+  const minY = plot.top + bh / 2 + pad + 18;
+  const maxY = plot.top + plot.h - bh / 2 - pad - 18;
+
+  const placed = items.map((d) => {
+    const origRight = d.px >= avgX;
+    const origTop = d.py <= avgY;
+    const dxOut = origRight ? 1 : -1;
+    const dyOut = origTop ? -1 : 1;
+    return {
+      ...d,
+      origRight,
+      origTop,
+      bw,
+      bh,
+      lx: Math.max(minX, Math.min(maxX, d.px + dxOut * 22)),
+      ly: Math.max(minY, Math.min(maxY, d.py + dyOut * 16)),
+    };
+  });
+
+  const clampRect = (p) => {
+    p.lx = Math.max(minX, Math.min(maxX, p.lx));
+    p.ly = Math.max(minY, Math.min(maxY, p.ly));
+  };
+
+  const pushApart = () => {
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i];
+        const b = placed[j];
+        const ox = (a.bw + b.bw) / 2 + 4 - Math.abs(a.lx - b.lx);
+        const oy = (a.bh + b.bh) / 2 + 4 - Math.abs(a.ly - b.ly);
+        if (ox > 0 && oy > 0) {
+          if (ox < oy) {
+            const s = a.lx <= b.lx ? -1 : 1;
+            a.lx += s * ox * 0.5;
+            b.lx -= s * ox * 0.5;
+          } else {
+            const s = a.ly <= b.ly ? -1 : 1;
+            a.ly += s * oy * 0.5;
+            b.ly -= s * oy * 0.5;
+          }
+          clampRect(a);
+          clampRect(b);
+        }
+      }
+    }
+  };
+
+  const pinClearance = (p) => {
+    let fx = 0;
+    let fy = 0;
+    for (const d of placed) {
+      const rx = Math.abs(p.lx - d.px);
+      const ry = Math.abs(p.ly - d.py);
+      const needX = p.bw / 2 + 7;
+      const needY = p.bh / 2 + 7;
+      if (rx < needX && ry < needY) {
+        const dx = p.lx - d.px;
+        const dy = p.ly - d.py;
+        const sx = dx === 0 ? (p.origRight ? 1 : -1) : Math.sign(dx);
+        const sy = dy === 0 ? (p.origTop ? -1 : 1) : Math.sign(dy);
+        if (needX - rx < needY - ry) fx += sx * (needX - rx) * 0.5;
+        else fy += sy * (needY - ry) * 0.5;
+      }
+    }
+    p.lx += fx;
+    p.ly += fy;
+    clampRect(p);
+  };
+
+  for (let iter = 0; iter < 60; iter++) {
+    for (const p of placed) {
+      const d = Math.hypot(p.lx - p.px, p.ly - p.py);
+      if (d > 26) {
+        const pull = 0.04;
+        p.lx += (p.px - p.lx) * pull;
+        p.ly += (p.py - p.ly) * pull;
+      }
+      if (p.origRight !== (p.lx >= avgX)) {
+        const sideX = p.origRight ? avgX + p.bw / 2 + 3 : avgX - p.bw / 2 - 3;
+        p.lx += (sideX - p.lx) * 0.14;
+      }
+      if (p.origTop !== (p.ly <= avgY)) {
+        const sideY = p.origTop ? avgY - p.bh / 2 - 3 : avgY + p.bh / 2 + 3;
+        p.ly += (sideY - p.ly) * 0.14;
+      }
+      pinClearance(p);
+      clampRect(p);
+    }
+    pushApart();
+  }
+  for (let k = 0; k < 20; k++) pushApart();
+  return placed;
+}
+
+function scatterTicks(lo, hi, step) {
+  const out = [];
+  for (let v = lo; v <= hi + 1e-9; v = roundStep(v + step)) {
+    out.push(roundStep(v));
+  }
+  return out;
+}
+
+export function clubXgScatterChartSvg(
+  clubs,
+  { window = "season", venue = "all", selectedClubId = null, showDiagonal = true } = {},
+) {
+  const summary = summarizeClubXgScatter(clubs, { window, venue });
+  if (!summary.clubs.length) {
+    return `<p class="muted club-scatter-empty">No completed Gameweeks yet this season — club xG vs xGA appears after GW1.</p>`;
+  }
+  const W = 562;
+  const H = 532;
+  const plot = { left: 54, top: 28, w: 450, h: 450 };
+  const right = plot.left + plot.w;
+  const bottom = plot.top + plot.h;
+  const bounds = computeShiftSquareBounds(summary.clubs);
+  const xSpan = bounds.xgaMax - bounds.xgaMin;
+  const ySpan = bounds.xgMax - bounds.xgMin;
+  const xScale = (xga) => plot.left + ((bounds.xgaMax - xga) / xSpan) * plot.w;
+  const yScale = (xg) => bottom - ((xg - bounds.xgMin) / ySpan) * plot.h;
+  const avgX = xScale(summary.avgXga);
+  const avgY = yScale(summary.avgXg);
+  const clipId = "club-scatter-plot-clip";
+
+  const tints = `<g clip-path="url(#${clipId})">`
+    + `<rect x="${avgX.toFixed(1)}" y="${plot.top}" width="${Math.max(0, right - avgX).toFixed(1)}" height="${Math.max(0, avgY - plot.top).toFixed(1)}" fill="${SCATTER_QUADRANTS.tr.tint}"/>`
+    + `<rect x="${plot.left}" y="${plot.top}" width="${Math.max(0, avgX - plot.left).toFixed(1)}" height="${Math.max(0, avgY - plot.top).toFixed(1)}" fill="${SCATTER_QUADRANTS.tl.tint}"/>`
+    + `<rect x="${avgX.toFixed(1)}" y="${avgY.toFixed(1)}" width="${Math.max(0, right - avgX).toFixed(1)}" height="${Math.max(0, bottom - avgY).toFixed(1)}" fill="${SCATTER_QUADRANTS.br.tint}"/>`
+    + `<rect x="${plot.left}" y="${avgY.toFixed(1)}" width="${Math.max(0, avgX - plot.left).toFixed(1)}" height="${Math.max(0, bottom - avgY).toFixed(1)}" fill="${SCATTER_QUADRANTS.bl.tint}"/>`
+    + `</g>`;
+
+  const subGrid = xSpan <= 2.41
+    ? scatterTicks(bounds.xgMin, bounds.xgMax, 0.2).map((t) => {
+      const y = yScale(t).toFixed(1);
+      const x = xScale(t - bounds.xgMin + bounds.xgaMin).toFixed(1);
+      return `<line x1="${plot.left}" y1="${y}" x2="${right}" y2="${y}" stroke="#1f2128" stroke-width="1"/>`
+        + `<line x1="${x}" y1="${plot.top}" x2="${x}" y2="${bottom}" stroke="#1f2128" stroke-width="1"/>`;
+    }).join("")
+    : "";
+
+  const majorStep = 0.4;
+  const yStart = ceilStep(bounds.xgMin, majorStep);
+  const xStart = ceilStep(bounds.xgaMin, majorStep);
+  const yTicks = scatterTicks(yStart, bounds.xgMax, majorStep);
+  const xTicks = scatterTicks(xStart, bounds.xgaMax, majorStep);
+
+  const gridAndTicks = subGrid
+    + yTicks.map((t) => {
+      const y = yScale(t).toFixed(1);
+      return `<line x1="${plot.left}" y1="${y}" x2="${right}" y2="${y}" stroke="#2b2e37" stroke-width="1"/>`
+        + `<text x="${plot.left - 8}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#9a9ca6">${t.toFixed(1)}</text>`;
+    }).join("")
+    + xTicks.map((t) => {
+      const x = xScale(t).toFixed(1);
+      return `<line x1="${x}" y1="${plot.top}" x2="${x}" y2="${bottom}" stroke="#2b2e37" stroke-width="1"/>`
+        + `<text x="${x}" y="${bottom + 16}" text-anchor="middle" font-size="10.5" fill="#9a9ca6">${t.toFixed(1)}</text>`;
+    }).join("");
+
+  let diagSvg = "";
+  if (showDiagonal) {
+    const dLo = Math.max(bounds.xgMin, bounds.xgaMin);
+    const dHi = Math.min(bounds.xgMax, bounds.xgaMax);
+    if (dHi > dLo) {
+      diagSvg = `<line data-club-diag x1="${xScale(dLo).toFixed(1)}" y1="${yScale(dLo).toFixed(1)}" x2="${xScale(dHi).toFixed(1)}" y2="${yScale(dHi).toFixed(1)}" stroke="#f5f5f7" stroke-opacity="0.14" stroke-width="1.2" clip-path="url(#${clipId})"/>`;
+    }
+  }
+
+  const crosshairs = `<g class="club-crosshairs">`
+    + `<line x1="${avgX.toFixed(1)}" y1="${plot.top}" x2="${avgX.toFixed(1)}" y2="${bottom}" stroke="#6c707d" stroke-width="1" stroke-dasharray="4 4"/>`
+    + `<line x1="${plot.left}" y1="${avgY.toFixed(1)}" x2="${right}" y2="${avgY.toFixed(1)}" stroke="#6c707d" stroke-width="1" stroke-dasharray="4 4"/>`
+    + `<text x="${avgX.toFixed(1)}" y="${plot.top - 8}" text-anchor="middle" font-size="10" font-weight="600" fill="#ababb3">avg ${summary.avgXga.toFixed(2)}</text>`
+    + `<text x="${right + 6}" y="${(avgY + 3.5).toFixed(1)}" text-anchor="start" font-size="10" font-weight="600" fill="#ababb3">avg ${summary.avgXg.toFixed(2)}</text>`
+    + `</g>`;
+
+  const corners = `<g class="club-quad-labels" pointer-events="none">`
+    + `<text x="${plot.left + 8}" y="${plot.top + 14}" font-size="8.8" font-weight="700" letter-spacing="0.06em" fill="#68b6ff" fill-opacity="0.68">${SCATTER_QUADRANTS.tl.corner}</text>`
+    + `<text x="${right - 8}" y="${plot.top + 14}" text-anchor="end" font-size="8.8" font-weight="700" letter-spacing="0.06em" fill="#60e5b2" fill-opacity="0.72">${SCATTER_QUADRANTS.tr.corner}</text>`
+    + `<text x="${plot.left + 8}" y="${bottom - 7}" font-size="8.8" font-weight="700" letter-spacing="0.06em" fill="#ff8078" fill-opacity="0.7">${SCATTER_QUADRANTS.bl.corner}</text>`
+    + `<text x="${right - 8}" y="${bottom - 7}" text-anchor="end" font-size="8.8" font-weight="700" letter-spacing="0.06em" fill="#ffba65" fill-opacity="0.72">${SCATTER_QUADRANTS.br.corner}</text>`
+    + `</g>`;
+
+  const items = summary.clubs.map((c) => ({ ...c, px: xScale(c.xga), py: yScale(c.xg) }));
+  const placed = solveScatterLabels(items, plot, avgX, avgY);
+
+  const isSelected = (id) => selectedClubId != null && String(id) === String(selectedClubId);
+  const leaders = [];
+  const pins = [];
+  const badges = [];
+  for (const p of placed) {
+    const q = SCATTER_QUADRANTS[p.quadrant];
+    const selCls = isSelected(p.club_id) ? " is-selected" : "";
+    const cidAttr = esc(p.club_id);
+    const dist = Math.hypot(p.lx - p.px, p.ly - p.py);
+    if (dist > 6) {
+      leaders.push(`<line class="club-leader${selCls}" data-club-id="${cidAttr}" x1="${p.px.toFixed(1)}" y1="${p.py.toFixed(1)}" x2="${p.lx.toFixed(1)}" y2="${p.ly.toFixed(1)}" stroke="${q.color}" stroke-opacity="0.5" stroke-width="1"/>`);
+    }
+    pins.push(`<circle class="club-pin${selCls}" data-club-id="${cidAttr}" cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="${isSelected(p.club_id) ? "4.6" : "3.2"}" fill="${q.color}" stroke="#0b0d12" stroke-width="1.2"/>`);
+    const label = `${p.club_full}: ${p.xg.toFixed(2)} xG, ${p.xga.toFixed(2)} xGA, ${p.matches} matches`;
+    const ring = isSelected(p.club_id)
+      ? `<rect class="club-sel-ring" x="${(p.lx - p.bw / 2 - 2.5).toFixed(1)}" y="${(p.ly - p.bh / 2 - 2.5).toFixed(1)}" width="${(p.bw + 5).toFixed(1)}" height="${(p.bh + 5).toFixed(1)}" rx="6.5" fill="none" stroke="#f5f5f7" stroke-width="1.6"/>`
+      : "";
+    badges.push(`<g class="club-node${selCls}" data-club-id="${cidAttr}" data-club="${esc(p.club)}" role="button" tabindex="0" aria-label="${esc(label)}">`
+      + ring
+      + `<rect x="${(p.lx - p.bw / 2).toFixed(1)}" y="${(p.ly - p.bh / 2).toFixed(1)}" width="${p.bw}" height="${p.bh}" rx="4.5" fill="${q.bg}" stroke="${q.color}" stroke-width="${isSelected(p.club_id) ? "1.6" : "1.1"}"/>`
+      + `<text x="${p.lx.toFixed(1)}" y="${(p.ly + 3.4).toFixed(1)}" text-anchor="middle" font-size="9.6" font-weight="700" letter-spacing="0.03em" fill="${q.color}">${esc(p.club)}</text>`
+      + `</g>`);
+  }
+
+  const axisTitles = `<text x="${(plot.left + plot.w / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11.2" font-weight="650" fill="#f5f5f7">xGA / match (inverted) <tspan font-weight="450" fill="#9a9ca6">Better Defence →</tspan></text>`
+    + `<text x="15" y="${(plot.top + plot.h / 2).toFixed(1)}" text-anchor="middle" font-size="11.2" font-weight="650" fill="#f5f5f7" transform="rotate(-90 15 ${(plot.top + plot.h / 2).toFixed(1)})">xG / match <tspan font-weight="450" fill="#9a9ca6">Better Attack ↑</tspan></text>`;
+
+  return `<svg class="club-scatter-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Club xG per match versus inverted xGA per match scatter plot">`
+    + `<defs><clipPath id="${clipId}"><rect x="${plot.left}" y="${plot.top}" width="${plot.w}" height="${plot.h}"/></clipPath></defs>`
+    + tints
+    + gridAndTicks
+    + diagSvg
+    + `<rect x="${plot.left}" y="${plot.top}" width="${plot.w}" height="${plot.h}" fill="none" stroke="#30333e" stroke-width="1"/>`
+    + crosshairs
+    + corners
+    + `<g class="club-layer-leaders">${leaders.join("")}</g>`
+    + `<g class="club-layer-pins">${pins.join("")}</g>`
+    + `<g class="club-layer-badges">${badges.join("")}</g>`
+    + axisTitles
+    + `</svg>`;
+}

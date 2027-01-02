@@ -3,6 +3,7 @@ import {
   realityCheckTriadHtml,
   chipAdoptionChartSvg,
   clubXgHistoryChartSvg,
+  clubXgScatterChartSvg,
   componentStackHtml,
   deltaComboChartSvg,
   fdrTier,
@@ -11,6 +12,7 @@ import {
   normalizeChip,
   percentBarSvg,
   pickStartingXI,
+  summarizeClubXgScatter,
   summarizeScheduleAnomalies,
   trajectoryChartSvg,
   xpHeatClass,
@@ -112,6 +114,11 @@ const uiState = {
   matchupMode: "overall",
   fdrSort: null,
   lastMatchupHasXg: null,
+  clubPanelMode: "split",
+  clubSplitPct: 48,
+  clubScatterWindow: "season",
+  clubScatterVenue: "all",
+  clubScatterDiagonal: true,
   selectedClubId: null,
   clubVenueFilter: "all",
   clubHistoryWindow: 10,
@@ -1044,35 +1051,80 @@ async function clubFixture(root) {
   }
   uiState.lastMatchupHasXg = hasXg;
 
+  const matrixLabel = hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix";
   root.innerHTML = `<h1>Club &amp; Fixture</h1>
-    <p class="muted">${hasXg ? "Matchup Rating across the snapshot Planning Horizon" : "Modified FDR matrix across the snapshot Planning Horizon"} (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</p>
+    <p class="muted">${hasXg ? "Observed club xG vs xGA alongside Matchup Rating across the snapshot Planning Horizon" : "Modified FDR matrix across the snapshot Planning Horizon"} (GW ${weeks[0] ?? "—"}–${weeks.at(-1) ?? "—"})</p>
     <p class="notice" id="snapshot-age"></p>
     ${renderScheduleStrip(clubRows, weeks)}
-    <section class="card">
-      <div class="title-row">
-        <div>
-          <h2 class="mb-2">${hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix"}</h2>
-          <p class="muted sub-note">${hasXg
-            ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). Click any club to inspect past Gameweeks &amp; attacking share below.`
-            : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."} ${helpButton("matchup-matrix", hasXg ? "Matchup Rating Matrix" : "Modified FDR Matrix")}</p>
+    <div id="club-panels" class="club-panels" data-mode="${escape(uiState.clubPanelMode)}">
+      <section class="card club-scatter-card" id="club-scatter-card">
+        <div class="title-row club-panel-head">
+          <div>
+            <div class="club-scatter-title-row">
+              <h2 class="m-0">Club xG vs xGA</h2>
+              <span class="club-sample-pill" id="club-scatter-sample"></span>
+              <span class="club-sample-pill is-warn" id="club-scatter-warn" hidden>&lt; 6 matches</span>
+              ${helpButton("club-xg-scatter", "Club xG vs xGA")}
+            </div>
+            <p class="muted sub-note" id="club-scatter-sub">Observed per-match xG &amp; inverted xGA across completed fixtures. Click a club to inspect below.</p>
+          </div>
+          <button type="button" class="panel-expand-btn" data-club-expand="chart" aria-pressed="false" aria-label="Expand Club xG vs xGA" title="Expand Club xG vs xGA (Esc to restore)">⤢ Expand</button>
         </div>
-      </div>
-      <div class="matchup-controls">
-        ${hasXg ? `<div class="seg" role="group" aria-label="Matchup Rating view">
-          ${Object.entries(MATCHUP_MODE_META).map(([mode, info]) => `<button type="button" data-mmode="${mode}" aria-pressed="${uiState.matchupMode === mode}">${escape(info.label)}</button>`).join("")}
-        </div>` : ""}
-        <div class="legend-row m-0" id="matchup-legend"></div>
-      </div>
-      <div id="fdr-matrix-wrap"></div>
-    </section>
+        <div class="club-scatter-controls">
+          <div class="seg" role="group" aria-label="Club xG vs xGA window">
+            <button type="button" data-cswindow="season" aria-pressed="${uiState.clubScatterWindow === "season"}">Full Season</button>
+            <button type="button" data-cswindow="last_6" aria-pressed="${uiState.clubScatterWindow === "last_6"}">Last 6</button>
+          </div>
+          <div class="seg" role="group" aria-label="Club xG vs xGA venue">
+            <button type="button" data-csvenue="all" aria-pressed="${uiState.clubScatterVenue === "all"}">All</button>
+            <button type="button" data-csvenue="home" aria-pressed="${uiState.clubScatterVenue === "home"}">Home</button>
+            <button type="button" data-csvenue="away" aria-pressed="${uiState.clubScatterVenue === "away"}">Away</button>
+          </div>
+        </div>
+        <div class="club-scatter-stage" id="club-scatter-stage">
+          <div id="club-scatter-wrap"></div>
+          <div id="club-scatter-tooltip" class="club-scatter-tooltip" role="status" aria-live="polite" hidden></div>
+        </div>
+        <div class="club-scatter-footer" id="club-scatter-footer"></div>
+      </section>
+      <div id="club-split-handle" class="split-handle" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="32" aria-valuemax="68" aria-valuenow="${Math.round(uiState.clubSplitPct)}" aria-label="Resize Club xG vs xGA and ${escape(matrixLabel)}" title="Drag to resize · Double-click to reset 48/52"></div>
+      <section class="card club-matrix-card" id="club-matrix-card">
+        <div class="title-row club-panel-head">
+          <div>
+            <h2 class="mb-2">${escape(matrixLabel)}</h2>
+            <p class="muted sub-note">${hasXg
+              ? `Head-to-head venue-blended xG &amp; xGA matchups (league avg ${number(matchups.league_xg, 2)} xG). Click any club to inspect past Gameweeks &amp; attacking share below.`
+              : "No current-season xG history yet — showing Modified FDR only (Official difficulty −0.25 home / +0.25 away)."} ${helpButton("matchup-matrix", matrixLabel)}</p>
+          </div>
+          <button type="button" class="panel-expand-btn" data-club-expand="matrix" aria-pressed="false" aria-label="Expand ${escape(matrixLabel)}" title="Expand ${escape(matrixLabel)} (Esc to restore)">⤢ Expand</button>
+        </div>
+        <div class="matchup-controls">
+          ${hasXg ? `<div class="seg" role="group" aria-label="Matchup Rating view">
+            ${Object.entries(MATCHUP_MODE_META).map(([mode, info]) => `<button type="button" data-mmode="${mode}" aria-pressed="${uiState.matchupMode === mode}">${escape(info.label)}</button>`).join("")}
+          </div>` : ""}
+          <div class="legend-row m-0" id="matchup-legend"></div>
+        </div>
+        <div id="fdr-matrix-wrap"></div>
+      </section>
+    </div>
     <section class="card club-details-panel" id="club-details"></section>`;
 
   mountSnapshotAge(root, meta);
+  const panels = el("#club-panels", root);
+  const splitHandle = el("#club-split-handle", root);
+  const expandBtns = [...root.querySelectorAll("[data-club-expand]")];
+  const scatterWrap = el("#club-scatter-wrap", root);
+  const scatterStage = el("#club-scatter-stage", root);
+  const scatterTooltip = el("#club-scatter-tooltip", root);
+  const scatterSampleEl = el("#club-scatter-sample", root);
+  const scatterWarnEl = el("#club-scatter-warn", root);
+  const scatterFooterEl = el("#club-scatter-footer", root);
   const wrap = el("#fdr-matrix-wrap", root);
   const legendEl = el("#matchup-legend", root);
   const detailsEl = el("#club-details", root);
   const playersById = new Map(players.map((p) => [p.id, p]));
   let lastSorted = clubRows;
+  let lastScatterSummary = { clubs: [] };
 
   const gwMetricValue = (cell, mode, forColor = false) => {
     if (!cell || !cell.count) return null;
@@ -1239,6 +1291,101 @@ async function clubFixture(root) {
     }
   }
 
+  function renderClubScatter() {
+    const win = uiState.clubScatterWindow === "last_6" ? "last_6" : "season";
+    const venue = ["home", "away"].includes(uiState.clubScatterVenue) ? uiState.clubScatterVenue : "all";
+    const summary = summarizeClubXgScatter(clubRows, { window: win, venue });
+    lastScatterSummary = summary;
+    if (!summary.clubs.length) {
+      scatterSampleEl.textContent = "Pre-GW1";
+      scatterWarnEl.hidden = true;
+      scatterFooterEl.innerHTML = "";
+    } else {
+      const rangeText = summary.minMatches === summary.maxMatches
+        ? `${summary.maxMatches} match${summary.maxMatches === 1 ? "" : "es"}`
+        : `${summary.minMatches}–${summary.maxMatches} matches`;
+      scatterSampleEl.textContent = rangeText;
+      scatterWarnEl.hidden = !summary.smallSample;
+      scatterFooterEl.innerHTML = `<div class="club-scatter-legend">
+          <span class="cs-leg-item"><i class="cs-swatch cs-tr"></i>Strong Both <b>${summary.counts.tr}</b></span>
+          <span class="cs-leg-item"><i class="cs-swatch cs-tl"></i>Att / Open <b>${summary.counts.tl}</b></span>
+          <span class="cs-leg-item"><i class="cs-swatch cs-br"></i>Def / Low Att <b>${summary.counts.br}</b></span>
+          <span class="cs-leg-item"><i class="cs-swatch cs-bl"></i>Struggling <b>${summary.counts.bl}</b></span>
+        </div>
+        <label class="club-diag-toggle">
+          <input type="checkbox" id="club-diag-check"${uiState.clubScatterDiagonal ? " checked" : ""}>
+          <span class="club-diag-box" aria-hidden="true"></span>
+          <span>xG = xGA line</span>
+        </label>`;
+    }
+    scatterWrap.innerHTML = clubXgScatterChartSvg(clubRows, {
+      window: win,
+      venue,
+      selectedClubId: uiState.selectedClubId,
+      showDiagonal: uiState.clubScatterDiagonal,
+    });
+    hideScatterTooltip();
+  }
+
+  function applyClubLayout() {
+    const mode = uiState.clubPanelMode === "chart" || uiState.clubPanelMode === "matrix" ? uiState.clubPanelMode : "split";
+    panels.dataset.mode = mode;
+    panels.style.setProperty("--club-split-chart", `${uiState.clubSplitPct}fr`);
+    panels.style.setProperty("--club-split-matrix", `${100 - uiState.clubSplitPct}fr`);
+    splitHandle.hidden = mode !== "split";
+    splitHandle.setAttribute("aria-valuenow", String(Math.round(uiState.clubSplitPct)));
+    for (const btn of expandBtns) {
+      const target = btn.dataset.clubExpand;
+      const isExp = mode === target;
+      const noun = target === "chart" ? "Club xG vs xGA" : matrixLabel;
+      btn.setAttribute("aria-pressed", String(isExp));
+      btn.setAttribute("aria-label", isExp ? `Restore split from ${noun}` : `Expand ${noun}`);
+      btn.title = isExp ? "Return to split view (Esc)" : `Expand ${noun} (Esc to restore)`;
+      btn.textContent = isExp ? "⤡ Split" : "⤢ Expand";
+    }
+  }
+
+  function hideScatterTooltip() {
+    scatterTooltip.hidden = true;
+    const svg = scatterWrap.querySelector(".club-scatter-svg");
+    if (svg) {
+      svg.classList.remove("has-hover");
+      svg.querySelectorAll(".is-hovered").forEach((n) => n.classList.remove("is-hovered"));
+    }
+  }
+
+  function showScatterTooltip(clubId, targetEl) {
+    const club = lastScatterSummary.clubs.find((c) => String(c.club_id) === String(clubId));
+    if (!club) return;
+    const svg = scatterWrap.querySelector(".club-scatter-svg");
+    if (svg) {
+      svg.classList.add("has-hover");
+      svg.querySelectorAll(".is-hovered").forEach((n) => n.classList.remove("is-hovered"));
+      svg.querySelectorAll(`[data-club-id="${CSS?.escape ? CSS.escape(String(clubId)) : String(clubId)}"]`).forEach((n) => n.classList.add("is-hovered"));
+    }
+    const venueLabel = uiState.clubScatterVenue === "all" ? "" : ` · ${uiState.clubScatterVenue === "home" ? "Home" : "Away"}`;
+    const sampleLine = `${club.matches} match${club.matches === 1 ? "" : "es"}${venueLabel}${club.matches < 6 ? " (< 6)" : ""}`;
+    scatterTooltip.innerHTML = `<div class="cst-head"><strong>${escape(club.club_full)}</strong><span class="cst-code">${escape(club.club)}</span></div>
+      <div class="cst-sub">${escape(sampleLine)}</div>
+      <div class="cst-grid">
+        <span>xG / m</span><b>${number(club.xg, 2)}</b>
+        <span>xGA / m</span><b>${number(club.xga, 2)}</b>
+        <span>Net xGD / m</span><b class="${club.net_xgd >= 0 ? "cst-pos" : "cst-neg"}">${signed(club.net_xgd, 2)}</b>
+        <span>GF / m</span><b>${club.gf != null ? number(club.gf, 2) : "—"}</b>
+        <span>GA / m</span><b>${club.ga != null ? number(club.ga, 2) : "—"}</b>
+      </div>`;
+    scatterTooltip.hidden = false;
+    const stageRect = scatterStage.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    const tipRect = scatterTooltip.getBoundingClientRect();
+    const relX = targetRect.left - stageRect.left + targetRect.width / 2;
+    const relY = targetRect.top - stageRect.top;
+    const left = Math.max(8, Math.min(stageRect.width - tipRect.width - 8, relX + 14 + tipRect.width > stageRect.width - 8 ? relX - tipRect.width - 14 : relX + 14));
+    const top = Math.max(8, Math.min(stageRect.height - tipRect.height - 8, relY - tipRect.height - 8 < 8 ? relY + targetRect.height + 10 : relY - tipRect.height - 8));
+    scatterTooltip.style.left = `${left}px`;
+    scatterTooltip.style.top = `${top}px`;
+  }
+
   function highlightActiveRow() {
     wrap.querySelectorAll("tbody tr[data-club-id]").forEach((tr) => {
       tr.classList.toggle("club-row-active", String(tr.dataset.clubId) === String(uiState.selectedClubId));
@@ -1364,19 +1511,126 @@ async function clubFixture(root) {
       <thead><tr>${thBtn("club", "Club", "sticky-col")}${summaryHeaders}${weeks.map((gw) => thBtn(`gw:${gw}`, `GW${gw}`, "gw-th")).join("")}</tr></thead>
       <tbody>${body}</tbody>
     </table></div>`;
+    renderClubScatter();
     renderClubDetails(false);
+    applyClubLayout();
   }
 
   function selectClub(clubId, scroll = false) {
     uiState.selectedClubId = clubId;
     uiState.clubShareShowAll = false;
     highlightActiveRow();
+    renderClubScatter();
     renderClubDetails(true);
     if (scroll) {
       const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
       detailsEl.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
     }
   }
+
+  for (const btn of expandBtns) {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.clubExpand;
+      uiState.clubPanelMode = uiState.clubPanelMode === target ? "split" : target;
+      applyClubLayout();
+    });
+  }
+
+  let draggingClubSplit = false;
+  splitHandle.addEventListener("pointerdown", (event) => {
+    draggingClubSplit = true;
+    splitHandle.classList.add("is-dragging");
+    splitHandle.setPointerCapture(event.pointerId);
+  });
+  splitHandle.addEventListener("pointermove", (event) => {
+    if (!draggingClubSplit) return;
+    const rect = panels.getBoundingClientRect();
+    const handleWidth = splitHandle.getBoundingClientRect().width || 16;
+    const usable = rect.width - handleWidth;
+    if (!(usable > 0)) return;
+    uiState.clubSplitPct = Math.min(68, Math.max(32, ((event.clientX - rect.left - handleWidth / 2) / usable) * 100));
+    applyClubLayout();
+  });
+  const stopClubSplitDrag = () => {
+    if (!draggingClubSplit) return;
+    draggingClubSplit = false;
+    splitHandle.classList.remove("is-dragging");
+  };
+  splitHandle.addEventListener("pointerup", stopClubSplitDrag);
+  splitHandle.addEventListener("pointercancel", stopClubSplitDrag);
+  splitHandle.addEventListener("dblclick", () => {
+    uiState.clubSplitPct = 48;
+    applyClubLayout();
+  });
+  splitHandle.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") uiState.clubSplitPct = Math.max(32, uiState.clubSplitPct - 4);
+    else if (event.key === "ArrowRight") uiState.clubSplitPct = Math.min(68, uiState.clubSplitPct + 4);
+    else return;
+    event.preventDefault();
+    applyClubLayout();
+  });
+
+  const onClubEscape = (event) => {
+    if (!panels.isConnected) {
+      document.removeEventListener("keydown", onClubEscape);
+      return;
+    }
+    if (event.key === "Escape" && uiState.clubPanelMode !== "split") {
+      uiState.clubPanelMode = "split";
+      applyClubLayout();
+    }
+  };
+  document.addEventListener("keydown", onClubEscape);
+
+  root.querySelectorAll("[data-cswindow]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      uiState.clubScatterWindow = btn.dataset.cswindow === "last_6" ? "last_6" : "season";
+      root.querySelectorAll("[data-cswindow]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cswindow === uiState.clubScatterWindow)));
+      renderClubScatter();
+    });
+  });
+
+  root.querySelectorAll("[data-csvenue]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      uiState.clubScatterVenue = btn.dataset.csvenue;
+      root.querySelectorAll("[data-csvenue]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.csvenue === uiState.clubScatterVenue)));
+      renderClubScatter();
+    });
+  });
+
+  scatterFooterEl.addEventListener("change", (event) => {
+    if (event.target.id === "club-diag-check") {
+      uiState.clubScatterDiagonal = Boolean(event.target.checked);
+      renderClubScatter();
+    }
+  });
+
+  scatterWrap.addEventListener("pointerover", (event) => {
+    const node = event.target.closest("[data-club-id]");
+    if (!node) {
+      hideScatterTooltip();
+      return;
+    }
+    showScatterTooltip(node.dataset.clubId, node);
+  });
+  scatterWrap.addEventListener("pointerleave", hideScatterTooltip);
+  scatterWrap.addEventListener("focusin", (event) => {
+    const node = event.target.closest("[data-club-id]");
+    if (!node) return;
+    showScatterTooltip(node.dataset.clubId, node);
+  });
+  scatterWrap.addEventListener("focusout", hideScatterTooltip);
+  scatterWrap.addEventListener("click", (event) => {
+    const node = event.target.closest("[data-club-id]");
+    if (!node) return;
+    selectClub(node.dataset.clubId, false);
+  });
+  scatterWrap.addEventListener("keydown", (event) => {
+    const node = event.target.closest(".club-node[data-club-id]");
+    if (!node || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    selectClub(node.dataset.clubId, false);
+  });
 
   root.querySelectorAll("[data-mmode]").forEach((btn) => {
     btn.addEventListener("click", () => {

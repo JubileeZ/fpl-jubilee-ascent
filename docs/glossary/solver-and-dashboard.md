@@ -67,8 +67,12 @@ Player Explorer workspace tab: GW-by-GW projection matrix across active Planning
 _Avoid_: Schedule Heatmap (retired Watchlist view), Watchlist matrix, full-season GW38 matrix when snapshot horizon is 10 GWs
 
 **Club & Fixture**:
-Standalone Site tab labeled **Club & Fixture**. 20-club sortable Matchup Rating Matrix across snapshot Planning Horizon with BGW/DGW tracking and split DGW match display; falls back to Modified FDR when no current-season xG history exists.
+Standalone Site tab labeled **Club & Fixture**. Split & Expand workspace pairing **Club xG vs xGA** (left) with 20-club sortable **Matchup Rating** Matrix (right) above full-width **Club Details**. Matrix tracks BGW/DGW and split DGW matches across snapshot Planning Horizon; falls back to Modified FDR when no current-season xG history exists.
 _Avoid_: Team Explorer placeholder, mixing individual player projections into the club fixture table
+
+**Club xG vs xGA**:
+Observed league-wide scatter plot on **Club & Fixture** plotting unshrunk per-match `xG` (up) vs inverted `xGA` (right, better defence left→right) from completed Club Fixtures across `Full Season` / `Last 6` and `All / Home / Away`. Locked `0.4–2.6` equal-unit `1:1` frame with Shift `1:1` Auto-Expand on outliers, dashed active-slice league averages, toggleable `xG = xGA` diagonal, semantic quadrant colors, and `< 6` match small-sample warning. Distinct from forward **Matchup Rating** and API **Club Strength Vector**.
+_Avoid_: Club Strength Vector, Matchup Rating, shrunk rolling baseline, kit-color map
 
 **Matchup Rating**:
 Head-to-head fixture strength metric pairing Club venue-blended attacking and defensive xG rates against opponent opposing-venue rates across three lenses: Overall (Net xGD = expected xG − expected xGA), Attack (expected xG), and Defence (expected xGA). Distinct from opponent-only Modified FDR and player-level Matchup Share.
